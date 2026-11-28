@@ -145,7 +145,7 @@ describe("AdminLessonStudio", () => {
     fireEvent.change(screen.getByLabelText("Scene 1 steps"), { target: { value: "Initialize" } });
     fireEvent.click(screen.getByRole("button", { name: "Paste cue into Scene 1" }));
 
-    expect(screen.getByText("Cue 1 · reveal_step")).toBeInTheDocument();
+    expect(screen.getAllByText("Cue 1 · reveal_step")).toHaveLength(2);
     expect(screen.getByLabelText("Scene 1 cue 1 target")).toHaveValue(0);
     expect(screen.getByLabelText("Scene 1 cue 1 start")).toHaveValue(700);
   });

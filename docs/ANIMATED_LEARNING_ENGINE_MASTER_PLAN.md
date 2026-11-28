@@ -1,6 +1,6 @@
 # ArcTester Animated Learning Engine — Master Plan
 
-**Status:** Deterministic timeline playback, four diagram motion primitives, private Google Drive package delivery, package-first student playback, and a first visual keyframe editor are implemented. The editor supports object selection, keyframe creation, scrubbing, timing changes, duration/easing edits and deletion. This is foundational authoring, not a complete production studio; audio/caption alignment, waveform editing, asset registry, offline package caching, expanded interactions and the full Admin MCP authoring surface remain planned.
+**Status:** Deterministic timeline playback, four diagram motion primitives, private Google Drive package delivery, package-first student playback, a visual keyframe editor, timed caption authoring/playback, and verified narration bundling into immutable lesson versions are implemented. The editor supports object selection, keyframe creation, scrubbing, timing changes, duration/easing edits and caption cue editing. This is foundational authoring, not a complete production studio; waveform editing, full audio-clock synchronization, asset registry, offline package caching, expanded interactions and the full Admin MCP authoring surface remain planned.
 **Target:** AP ECET CSE first; reusable across subjects  
 **Production decision:** No LLM or TTS inference in ArcTester production. Lesson authoring and media generation run locally on the creator workstation. Reviewed static lesson packages are published to Google Drive and loaded by ArcTester.
 
@@ -92,7 +92,7 @@ Package contents:
 - authoring source notes: source citations, reviewer notes and evidence; private notes never exposed to students
 
 ### Versioning rules
-- Published versions are immutable.
+- Published versions are immutable. Matching narration audio is copied into the version-scoped package only when its narration fingerprint matches the current scene; stale audio is omitted. Voice/model provenance and checksums are recorded in the manifest and asset metadata.
 - Changed narration regenerates only that scene's audio and alignment.
 - Changed visuals do not regenerate audio unless timing/narration changes.
 - Assets have stable IDs, version/hash and license/source metadata.

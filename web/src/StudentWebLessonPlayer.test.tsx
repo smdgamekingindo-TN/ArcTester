@@ -50,9 +50,11 @@ describe("StudentWebLessonPlayer", () => {
     expect(await screen.findByRole("heading", { name: "Arrays made simple" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Start lesson" }));
     expect(await screen.findByRole("heading", { name: "Welcome" })).toBeTruthy();
+    expect(screen.getByRole("progressbar", { name: "Lesson timeline progress" }).getAttribute("aria-valuenow")).toBe("0");
     expect(mockedRequest).toHaveBeenCalledWith("/lessons/lesson-1/versions/version-1/package");
     fireEvent.click(screen.getByRole("button", { name: /Next scene/ }));
     expect(await screen.findByRole("heading", { name: "Array slots" })).toBeTruthy();
+    expect(screen.getByRole("progressbar", { name: "Lesson timeline progress" }).getAttribute("aria-valuenow")).toBe("29");
     expect(screen.getByText("A[0]")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Read lesson notes" }));
     expect(screen.getByRole("heading", { name: "Indexing" })).toBeTruthy();

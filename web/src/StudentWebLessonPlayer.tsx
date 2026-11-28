@@ -133,7 +133,7 @@ export default function StudentWebLessonPlayer() {
   const scene = active?.storyboard.scenes[sceneIndex] ?? null;
   const duration = active ? active.storyboard.scenes.reduce((sum, item) => sum + Math.max(0, item.durationMs), 0) : 0;
   const elapsed = active ? active.storyboard.scenes.slice(0, sceneIndex).reduce((sum, item) => sum + Math.max(0, item.durationMs), 0) : 0;
-  const progress = duration > 0 ? Math.round((elapsed + (scene?.durationMs ?? 0)) / duration * 100) : 0;
+  const progress = duration > 0 ? Math.round((elapsed + timelineMs) / duration * 100) : 0;
   const animationState = scene ? getSceneAnimationState(scene, timelineMs, reducedMotion) : null;
 
   const close = () => { audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); setActive(null); setSceneIndex(0); setShowNotes(false); setAudioError(""); };

@@ -34,7 +34,7 @@ export function googleDriveStorageRouter(db:PrismaClient):Router{
   router.get("/admin/storage/google-drive",requireAuth,requireAdmin(db),async(_req,res,next)=>{
     try{return res.json(await getGoogleDriveStorageReport(db));}catch(error){next(error);}
   });
-  router.post("/admin/storage/google-drive/connect",requireAuth,requireAdmin(db),async(req:AuthedRequest,res,next)=>{
+  router.post("/admin/storage/google-drive/connect",requireAuth,requireAdmin(db),async(req:AuthedRequest,res)=>{
     try{
       const cfg=googleDriveOAuthConfig();
       driveEncryptionKey();

@@ -28,7 +28,7 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
     currentTimeRef.current = 0;
     setTimeMs(0);
     setPlaying(false);
-  }, [scene]);
+  }, [sceneNumber]);
 
   useEffect(() => {
     if (!playing) {

@@ -7,7 +7,7 @@ export class GoogleDriveStorageError extends Error {
     super(message); this.name = "GoogleDriveStorageError";
   }
 }
-type DriveConnection = { id: string; accountEmail: string; refreshTokenEncrypted: string; folderId: string; connectedAt: Date; lastCheckedAt: Date | null; lastError: string | null };
+type DriveConnection = { id: string; accountEmail: string; refreshTokenEncrypted: string | null; folderId: string; connectedAt: Date; lastCheckedAt: Date | null; lastError: string | null };
 type DriveFile = { id: string; name?: string; size?: string; mimeType?: string; md5Checksum?: string; appProperties?: Record<string,string>; parents?: string[] };
 type DriveAbout = { user?: { emailAddress?: string }; storageQuota?: { limit?: string; usage?: string; usageInDrive?: string; usageInDriveTrash?: string } };
 const DRIVE_API = "https://www.googleapis.com/drive/v3";
@@ -48,6 +48,7 @@ async function driveRequest<T>(accessToken:string,path:string,init:RequestInit={
   return readJson<T>(response);
 }
 async function exchangeRefreshToken(connection:DriveConnection):Promise<string>{
+  if(!connection.refreshTokenEncrypted)throw new GoogleDriveStorageError("Google Drive is disconnected. Reconnect the account.",503,"get");
   const cached=tokenCache.get(connection.id);if(cached&&cached.expiresAt>Date.now()+60_000)return cached.token;
   const cfg=googleDriveOAuthConfig();
   const refreshToken=decryptDriveRefreshToken(connection.refreshTokenEncrypted);

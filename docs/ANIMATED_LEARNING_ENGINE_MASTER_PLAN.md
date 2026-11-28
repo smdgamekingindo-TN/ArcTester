@@ -1,6 +1,6 @@
 # ArcTester Animated Learning Engine — Master Plan
 
-**Status:** Declarative timeline milestone 1 is implemented. Diagram motion primitives (move, scale, rotate, fade) are being added to the API contract and deterministic web/mobile renderers in the current implementation slice. Google Drive immutable package publishing and manifest/object delivery are implemented server-side; package-first web/mobile playback is being wired into the student lesson flow in the current slice; the full authoring/publishing studio remains pending.  
+**Status:** Declarative timeline milestone 1 and deterministic diagram motion primitives are implemented in the current PR slice; immutable Google Drive package publishing and package-first student playback are implemented in the same slice. Visual authoring, the complete scene/animation runtime, expanded lesson interactions, and Admin MCP authoring tools remain planned work. The current PR is still a draft until exact-head CI and required review/release checks are confirmed.
 **Target:** AP ECET CSE first; reusable across subjects  
 **Production decision:** No LLM or TTS inference in ArcTester production. Lesson authoring and media generation run locally on the creator workstation. Reviewed static lesson packages are published to Google Drive and loaded by ArcTester.
 
@@ -279,6 +279,37 @@ Low-end and modern Android; web desktop/mobile; slow network; offline after down
 
 ## 16. Analytics and learning outcomes
 Measure lesson start/completion, scene replay, checkpoint accuracy/retries, hints, audio replay/skip/speed, load failures, sync errors, exit point and concept-level later practice accuracy. Success is improved understanding and later question performance, not watch time alone.
+
+
+## 10A. Admin MCP as a first-class authoring surface
+
+Admin MCP must be able to create and manage the same ArcTester content that an administrator can create in the visual workspace. It is not a separate generator, renderer, storage system or privileged shortcut.
+
+### Shared-engine rule
+- The visual Admin Workspace and Admin MCP call the same versioned domain services, schemas, validators, persistence layer and publish workflow.
+- Both produce the same declarative animation documents and lesson JSON packages.
+- MCP-created content must open in the visual editors for inspection and further editing; editor-created content must be readable and editable through MCP tools.
+- Preview uses the same client-side runtime used by students. MCP may request a preview/render report, but must not invent a second rendering implementation.
+- All write operations enforce the same admin authorization, CSRF/security boundaries where applicable, audit logging, draft ownership and publication approval rules as the UI.
+
+### MCP tool families
+1. **Animation authoring:** create/update/duplicate animation documents; add/reorder scenes and layers; create and edit timeline tracks, keyframes, cues, transitions and supported primitives; validate; request preview metadata; save drafts.
+2. **Lesson authoring:** create/update/duplicate lesson drafts; set objectives, syllabus mapping, sections and localization; add/reorder scenes; attach animations and assets; create checkpoints and interactions; validate and save drafts.
+3. **Asset management:** search the ArcTester asset registry; inspect license/source/alt metadata; upload or attach approved assets; replace references without breaking immutable published versions.
+4. **Review and publishing:** inspect validation reports and source evidence; submit drafts for human review; approve/publish only through the existing authorized workflow; inspect versions and rollback by moving the catalog pointer.
+5. **Diagnostics:** inspect schema errors, missing assets, timeline conflicts, package integrity, playback diagnostics and learner-facing rendering compatibility.
+
+### MCP safety and correctness
+- Expose typed, narrow tools with explicit input/output schemas; no arbitrary code execution, JavaScript, eval, shell or unrestricted file access from lesson content.
+- Validate every tool mutation server-side and return actionable field-level errors.
+- Use idempotency keys or safe retry semantics for create/publish operations where duplicate execution is possible.
+- Require explicit confirmation for destructive operations and publication actions where policy requires it.
+- Keep draft generation separate from approval. AI-created material remains draft until reviewed under the same human approval policy as manually created content.
+- Record actor, tool, target, before/after version and timestamp in the audit trail; never expose credentials or private Drive URLs.
+- Apply rate limits, payload/scene/asset size limits and per-admin authorization.
+
+### Delivery order
+MCP capabilities are delivered alongside the corresponding engine stages: animation tools with the animation document model; lesson/scene tools with lesson authoring; asset tools with the asset registry; validation/preview tools with the shared runtime; and review/publish/version tools with the publishing workflow. Do not defer MCP until the end or create a parallel AI-only engine.
 
 ## 17. Roadmap
 

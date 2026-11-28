@@ -146,7 +146,7 @@ export default function StudentWebLessonPlayer() {
           throw new Error("Published lesson package metadata is invalid.");
         }
         const orderedScenes = [...packageResult.scenes].sort((a, b) => a.position - b.position);
-        const scenes = orderedScenes.map((entry, index) => {
+        const scenes = orderedScenes.map((entry) => {
           const descriptor = manifest.scenes.find((item) => item.sceneId === entry.sceneId && item.position === entry.position);
           if (!descriptor || entry.scene.durationMs !== descriptor.durationMs || entry.sceneId !== descriptor.sceneId) throw new Error("A published lesson scene failed validation.");
           return entry.scene;

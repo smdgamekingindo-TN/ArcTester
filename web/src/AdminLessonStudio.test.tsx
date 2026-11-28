@@ -138,12 +138,18 @@ describe("AdminLessonStudio", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Open draft" }));
     expect(await screen.findByRole("heading", { name: "Review lesson draft" })).toBeInTheDocument();
 
+    fireEvent.change(screen.getByLabelText("Scene 2 cue start"), { target: { value: "700" } });
+    fireEvent.change(screen.getByLabelText("Scene 2 cue target"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add Scene 2 animation cue" }));
     fireEvent.click(screen.getByRole("button", { name: "Copy Scene 2 cue 1" }));
+    fireEvent.change(screen.getByLabelText("Scene 1 steps"), { target: { value: "Initialize" } });
     fireEvent.click(screen.getByRole("button", { name: "Paste cue into Scene 1" }));
+
     expect(screen.getByText("Cue 1 · reveal_step")).toBeInTheDocument();
     expect(screen.getByLabelText("Scene 1 cue 1 target")).toHaveValue(0);
     expect(screen.getByLabelText("Scene 1 cue 1 start")).toHaveValue(700);
   });
+
 
   it("supports undo and redo across visual storyboard edits", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

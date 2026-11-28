@@ -38,6 +38,25 @@ describe("live Vite application", () => {
 
 
 
+  it("opens the Coming Soon student roadmap page from navigation", async () => {
+    fetchMock.mockImplementation((input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path.endsWith("/auth/me")) return Promise.resolve(response(200, { user: { id: 12, email: "roadmap-student@example.com", role: "STUDENT" } }));
+      if (path.endsWith("/bank")) return Promise.resolve(response(200, { total: 0, subjects: [] }));
+      if (path.endsWith("/announcements/active") || path.endsWith("/announcements")) return Promise.resolve(response(200, { announcements: [] }));
+      if (path.endsWith("/notifications?unread=true")) return Promise.resolve(response(200, { notifications: [], unreadCount: 0 }));
+      return Promise.resolve(response(200, { ok: true }));
+    });
+
+    render(<App />);
+    const nav = await screen.findByRole("navigation", { name: "Student navigation" });
+    const learning = within(nav).getByText("Learning resources").closest("details")!;
+    fireEvent.click(within(learning).getByText("Learning resources"));
+    fireEvent.click(within(learning).getByRole("button", { name: "Coming soon" }));
+    expect(await screen.findByRole("heading", { name: "More ways to learn are on the way" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Coming in future updates" })).toBeInTheDocument();
+  });
+
   it("shows an announcement once and opens notifications from the dashboard header", async () => {
     fetchMock.mockImplementation((input: RequestInfo | URL) => {
       const path = String(input);

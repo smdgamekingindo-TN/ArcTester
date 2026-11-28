@@ -68,7 +68,7 @@ export function adminDriveFilesRouter(db: PrismaClient): Router {
       if (!session.ok) throw new AppError(session.status === 403 ? 403 : 502, "Google Drive could not start the upload.");
       const sessionUrl = session.headers.get("location");
       if (!sessionUrl) throw new AppError(502, "Google Drive did not return an upload session.");
-      const response = await fetch(sessionUrl, { method: "PUT", headers: { "content-type": mimeType, "content-length": String(req.body.byteLength) }, body: req.body });
+      const response = await fetch(sessionUrl, { method: "PUT", headers: { authorization: "Bearer " + accessToken, "content-type": mimeType, "content-length": String(req.body.byteLength) }, body: req.body });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new AppError(response.status === 403 ? 403 : 502, "Google Drive could not upload this file.");
       return res.status(201).json({ file: payload });

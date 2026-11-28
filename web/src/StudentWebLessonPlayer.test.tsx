@@ -14,7 +14,7 @@ const lesson = {
     keyTakeaways: ["Index starts at zero"], groundingNotes: [],
   },
   storyboard: { scenes: [
-    { sceneType: "title_card", title: "Welcome", narration: "Today we learn arrays.", onScreenText: "Arrays", durationMs: 5000, visual: { label: "", items: [], connections: [], equation: "", steps: [] } },
+    { sceneType: "title_card", title: "Welcome", narration: "Today we learn arrays.", onScreenText: "Arrays", durationMs: 5000, captions: [{ startMs: 0, endMs: 1800, text: "Today we learn arrays." }, { startMs: 1800, endMs: 4000, text: "Arrays store ordered values." }], visual: { label: "", items: [], connections: [], equation: "", steps: [] } },
     { sceneType: "diagram", title: "Array slots", narration: "Each item has an index.", onScreenText: "", durationMs: 7000, visual: { label: "Slots", items: ["A[0]", "A[1]"], connections: [{ from: "A[0]", to: "A[1]", label: "next" }], equation: "", steps: [] } },
     { sceneType: "checkpoint", title: "Recall", narration: "What index is first?", onScreenText: "", durationMs: 5000, visual: { label: "", items: [], connections: [], equation: "", steps: [] } },
   ] },
@@ -51,6 +51,7 @@ describe("StudentWebLessonPlayer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start lesson" }));
     expect(await screen.findByRole("heading", { name: "Welcome" })).toBeTruthy();
     expect(screen.getByRole("progressbar", { name: "Lesson timeline progress" }).getAttribute("aria-valuenow")).toBe("0");
+    expect(screen.getByText("Today we learn arrays.")).toBeTruthy();
     expect(mockedRequest).toHaveBeenCalledWith("/lessons/lesson-1/versions/version-1/package");
     fireEvent.click(screen.getByRole("button", { name: /Next scene/ }));
     expect(await screen.findByRole("heading", { name: "Array slots" })).toBeTruthy();

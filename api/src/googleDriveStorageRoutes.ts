@@ -45,7 +45,7 @@ export function googleDriveStorageRouter(db:PrismaClient):Router{
       url.searchParams.set("client_id",cfg.clientId);
       url.searchParams.set("redirect_uri",cfg.redirectUri);
       url.searchParams.set("response_type","code");
-      url.searchParams.set("scope","https://www.googleapis.com/auth/drive");
+      url.searchParams.set("scope","https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.metadata.readonly");
       url.searchParams.set("access_type","offline");
       url.searchParams.set("prompt","consent");
       url.searchParams.set("include_granted_scopes","true");

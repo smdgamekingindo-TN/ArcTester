@@ -128,6 +128,19 @@ test.describe("Student Practice Flow", () => {
     // generic navigation controls remain on screen.
     await expect(page.locator(".question-card").first()).toBeVisible({ timeout: 15000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const examLayout = page.locator(".exam-layout");
+    expect(await examLayout.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { display: style.display, direction: style.flexDirection };
+    })).toEqual({ display: "flex", direction: "column" });
+    const sectionGaps = await examLayout.evaluate((element) => {
+      const children = [...element.children];
+      return children.slice(1).map((child, index) =>
+        child.getBoundingClientRect().top - children[index].getBoundingClientRect().bottom
+      );
+    });
+    expect(sectionGaps.every((gap) => gap >= 0 && gap <= 18)).toBe(true);
+
     // Shared exam controls must stay in document flow and remain comfortably tappable.
     const examFooter = page.locator(".exam-layout-footer");
     await expect(examFooter).toBeVisible();

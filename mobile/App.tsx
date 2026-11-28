@@ -423,7 +423,7 @@ export default function App() {
     } catch (networkError) {
       if (!user) throw networkError;
       const cached = await getOfflinePublishedLesson(String(user.id), summary.id);
-      if (cached) return cached.lesson;
+      if (cached) return { ...cached.lesson, offlineCached: true };
       throw networkError;
     }
   }

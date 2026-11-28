@@ -40,6 +40,8 @@ const manifest = {
     durationMs: 60000,
     locale: "en-IN",
     narrationHash: hash,
+    voice: "Magpie-Multilingual.EN-US.Aria",
+    model: "nvidia-magpie",
   }],
 };
 

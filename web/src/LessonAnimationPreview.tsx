@@ -22,8 +22,10 @@ export default function LessonAnimationPreview({ scene, sceneNumber }: Props) {
   const [playing, setPlaying] = useState(false);
   const frameRef = useRef<number | null>(null);
   const previousFrameRef = useRef<number | null>(null);
+  const currentTimeRef = useRef(0);
 
   useEffect(() => {
+    currentTimeRef.current = 0;
     setTimeMs(0);
     setPlaying(false);
   }, [scene]);
@@ -37,8 +39,9 @@ export default function LessonAnimationPreview({ scene, sceneNumber }: Props) {
     }
     const tick = (timestamp: number) => {
       const previous = previousFrameRef.current ?? timestamp;
-      const next = Math.min(duration, timeMs + timestamp - previous);
+      const next = Math.min(duration, currentTimeRef.current + timestamp - previous);
       previousFrameRef.current = timestamp;
+      currentTimeRef.current = next;
       setTimeMs(next);
       if (next >= duration) {
         setPlaying(false);
@@ -54,7 +57,7 @@ export default function LessonAnimationPreview({ scene, sceneNumber }: Props) {
       frameRef.current = null;
       previousFrameRef.current = null;
     };
-  }, [playing, duration, timeMs]);
+  }, [playing, duration]);
 
   const animation = getSceneAnimationState({
     durationMs: duration,
@@ -66,11 +69,11 @@ export default function LessonAnimationPreview({ scene, sceneNumber }: Props) {
     <div className="lesson-animation-preview-head">
       <div><strong>Animation preview</strong><small>{formatTime(timeMs)} / {formatTime(duration)}</small></div>
       <div className="lesson-animation-preview-controls">
-        <button type="button" className="button button-secondary" onClick={() => { setTimeMs(0); setPlaying(false); }}>Reset</button>
-        <button type="button" className="button button-primary" onClick={() => { if (timeMs >= duration) setTimeMs(0); setPlaying(value => !value); }}>{playing ? "Pause" : timeMs >= duration ? "Replay" : "Play"}</button>
+        <button type="button" className="button button-secondary" onClick={() => { currentTimeRef.current = 0; setTimeMs(0); setPlaying(false); }}>Reset</button>
+        <button type="button" className="button button-primary" onClick={() => { if (timeMs >= duration) { currentTimeRef.current = 0; setTimeMs(0); } setPlaying(value => !value); }}>{playing ? "Pause" : timeMs >= duration ? "Replay" : "Play"}</button>
       </div>
     </div>
-    <input className="lesson-animation-preview-scrubber" aria-label={`Scene ${sceneNumber} preview timeline`} type="range" min={0} max={duration} step={10} value={Math.min(timeMs, duration)} onChange={event => { setTimeMs(Number(event.target.value)); setPlaying(false); }}/>
+    <input className="lesson-animation-preview-scrubber" aria-label={`Scene ${sceneNumber} preview timeline`} type="range" min={0} max={duration} step={10} value={Math.min(timeMs, duration)} onChange={event => { const next = Number(event.target.value); currentTimeRef.current = next; setTimeMs(next); setPlaying(false); }}/>
     <div className="lesson-animation-preview-stage">
       {scene.onScreenText && <strong className={animation.emphasizeText ? "is-emphasized" : ""}>{scene.onScreenText}</strong>}
       {scene.visual?.equation && <div className="lesson-animation-preview-equation">{scene.visual.equation}</div>}

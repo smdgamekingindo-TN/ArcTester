@@ -3,7 +3,7 @@ import { ActivityIndicator, Animated, Easing, StyleSheet, Text, TouchableOpacity
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { getLocalValue, setLocalValue } from "../localSettings";
-import { canAdvanceLessonScene, clampSceneIndex, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getSceneAnimationState, type PublishedLesson } from "../lessonPlayer";
+import { canAdvanceLessonScene, clampSceneIndex, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getNextLessonPlaybackRate, getSceneAnimationState, type PublishedLesson } from "../lessonPlayer";
 import { mobilePalette, radius, spacing, typeScale } from "../design/tokens";
 
 export type PublishedLessonSummary = {
@@ -41,6 +41,8 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
   const [interactionAttempts, setInteractionAttempts] = useState(0);
   const [interactionFeedback, setInteractionFeedback] = useState<{ correct: boolean; canRetry: boolean; hint: string; explanation: string } | null>(null);
   const [showNotes, setShowNotes] = useState(false);
+  const [showCaptions, setShowCaptions] = useState(true);
+  const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [voiceLoading, setVoiceLoading] = useState(false);
   const [voiceSceneKey, setVoiceSceneKey] = useState("");
   const [voiceError, setVoiceError] = useState("");
@@ -334,6 +336,16 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
             <Text style={[styles.voiceButtonText, { color: palette.text }]}>{voiceLoading || audioStatus.isBuffering ? "Loading narration…" : audioStatus.playing && voiceSceneKey === `${activeLesson.id}:${safeIndex}` ? "Pause narration" : voiceSceneKey === `${activeLesson.id}:${safeIndex}` && audioStatus.didJustFinish ? "Replay narration" : "Listen to narration"}</Text>
           </TouchableOpacity>
           {voiceError ? <Text style={[styles.voiceError, { color: palette.danger }]}>{voiceError}</Text> : null}
+          <View style={styles.accessibilityControls}>
+            <TouchableOpacity onPress={() => setShowCaptions((value) => !value)} accessibilityRole="button" accessibilityState={{ selected: showCaptions }} style={[styles.smallControlButton, { borderColor: palette.border, backgroundColor: palette.surface }]}>
+              <MaterialCommunityIcons name="closed-caption" size={18} color={showCaptions ? palette.primary : palette.muted} />
+              <Text style={[styles.smallControlText, { color: palette.text }]}>{showCaptions ? "Captions on" : "Captions off"}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setPlaybackRate((rate) => getNextLessonPlaybackRate(rate))} accessibilityRole="button" accessibilityLabel={`Narration speed ${playbackRate} times. Change speed`} style={[styles.smallControlButton, { borderColor: palette.border, backgroundColor: palette.surface }]}>
+              <MaterialCommunityIcons name="speedometer" size={18} color={palette.primary} />
+              <Text style={[styles.smallControlText, { color: palette.text }]}>{playbackRate}× speed</Text>
+            </TouchableOpacity>
+          </View>
           {scene.sceneType === "checkpoint" ? <View style={[styles.checkpoint, { backgroundColor: palette.successSoft }]}>
             {scene.interaction ? <View style={{ flex: 1, gap: spacing["2"] }}>
               <Text style={[styles.checkpointText, { color: palette.text }]}>{scene.interaction.prompt}</Text>
@@ -436,7 +448,7 @@ const styles = StyleSheet.create({
   narration: { fontSize: typeScale.size.md, lineHeight: 24 },
   checkpoint: { flexDirection: "row", alignItems: "center", gap: spacing["2"], padding: spacing["3"], borderRadius: radius.md },
   checkpointText: { flex: 1, fontSize: typeScale.size.sm, fontWeight: "700", lineHeight: 19 },
-  voiceButton: { minHeight: 44, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing["3"], flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing["2"] },
+  accessibilityControls: { flexDirection: "row", gap: spacing["2"], flexWrap: "wrap" },\n  smallControlButton: { minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing["2"], borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing["3"], paddingVertical: spacing["2"] },\n  smallControlText: { fontSize: typeScale.size.xs, fontWeight: "700" },\n  voiceButton: { minHeight: 44, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing["3"], flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing["2"] },
   voiceButtonText: { fontSize: typeScale.size.sm, fontWeight: "800" },
   voiceError: { fontSize: typeScale.size.xs, lineHeight: 18 },
   notesToggle: { minHeight: 42, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing["3"], flexDirection: "row", alignItems: "center", justifyContent: "space-between" },

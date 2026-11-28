@@ -103,6 +103,15 @@ describe("offline learning persistence", () => {
     expect(await listOfflinePublishedLessons("lesson-student-1")).toHaveLength(1);
   });
 
+  it("persists verified local narration paths with the lesson package", async () => {
+    const withAudio = {
+      ...lesson,
+      package: { versionId: "v1", audioAssets: [{ assetId: "asset-1", sceneId: "scene_1", mimeType: "audio/mpeg", sha256: "a".repeat(64), localUri: "file:///offline/scene-1.audio" }] },
+    };
+    await saveOfflinePublishedLesson("lesson-audio-student", withAudio);
+    expect((await getOfflinePublishedLesson("lesson-audio-student", lesson.id))?.lesson.package?.audioAssets[0].localUri).toBe("file:///offline/scene-1.audio");
+  });
+
   it("isolates lesson downloads by account and removes selected downloads", async () => {
     await saveOfflinePublishedLesson("lesson-student-2", lesson);
     expect(await getOfflinePublishedLesson("lesson-student-3", lesson.id)).toBeNull();

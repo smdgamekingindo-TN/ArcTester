@@ -15,7 +15,8 @@ function isText(file:DriveItem){return file.mimeType.startsWith("text/")||/\.(tx
 function isMedia(file:DriveItem){return file.mimeType.startsWith("audio/")||file.mimeType.startsWith("video/");}
 export default function AdminDriveFiles(){
  const [listing,setListing]=useState<Listing|null>(null),[stack,setStack]=useState<{id:string;name:string}[]>([]),[selected,setSelected]=useState<DriveItem|null>(null),[content,setContent]=useState(""),[dirty,setDirty]=useState(false),[loading,setLoading]=useState(false),[fileLoading,setFileLoading]=useState(false),[saving,setSaving]=useState(false),[uploading,setUploading]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
- const parentId=stack.at(-1)?.id;\n const openSequence=useRef(0);
+ const parentId=stack.at(-1)?.id;
+ const openSequence=useRef(0);
  const load=useCallback(async(id?:string)=>{setLoading(true);setError("");try{const result=await driveRequest<Listing>("/admin/drive-files"+(id?"?parentId="+encodeURIComponent(id):""));setListing(result);}catch(e){setError((e as Error).message);}finally{setLoading(false);}},[]);
  useEffect(()=>{void load(parentId);},[load,parentId]);
  const mediaUrl=useMemo(()=>selected&&isMedia(selected)?API+"/admin/drive-files/"+encodeURIComponent(selected.id)+"/media":null,[selected]);
@@ -45,7 +46,7 @@ export default function AdminDriveFiles(){
    <div className="drive-file-editor">
     {!selected?<div className="drive-editor-empty"><span>▤</span><b>Select a file to open</b><small>Text files are editable. Audio and video files play here.</small></div>:<>
       <div className="drive-editor-head"><div><b>{selected.name}</b><small>{selected.mimeType}</small></div>{isText(selected)&&<button className="primary" type="button" disabled={!dirty||saving} onClick={()=>void save()}>{saving?"Saving…":dirty?"Save changes":"Saved"}</button>}</div>
-      {isText(selected)?{fileLoading?<div className="drive-editor-empty"><b>Loading file…</b></div>:<textarea className="drive-text-editor" aria-label={"Edit "+selected.name} spellCheck={false} value={content} onChange={e=>{setContent(e.target.value);setDirty(true);}} />}:
+      {isText(selected)?(fileLoading?<div className="drive-editor-empty"><b>Loading file…</b></div>:<textarea className="drive-text-editor" aria-label={"Edit "+selected.name} spellCheck={false} value={content} onChange={e=>{setContent(e.target.value);setDirty(true);}} />):
        isMedia(selected)?<div className="drive-media-preview">{selected.mimeType.startsWith("audio/")?<audio controls preload="metadata" crossOrigin="use-credentials" src={mediaSource??undefined}>Audio playback is not supported by this browser.</audio>:<video controls preload="metadata" crossOrigin="use-credentials" src={mediaSource??undefined}>Video playback is not supported by this browser.</video>}<p className="muted">Media streams from the connected Drive account.</p></div>:
        <div className="drive-editor-empty"><span>↗</span><b>Preview not available</b><small>This file type cannot be edited in the browser.</small>{selected.webViewLink&&<a href={selected.webViewLink} target="_blank" rel="noreferrer">Open in Google Drive</a>}</div>}
     </>}

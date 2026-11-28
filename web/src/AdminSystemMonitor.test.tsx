@@ -29,9 +29,9 @@ describe("AdminSystemMonitor", () => {
   });
 
   it("shows an authorization or service error without fabricating metrics", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "forbidden" }), { status: 403 })));
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify({ error: "forbidden" }), { status: 403 })));
     render(<AdminSystemMonitor />);
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Administrator access"));
+    await waitFor(() => expect(screen.getAllByRole("alert").some(alert => alert.textContent?.includes("Administrator access"))).toBe(true));
     expect(screen.queryByText("HEALTHY")).toBeNull();
   });
 

@@ -176,7 +176,7 @@ export default function AdminLessonStudio() {
       const scene = value.scenes[index];
       if (!scene) return;
       value.scenes[index] = { ...scene, visual: { ...scene.visual, ...patch } };
-      setStoryboardText(JSON.stringify(value, null, 2));
+      commitStoryboardText(JSON.stringify(value, null, 2));
     } catch { /* Keep invalid JSON visible in the raw editor until corrected. */ }
   }
 
@@ -187,12 +187,12 @@ export default function AdminLessonStudio() {
       if (!scene || scene.sceneType !== "checkpoint") return;
       const current: LessonInteraction = scene.interaction ?? { type: "single_choice", prompt: "", options: ["", ""], correctOptionIndices: [0], explanation: "", hint: "", allowRetry: true, maxAttempts: 3 };
       value.scenes[index] = { ...scene, interaction: { ...current, ...patch } };
-      setStoryboardText(JSON.stringify(value, null, 2)); setError("");
+      commitStoryboardText(JSON.stringify(value, null, 2)); setError("");
     } catch { setError("Storyboard JSON must be valid before editing checkpoint interactions."); }
   }
   function addSceneInteraction(index: number) { updateSceneInteraction(index, {}); setNotice("Checkpoint interaction added. Complete its fields, then save the draft."); }
   function removeSceneInteraction(index: number) {
-    try { const value = JSON.parse(storyboardText) as { scenes: Scene[] }; if (!value.scenes[index]) return; delete value.scenes[index].interaction; setStoryboardText(JSON.stringify(value, null, 2)); setNotice("Checkpoint interaction removed. Save the draft to persist the change."); }
+    try { const value = JSON.parse(storyboardText) as { scenes: Scene[] }; if (!value.scenes[index]) return; delete value.scenes[index].interaction; commitStoryboardText(JSON.stringify(value, null, 2)); setNotice("Checkpoint interaction removed. Save the draft to persist the change."); }
     catch { setError("Storyboard JSON must be valid before editing checkpoint interactions."); }
   }
 
@@ -216,7 +216,7 @@ export default function AdminLessonStudio() {
       };
       const candidate = [...(scene.timeline ?? []), action].sort((a, b) => a.atMs - b.atMs);
       scene.timeline = candidate;
-      setStoryboardText(JSON.stringify(value, null, 2));
+      commitStoryboardText(JSON.stringify(value, null, 2));
       setNotice("Animation cue added to Scene " + (sceneIndex + 1) + ". Save the draft to persist it.");
       setError("");
     } catch {
@@ -231,7 +231,7 @@ export default function AdminLessonStudio() {
       const current = scene?.timeline?.[actionIndex];
       if (!scene?.timeline || !current) return;
       scene.timeline[actionIndex] = { ...current, ...patch };
-      setStoryboardText(JSON.stringify(value, null, 2));
+      commitStoryboardText(JSON.stringify(value, null, 2));
       setNotice("Animation cue updated. Save the draft to persist the change.");
       setError("");
     } catch { setError("Storyboard JSON must be valid before editing animation cues."); }
@@ -244,7 +244,7 @@ export default function AdminLessonStudio() {
       const nextIndex = actionIndex + offset;
       if (!timeline || nextIndex < 0 || nextIndex >= timeline.length) return;
       [timeline[actionIndex], timeline[nextIndex]] = [timeline[nextIndex], timeline[actionIndex]];
-      setStoryboardText(JSON.stringify(value, null, 2));
+      commitStoryboardText(JSON.stringify(value, null, 2));
       setNotice("Animation cue order updated. Save the draft to persist the change.");
     } catch { setError("Storyboard JSON must be valid before reordering animation cues."); }
   }
@@ -254,7 +254,7 @@ export default function AdminLessonStudio() {
       const scene = value.scenes[sceneIndex];
       if (!scene?.timeline) return;
       scene.timeline = scene.timeline.filter((_, index) => index !== actionIndex);
-      setStoryboardText(JSON.stringify(value, null, 2));
+      commitStoryboardText(JSON.stringify(value, null, 2));
       setNotice("Animation cue removed. Save the draft to persist the change.");
     } catch {
       setError("Storyboard JSON must be valid before editing animation cues.");

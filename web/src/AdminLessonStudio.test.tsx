@@ -126,6 +126,35 @@ describe("AdminLessonStudio", () => {
     expect(fetchMock.mock.calls.some((call) => String(call[0]).includes("/admin/lesson-drafts/generate"))).toBe(false);
   });
 
+  it("supports undo and redo across visual storyboard edits", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/admin/lesson-drafts" && (!init?.method || init.method === "GET")) return response({ drafts: [draft] });
+      if (url.pathname === "/admin/lesson-drafts/draft-1" && (!init?.method || init.method === "GET")) return response({ draft });
+      return response({ error: "Unexpected test request" }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<AdminLessonStudio />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open draft" }));
+    expect(await screen.findByRole("heading", { name: "Review lesson draft" })).toBeInTheDocument();
+
+    const titleInput = screen.getByLabelText("Scene 2 title");
+    expect(titleInput).toHaveValue("Push");
+    fireEvent.change(titleInput, { target: { value: "Push operation animation" } });
+    expect(titleInput).toHaveValue("Push operation animation");
+
+    const undo = screen.getByRole("button", { name: "Undo storyboard change" });
+    const redo = screen.getByRole("button", { name: "Redo storyboard change" });
+    expect(undo).toBeEnabled();
+    fireEvent.click(undo);
+    expect(titleInput).toHaveValue("Push");
+    expect(redo).toBeEnabled();
+
+    fireEvent.click(redo);
+    expect(titleInput).toHaveValue("Push operation animation");
+    expect(redo).toBeDisabled();
+  });
+
   it("authors a checkpoint interaction through the visual editor and saves it in the storyboard", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));

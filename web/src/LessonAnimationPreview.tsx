@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getSceneAnimationState, type TimelineAction } from "./lessonAnimation";
+import "./LessonAnimationPreview.css";
 
 type PreviewScene = {
   durationMs: number;

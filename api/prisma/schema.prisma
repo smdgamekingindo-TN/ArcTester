@@ -1167,7 +1167,7 @@ model ServerInstanceMetric {
 model GoogleDriveConnection {
   id                    String   @id @default("primary")
   accountEmail           String
-  refreshTokenEncrypted  String
+  refreshTokenEncrypted  String?
   folderId               String
   connectedAt             DateTime @default(now())
   lastCheckedAt           DateTime?

@@ -83,9 +83,10 @@ describe("admin immutable lesson version publishing", () => {
     audioBytes.set([87, 65, 86, 69], 8);
     vi.stubGlobal("fetch", vi.fn(async () => new Response(audioBytes, { status: 200 })));
     const store = new MemoryStore();
+    let versionAssetRows: unknown[] = [];
     const tx = {
       lessonVersion: { update: async () => ({}) },
-      lessonVersionAsset: { createMany: async () => ({ count: 3 }) },
+      lessonVersionAsset: { createMany: async (args: { data: unknown[] }) => { versionAssetRows = args.data; return { count: args.data.length }; } },
       lessonDraft: { updateMany: async () => ({ count: 1 }) },
     };
     const db = {
@@ -95,10 +96,12 @@ describe("admin immutable lesson version publishing", () => {
     } as unknown as PrismaClient;
     const currentNarrationHash = sha256Hex("Learn stack.");
     const result = await publishLessonDraftVersion(db, draft.id, 42, store, async () => [
-      { sceneIndex: 0, storagePath: "lesson-audio/lesson_1/0-current.wav", mimeType: "audio/wav", sizeBytes: audioBytes.byteLength, narrationHash: currentNarrationHash },
-      { sceneIndex: 1, storagePath: "lesson-audio/lesson_1/1-stale.wav", mimeType: "audio/wav", sizeBytes: audioBytes.byteLength, narrationHash: "f".repeat(64) },
+      { sceneIndex: 0, storagePath: "lesson-audio/lesson_1/0-" + currentNarrationHash.slice(0, 20) + ".wav", mimeType: "audio/wav", sizeBytes: audioBytes.byteLength, narrationHash: currentNarrationHash },
+      { sceneIndex: 1, storagePath: "lesson-audio/lesson_1/1-" + "f".repeat(20) + ".wav", mimeType: "audio/wav", sizeBytes: audioBytes.byteLength, narrationHash: "f".repeat(64) },
     ]);
     expect(result).toMatchObject({ audioAssetCount: 1, sceneCount: 3, uploadedObjectCount: 5 });
+    expect(versionAssetRows).toHaveLength(4);
+    expect(versionAssetRows).toEqual(expect.arrayContaining([expect.objectContaining({ role: "AUDIO", assetId: "audio_scene_1" })]));
     const manifestEntry = [...store.objects.entries()].find(([key]) => key.endsWith("/manifest.json"));
     expect(manifestEntry).toBeTruthy();
     const manifest = JSON.parse(new TextDecoder().decode(manifestEntry![1].bytes)) as { assets: { role: string; sceneId: string; sha256: string }[] };

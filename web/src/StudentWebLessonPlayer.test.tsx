@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import StudentWebLessonPlayer from "./StudentWebLessonPlayer";
 import { request } from "./apiClient";
 
@@ -34,6 +34,8 @@ const packagePayload = {
 };
 
 describe("StudentWebLessonPlayer", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
   beforeEach(() => {
     mockedRequest.mockReset();
     mockedRequest.mockResolvedValue({ ok: true, lessons: [summary] } as never);
@@ -117,6 +119,73 @@ describe("StudentWebLessonPlayer", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));
     expect(await screen.findByRole("heading", { name: "Welcome" })).toBeTruthy();
     expect(mockedRequest).toHaveBeenCalledWith("/lessons/lesson-1");
+  });
+
+  it("plays narration from the immutable package object when the manifest contains audio", async () => {
+    const narratedPayload = {
+      ...packagePayload,
+      manifest: {
+        ...manifest,
+        assets: [{
+          assetId: "audio_scene_1",
+          sceneId: "scene_1",
+          role: "AUDIO",
+          objectKey: "lessons/lesson-1/versions/version-1/assets/audio_scene_1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.wav",
+          mimeType: "audio/wav",
+          sizeBytes: 128,
+          sha256: "a".repeat(64),
+        }],
+      },
+    };
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, blob: async () => new Blob(["audio"]) });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("URL", { createObjectURL: vi.fn(() => "blob:packaged-audio"), revokeObjectURL: vi.fn() });
+    vi.stubGlobal("Audio", class {
+      currentTime = 0;
+      ontimeupdate: (() => void) | null = null;
+      onended: (() => void) | null = null;
+      play = vi.fn().mockResolvedValue(undefined);
+      pause = vi.fn();
+      constructor(public src: string) {}
+    });
+    mockedRequest.mockReset();
+    mockedRequest
+      .mockResolvedValueOnce({ ok: true, lessons: [summary] } as never)
+      .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
+      .mockResolvedValueOnce(narratedPayload as never);
+    render(<StudentWebLessonPlayer />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));
+    fireEvent.click(await screen.findByRole("button", { name: "▶ Play narration" }));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/lessons/lesson-1/versions/version-1/objects/audio_scene_1",
+      { credentials: "include" },
+    ));
+  });
+
+  it("falls back to legacy narration delivery when a published package has no audio asset", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, blob: async () => new Blob(["audio"]) });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("URL", { createObjectURL: vi.fn(() => "blob:legacy-audio"), revokeObjectURL: vi.fn() });
+    vi.stubGlobal("Audio", class {
+      currentTime = 0;
+      ontimeupdate: (() => void) | null = null;
+      onended: (() => void) | null = null;
+      play = vi.fn().mockResolvedValue(undefined);
+      pause = vi.fn();
+      constructor(public src: string) {}
+    });
+    mockedRequest.mockReset();
+    mockedRequest
+      .mockResolvedValueOnce({ ok: true, lessons: [summary] } as never)
+      .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
+      .mockResolvedValueOnce(packagePayload as never);
+    render(<StudentWebLessonPlayer />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));
+    fireEvent.click(await screen.findByRole("button", { name: "▶ Play narration" }));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/lessons/lesson-1/scenes/0/audio",
+      { credentials: "include" },
+    ));
   });
 
   it("shows an empty state when no published lessons exist", async () => {

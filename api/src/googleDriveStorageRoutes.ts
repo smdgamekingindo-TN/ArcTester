@@ -64,8 +64,8 @@ export function googleDriveStorageRouter(db:PrismaClient):Router{
       if(!saved||saved.expiresAt.getTime()<Date.now())return redirectOrPage(res,false,"state_expired");
       const consumed=await db.googleDriveOAuthState.deleteMany({where:{stateHash,expiresAt:{gt:new Date()}}});
       if(consumed.count!==1)return redirectOrPage(res,false,"state_reused");
-      const admin=await db.user.findUnique({where:{id:saved.adminId},select:{id:true,role:true,accessStatus:true}});
-      if(admin?.role!=="ADMIN"||admin.accessStatus!=="APPROVED")return redirectOrPage(res,false,"admin_revoked");
+      const admin=await db.user.findUnique({where:{id:saved.adminId},select:{id:true,role:true}});
+      if(admin?.role!=="ADMIN")return redirectOrPage(res,false,"admin_revoked");
       const cfg=googleDriveOAuthConfig();
       const tokenResponse=await fetch(GOOGLE_TOKEN_URL,{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({code,client_id:cfg.clientId,client_secret:cfg.clientSecret,redirect_uri:cfg.redirectUri,grant_type:"authorization_code"})});
       const token=await tokenResponse.json().catch(()=>({})) as {access_token?:string;refresh_token?:string;error?:string};

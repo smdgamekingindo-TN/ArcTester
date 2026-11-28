@@ -66,6 +66,7 @@ export async function ensureGoogleDriveAppFolder(accessToken:string):Promise<str
   if(!created.id)throw new Error("Google Drive did not return the ArcTester storage folder ID.");
   return created.id;
 }
+export function clearGoogleDriveAccessTokenCache():void{tokenCache.delete("primary");}
 export async function getDriveConnection(db:PrismaClient):Promise<DriveConnection|null>{
   return db.googleDriveConnection.findUnique({where:{id:"primary"}});
 }

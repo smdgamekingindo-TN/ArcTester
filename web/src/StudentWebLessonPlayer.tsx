@@ -22,20 +22,30 @@ type Scene = {
   visual: { label: string; items: string[]; connections: { from: string; to: string; label: string }[]; equation: string; steps: string[] };
   timeline?: TimelineAction[];
 };
+type LessonScript = { title: string; learningObjectives: string[]; sections: { heading: string; explanation: string; example: string; teacherCue: string }[]; keyTakeaways: string[]; groundingNotes: string[] };
 type Lesson = {
   id: string;
   title: string;
   subject: string;
   topic: string;
-  script: { title: string; learningObjectives: string[]; sections: { heading: string; explanation: string; example: string; teacherCue: string }[]; keyTakeaways: string[]; groundingNotes: string[] };
+  script: LessonScript;
   storyboard: { scenes: Scene[] };
+};
+type LessonSummary = {
+  id: string; title: string; subject: string; topic: string; updatedAt: string;
+  package: { versionId: string; version: number; schemaVersion: number; manifestSha256: string } | null;
+};
+type LessonManifest = {
+  packageSchemaVersion: number; lessonId: string; versionId: string;
+  scenes: { sceneId: string; position: number; durationMs: number }[];
 };
 
 export default function StudentWebLessonPlayer() {
-  const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [lessons, setLessons] = useState<LessonSummary[]>([]);
   const [active, setActive] = useState<Lesson | null>(null);
   const [sceneIndex, setSceneIndex] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [openingLessonId, setOpeningLessonId] = useState("");
   const [error, setError] = useState("");
   const [showNotes, setShowNotes] = useState(false);
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
@@ -53,7 +63,7 @@ export default function StudentWebLessonPlayer() {
     setLoading(true);
     setError("");
     try {
-      const result = await request<{ ok: boolean; lessons: Lesson[] }>("/lessons");
+      const result = await request<{ ok: boolean; lessons: LessonSummary[] }>("/lessons");
       setLessons(Array.isArray(result.lessons) ? result.lessons : []);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load published lessons.");
@@ -115,7 +125,39 @@ export default function StudentWebLessonPlayer() {
   const animationState = scene ? getSceneAnimationState(scene, timelineMs, reducedMotion) : null;
 
   const close = () => { audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); setActive(null); setSceneIndex(0); setShowNotes(false); setAudioError(""); };
-  const chooseLesson = (lesson: Lesson) => { audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); setActive(lesson); setSceneIndex(0); setShowNotes(false); setAudioError(""); };
+  const chooseLesson = async (summary: LessonSummary) => {
+    setOpeningLessonId(summary.id);
+    setError("");
+    audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); animationBaseRef.current = 0; setShowNotes(false); setAudioError("");
+    try {
+      let lesson: Lesson;
+      if (summary.package) {
+        const [scriptResult, manifest] = await Promise.all([
+          request<{ ok: boolean; script: LessonScript }>(`/lessons/${encodeURIComponent(summary.id)}/script`),
+          request<LessonManifest>(`/lessons/${encodeURIComponent(summary.id)}/versions/${encodeURIComponent(summary.package.versionId)}/manifest`),
+        ]);
+        if (manifest.lessonId !== summary.id || manifest.versionId !== summary.package.versionId || manifest.packageSchemaVersion !== summary.package.schemaVersion || !Array.isArray(manifest.scenes) || manifest.scenes.length === 0) {
+          throw new Error("Published lesson package metadata is invalid.");
+        }
+        const orderedScenes = [...manifest.scenes].sort((a, b) => a.position - b.position);
+        const scenes = await Promise.all(orderedScenes.map(async (descriptor) => {
+          const scene = await request<Scene>(`/lessons/${encodeURIComponent(summary.id)}/versions/${encodeURIComponent(summary.package!.versionId)}/objects/${encodeURIComponent(descriptor.sceneId)}`);
+          if (!scene || typeof scene.durationMs !== "number" || scene.durationMs !== descriptor.durationMs) throw new Error("A published lesson scene failed validation.");
+          return scene;
+        }));
+        lesson = { id: summary.id, title: summary.title, subject: summary.subject, topic: summary.topic, script: scriptResult.script, storyboard: { scenes } };
+      } else {
+        const result = await request<{ ok: boolean; lesson: Lesson }>(`/lessons/${encodeURIComponent(summary.id)}`);
+        lesson = result.lesson;
+      }
+      setActive(lesson);
+      setSceneIndex(0);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not open this lesson.");
+    } finally {
+      setOpeningLessonId("");
+    }
+  };
   const move = (next: number) => {
     if (!active) return;
     audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); animationBaseRef.current = 0; setAudioError("");
@@ -233,6 +275,6 @@ export default function StudentWebLessonPlayer() {
       {!loading && !error && lessons.length === 0 ? <div className="notice">No published lessons are available yet. Check back after a lesson has been reviewed and published.</div> : null}
       {!loading && !error && lessons.length > 0 && filtered.length === 0 ? <p className="muted">No lessons match these filters.</p> : null}
     </section>
-    <div className="web-lesson-card-grid">{filtered.map((lesson) => <article className="panel web-lesson-card" key={lesson.id}><div><p className="eyebrow">{lesson.subject} · {lesson.topic}</p><h2>{lesson.title}</h2><p className="muted">{lesson.script.learningObjectives.length} objectives · {lesson.storyboard.scenes.length} scenes</p></div><button type="button" className="primary" aria-label="Start lesson" onClick={() => chooseLesson(lesson)}>Start lesson →</button></article>)}</div>
+    <div className="web-lesson-card-grid">{filtered.map((lesson) => <article className="panel web-lesson-card" key={lesson.id}><div><p className="eyebrow">{lesson.subject} · {lesson.topic}</p><h2>{lesson.title}</h2><p className="muted">{lesson.package ? `Published package · Version ${lesson.package.version}` : "Published lesson"}</p></div><button type="button" className="primary" aria-label="Start lesson" disabled={openingLessonId === lesson.id} onClick={() => void chooseLesson(lesson)}>{openingLessonId === lesson.id ? "Loading lesson…" : "Start lesson →"}</button></article>)}</div>
   </main>;
 }

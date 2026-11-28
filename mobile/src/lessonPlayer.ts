@@ -32,6 +32,8 @@ export type LessonTimelineAction = {
 
 export type LessonStoryboard = { scenes: LessonScene[] };
 
+export type PublishedLessonAudioAsset = { assetId: string; sceneId: string; mimeType: string; sha256: string };
+
 export type PublishedLesson = {
   id: string;
   title: string;
@@ -39,7 +41,16 @@ export type PublishedLesson = {
   topic: string;
   script: { title: string; learningObjectives: string[]; sections: { heading: string; explanation: string; example: string; teacherCue: string }[]; keyTakeaways: string[]; groundingNotes: string[] };
   storyboard: LessonStoryboard;
+  package?: { versionId: string; audioAssets: PublishedLessonAudioAsset[] };
 };
+
+export function getLessonNarrationPath(lesson: PublishedLesson, sceneIndex: number): string {
+  const asset = lesson.package?.audioAssets.find((item) => item.sceneId === `scene_${sceneIndex + 1}`);
+  if (asset && lesson.package) {
+    return `/lessons/${encodeURIComponent(lesson.id)}/versions/${encodeURIComponent(lesson.package.versionId)}/objects/${encodeURIComponent(asset.assetId)}`;
+  }
+  return `/lessons/${encodeURIComponent(lesson.id)}/scenes/${sceneIndex}/audio`;
+}
 
 export function clampSceneIndex(index: number, sceneCount: number): number {
   if (!Number.isFinite(index) || sceneCount <= 0) return 0;

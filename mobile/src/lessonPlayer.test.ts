@@ -41,7 +41,7 @@ describe("lesson player timeline helpers", () => {
       ],
     };
     expect(getSceneAnimationState(animated, 1500).itemMotion[1]).toEqual({ x: 50, y: 20, scale: 1.5, rotationDeg: 45, opacity: 0.75 });
-    expect(getSceneAnimationState(animated, 0, true).itemMotion[1]).toEqual({ x: 100, y: 40, scale: 2, rotationDeg: 90, opacity: 0.5 });
+    expect(getSceneAnimationState(animated, 0, true).itemMotion[1]).toEqual({ x: 100, y: 40, scale: 2, rotationDeg: 90, opacity: 1 });
   });
 
 });

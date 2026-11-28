@@ -22,6 +22,7 @@ type Scene = {
   durationMs: number;
   visual: { label: string; items: string[]; connections: { from: string; to: string; label: string }[]; equation: string; steps: string[] };
   timeline?: TimelineAction[];
+  captions?: { startMs: number; endMs: number; text: string }[];
   interaction?: { type: "single_choice" | "multiple_choice" | "true_false" | "ordering" | "predict_next_state"; prompt: string; options: string[]; correctOptionIndices: number[]; explanation: string; hint?: string; allowRetry?: boolean; maxAttempts?: number };
 };
 type LessonScript = { title: string; learningObjectives: string[]; sections: { heading: string; explanation: string; example: string; teacherCue: string }[]; keyTakeaways: string[]; groundingNotes: string[] };
@@ -135,6 +136,7 @@ export default function StudentWebLessonPlayer() {
   const elapsed = active ? active.storyboard.scenes.slice(0, sceneIndex).reduce((sum, item) => sum + Math.max(0, item.durationMs), 0) : 0;
   const progress = duration > 0 ? Math.round((elapsed + timelineMs) / duration * 100) : 0;
   const animationState = scene ? getSceneAnimationState(scene, timelineMs, reducedMotion) : null;
+  const activeCaption = scene?.captions?.find((caption) => timelineMs >= caption.startMs && timelineMs < caption.endMs)?.text ?? "";
 
   const close = () => { audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); setActive(null); setSceneIndex(0); setShowNotes(false); setAudioError(""); };
   const chooseLesson = async (summary: LessonSummary) => {
@@ -248,6 +250,7 @@ export default function StudentWebLessonPlayer() {
         <div className="web-lesson-scene-meta"><span className="pill">{scene.sceneType.replace(/_/g, " ")}</span><span className="muted">{Math.ceil(scene.durationMs / 1000)} sec</span></div>
         <h2>{scene.title}</h2>
         {scene.onScreenText ? <p className={`web-lesson-onscreen${animationState?.emphasizeText ? " is-emphasized" : ""}`}>{scene.onScreenText}</p> : null}
+        {activeCaption ? <p className="web-lesson-caption" role="status" aria-label="Synchronized caption">{activeCaption}</p> : null}
         {scene.sceneType === "diagram" && scene.visual.items.length ? <div className="web-lesson-diagram" aria-label={scene.visual.label || "Lesson diagram"}>
           {scene.visual.items.map((item, index) => {
             const visible = animationState?.visibleItems.has(index) ?? true;

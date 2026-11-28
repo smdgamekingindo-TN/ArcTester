@@ -335,7 +335,7 @@ Editor, preview, validation, package export, local generation adapters, asset re
 Templates for data structures, algorithms, math, OS, DBMS, networks and other ECET topics; batch generate/review; reuse assets/glossary; localization.
 
 ### Phase 6 — Advanced runtime
-Profile real scenes; Canvas where appropriate; Rust/WASM only for measured bottlenecks; offline lesson content and package metadata cache (initial mobile implementation in progress); download and verify narration/media assets for fully offline playback; advanced simulations and concept labs.
+Profile real scenes; Canvas where appropriate; Rust/WASM only for measured bottlenecks; offline lesson content and package metadata cache; verified narration audio downloads and local playback (mobile implementation in progress); advanced simulations and concept labs.
 
 ### Phase 7 — Adaptive learning
 Connect mastery/review/readiness; recommend next lesson from evidence; show rationale; evaluate educational outcomes.

@@ -20,8 +20,8 @@ async function loadLessonAudioAssets(db: PrismaClient, lessonId: string): Promis
   return db.lessonAudioAsset.findMany({ where: { lessonDraftId: lessonId }, select: { sceneIndex: true, storagePath: true, mimeType: true, sizeBytes: true, narrationHash: true, voice: true, model: true }, orderBy: { sceneIndex: 'asc' } });
 }
 
-async function readStoredLessonAudio(storagePath: string, expectedSize: number): Promise<Uint8Array> {
-  if (!/^lesson-audio\/[A-Za-z0-9_-]{1,64}\/[0-9]+-[a-f0-9]{20}\.(mp3|ogg|wav)$/.test(storagePath)) throw new Error("LESSON_AUDIO_ASSET_INTEGRITY_FAILED");
+async function readStoredLessonAudio(lessonId: string, sceneIndex: number, storagePath: string, expectedSize: number): Promise<Uint8Array> {
+  if (!storagePath.startsWith('lesson-audio/' + lessonId + '/' + sceneIndex + '-') || !/^lesson-audio\/[A-Za-z0-9_-]{1,64}\/[0-9]+-[a-f0-9]{20}\.(mp3|ogg|wav)$/.test(storagePath)) throw new Error("LESSON_AUDIO_ASSET_INTEGRITY_FAILED");
   const baseUrl = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
   const bucket = process.env.SUPABASE_AUDIO_BUCKET?.trim() || 'arctester-lesson-audio';
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -98,7 +98,7 @@ export async function publishLessonDraftVersion(
     const digest = sha256Hex(bytes);
     const assetId = 'audio_scene_' + (audio.sceneIndex + 1);
     const objectKey = lessonAssetObjectKey(lessonId, version.id, assetId, digest, audioExtension(mimeType));
-    audioAssets.push({ assetId, sceneId: 'scene_' + (audio.sceneIndex + 1), role: 'AUDIO', objectKey, mimeType, sizeBytes: bytes.byteLength, sha256: digest, locale: 'en-IN', narrationHash: audio.narrationHash });
+    audioAssets.push({ assetId, sceneId: 'scene_' + (audio.sceneIndex + 1), role: 'AUDIO', objectKey, mimeType, sizeBytes: bytes.byteLength, sha256: digest, narrationHash: audio.narrationHash, voice: audio.voice, model: audio.model });
     objects.push({ key: objectKey, bytes, contentType: mimeType });
   }
   const manifest = LessonPackageManifestSchema.parse({

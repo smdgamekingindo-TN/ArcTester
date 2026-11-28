@@ -1,5 +1,4 @@
 import express, { Router } from "express";
-import { randomBytes } from "node:crypto";
 import { AppError } from "./errors.js";
 import type { PrismaClient } from "@prisma/client";
 import { requireAdmin, requireAuth, type AuthedRequest } from "./auth.js";
@@ -64,15 +63,15 @@ export function adminDriveFilesRouter(db: PrismaClient): Router {
       const rootId = await workspaceRoot(accessToken);
       const parent = parentId || rootId;
       await assertWorkspaceFolder(accessToken, rootId, parent);
-      const boundary = "arcupload_" + randomBytes(18).toString("hex");
-      const metadata = JSON.stringify({ name: name.trim(), mimeType, parents: [parent], description: "Uploaded in ArcTester Admin File Manager" });
-      const prefix = Buffer.from("--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + metadata + "\r\n--" + boundary + "\r\nContent-Type: " + mimeType + "\r\n\r\n");
-      const suffix = Buffer.from("\r\n--" + boundary + "--");
-      const body = Buffer.concat([prefix, req.body, suffix]);
-      const response = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,parents,size,modifiedTime,webViewLink", { method: "POST", headers: { authorization: "Bearer " + accessToken, "content-type": "multipart/related; boundary=" + boundary }, body });
+      const metadata = { name: name.trim(), mimeType, parents: [parent], description: "Uploaded in ArcTester Admin File Manager" };
+      const session = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,mimeType,parents,size,modifiedTime,webViewLink", { method: "POST", headers: { authorization: "Bearer " + accessToken, "content-type": "application/json", "x-upload-content-type": mimeType, "x-upload-content-length": String(req.body.byteLength) }, body: JSON.stringify(metadata) });
+      if (!session.ok) throw new AppError(session.status === 403 ? 403 : 502, "Google Drive could not start the upload.");
+      const sessionUrl = session.headers.get("location");
+      if (!sessionUrl) throw new AppError(502, "Google Drive did not return an upload session.");
+      const response = await fetch(sessionUrl, { method: "PUT", headers: { "content-type": mimeType, "content-length": String(req.body.byteLength) }, body: req.body });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new AppError(response.status === 403 ? 403 : 502, "Google Drive could not upload this file.");
-      return res.status(201).json({ file: payload });
+
     } catch (error) { return next(error); }
   });
   router.post("/admin/drive-files", async (req: AuthedRequest, res, next) => {

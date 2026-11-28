@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import AdminDriveStoragePanel from "./AdminDriveStoragePanel";
 
 type ServerMetric = {
   instanceId: string; hostname: string; version: string; buildSha: string;
@@ -81,6 +82,7 @@ export default function AdminSystemMonitor() {
         </article>
       ))}
     </section>
+    <AdminDriveStoragePanel />
     <p className="admin-muted">Metrics are process-level aggregates. This view does not expose request URLs, student IDs, raw IP addresses, or environment secrets. {snapshot?.serverTime ? "Server snapshot time: " + new Date(snapshot.serverTime).toLocaleString() + "." : ""}</p>
   </div>;
 }

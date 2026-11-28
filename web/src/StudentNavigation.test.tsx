@@ -39,6 +39,23 @@ describe("StudentNavigation", () => {
     expect(setActivePage).toHaveBeenCalledWith("assignments");
   });
 
+  it("exposes Coming Soon in desktop learning resources and mobile More", () => {
+    const setActivePage = vi.fn();
+    render(<StudentNavigation {...props} setActivePage={setActivePage} />);
+    const nav = screen.getByRole("navigation", { name: "Student navigation" });
+    const learning = within(nav).getByText("Learning resources").closest("details")!;
+    fireEvent.click(within(learning).getByText("Learning resources"));
+    fireEvent.click(within(learning).getByRole("button", { name: "Coming soon" }));
+    expect(setActivePage).toHaveBeenCalledWith("coming-soon");
+
+    const mobile = screen.getByRole("navigation", { name: "Mobile student navigation" });
+    const more = within(mobile).getByRole("button", { name: /More/ });
+    fireEvent.click(more);
+    const menu = within(mobile).getByRole("menu", { name: "More student pages" });
+    fireEvent.click(within(menu).getByRole("button", { name: "Coming soon" }));
+    expect(setActivePage).toHaveBeenCalledWith("coming-soon");
+  });
+
   it("exposes the separate student AI Practice & MCP workspace", () => {
     const setActivePage = vi.fn();
     render(<StudentNavigation {...props} setActivePage={setActivePage} />);

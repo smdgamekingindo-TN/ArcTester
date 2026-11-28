@@ -21,7 +21,7 @@ async function loadLessonAudioAssets(db: PrismaClient, lessonId: string): Promis
 }
 
 async function readStoredLessonAudio(storagePath: string, expectedSize: number): Promise<Uint8Array> {
-  if (!/^lesson-audio\/[A-Za-z0-9_-]{1,64}\/[0-9]+-[a-f0-9]{20}\\.(mp3|ogg|wav)$/.test(storagePath)) throw new Error("LESSON_AUDIO_ASSET_INTEGRITY_FAILED");
+  if (!/^lesson-audio\/[A-Za-z0-9_-]{1,64}\/[0-9]+-[a-f0-9]{20}\.(mp3|ogg|wav)$/.test(storagePath)) throw new Error("LESSON_AUDIO_ASSET_INTEGRITY_FAILED");
   const baseUrl = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
   const bucket = process.env.SUPABASE_AUDIO_BUCKET?.trim() || 'arctester-lesson-audio';
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();

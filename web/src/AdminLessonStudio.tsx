@@ -319,7 +319,7 @@ export default function AdminLessonStudio() {
             <label>On-screen text<input aria-label={`Scene ${index + 1} on-screen text`} value={scene.onScreenText || ""} onChange={e => updateScene(index, { onScreenText: e.target.value })}/></label>
             <label>Narration<textarea aria-label={`Scene ${index + 1} narration`} rows={4} value={scene.narration || ""} onChange={e => updateScene(index, { narration: e.target.value })}/></label>
             <label>Duration (ms)<input aria-label={`Scene ${index + 1} duration`} type="number" min={2500} max={45000} step={500} value={scene.durationMs || 2500} onChange={e => updateScene(index, { durationMs: Number(e.target.value) })}/></label>
-            <LessonAnimationPreview scene={scene} sceneNumber={index + 1}/>
+            <LessonAnimationPreview scene={scene} sceneNumber={index + 1} onTimelineChange={timeline => updateScene(index, { timeline })}/>
             {scene.sceneType === "checkpoint" && <section className="lesson-timeline-editor" aria-label={"Scene " + (index + 1) + " checkpoint interaction editor"}>
               <div className="lesson-scene-top"><strong>Checkpoint interaction</strong><small>{scene.interaction ? "Configured" : "Not configured"}</small></div>
               {!scene.interaction ? <button type="button" className="button button-secondary" disabled={busy || selectedStatus !== "DRAFT"} onClick={() => addSceneInteraction(index)}>Add checkpoint interaction</button> : <>

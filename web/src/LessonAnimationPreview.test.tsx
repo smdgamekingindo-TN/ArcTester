@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import LessonAnimationPreview from "./LessonAnimationPreview";
 
 describe("LessonAnimationPreview", () => {
-  it("renders timeline state and supports deterministic scrubbing", () => {
+  it("renders timeline state, selects objects, and adds a property keyframe at the playhead", () => {
     render(<LessonAnimationPreview scene={{
       durationMs: 3000,
       onScreenText: "Stack push",
@@ -21,6 +21,6 @@ describe("LessonAnimationPreview", () => {
     expect(scrubber).toHaveValue("1800");
     expect(screen.getByText("1.8s / 3.0s")).toBeInTheDocument();
     expect(screen.getByText("B").parentElement).toHaveStyle({ opacity: "1" });
-    expect(screen.getByText("Push B").parentElement).toHaveClass("is-visible");
+    expect(screen.getByText("Push B").parentElement).toHaveClass("is-visible");\n    fireEvent.change(screen.getByLabelText("Scene 2 track property"), { target: { value: "scale_item" } });\n    fireEvent.change(screen.getByLabelText("Scene 2 keyframe value"), { target: { value: "1.5" } });\n    fireEvent.click(screen.getByRole("button", { name: "Add keyframe at playhead" }));\n    expect(screen.getByText(/scale · 1.8s/)).toBeInTheDocument();
   });
 });

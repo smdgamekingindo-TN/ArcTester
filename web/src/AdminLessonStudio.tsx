@@ -19,10 +19,11 @@ type TimelineAction = {
   atMs: number; action: "reveal_item" | "highlight_item" | "reveal_step" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item";
   targetIndex?: number; durationMs?: number; easing?: "linear" | "ease_in" | "ease_out" | "ease_in_out"; x?: number; y?: number; scale?: number; rotationDeg?: number; opacity?: number;
 };
+type LessonCaption = { startMs: number; endMs: number; text: string };
 type LessonInteraction = { type: "single_choice" | "multiple_choice" | "true_false" | "ordering" | "predict_next_state"; prompt: string; options: string[]; correctOptionIndices: number[]; explanation: string; hint?: string; allowRetry?: boolean; maxAttempts?: number; };
 type Scene = {
   sceneType: string; title: string; narration: string; onScreenText: string;
-  durationMs: number; timeline?: TimelineAction[]; interaction?: LessonInteraction;
+  durationMs: number; timeline?: TimelineAction[]; captions?: LessonCaption[]; interaction?: LessonInteraction;
   visual?: { label?: string; items?: string[]; connections?: {from:string;to:string;label?:string}[]; equation?:string; steps?:string[] };
 };
 type TimelineDraft = { action: TimelineAction["action"]; atMs: number; targetIndex: number; durationMs: number; easing: NonNullable<TimelineAction["easing"]>; value: number; secondary: number };
@@ -169,6 +170,20 @@ export default function AdminLessonStudio() {
       value.scenes[index] = { ...scene, ...patch };
       commitStoryboardText(JSON.stringify(value, null, 2));
     } catch { /* Keep invalid JSON visible in the raw editor until corrected. */ }
+  }
+
+  function updateSceneCaptions(index: number, captions: LessonCaption[]) {
+    updateScene(index, { captions: [...captions].sort((a, b) => a.startMs - b.startMs) });
+  }
+
+  function addSceneCaption(index: number) {
+    const scene = parsedStoryboard.scenes[index];
+    if (!scene) return;
+    const captions = scene.captions ?? [];
+    const startMs = captions.length ? captions[captions.length - 1].endMs : 0;
+    const endMs = Math.min(scene.durationMs, startMs + 2000);
+    if (endMs <= startMs) return;
+    updateSceneCaptions(index, [...captions, { startMs, endMs, text: "New caption" }]);
   }
 
   function updateSceneVisual(index: number, patch: Partial<NonNullable<Scene["visual"]>>) {
@@ -406,6 +421,19 @@ export default function AdminLessonStudio() {
               </>}
               <small className="muted">Answer indexes are zero-based. These answers are visible in the learning package; do not use this for secure graded exams.</small>
             </section>}
+            <section className="lesson-timeline-editor" aria-label={`Scene ${index + 1} timed captions`}>
+              <div className="lesson-scene-top"><strong>Timed captions</strong><small>{scene.captions?.length ?? 0} cues · milliseconds</small></div>
+              {(scene.captions ?? []).map((caption, captionIndex) => <div className="lesson-timeline-cue" key={captionIndex}>
+                <div className="lesson-timeline-cue-fields">
+                  <label>Start (ms)<input aria-label={`Scene ${index + 1} caption ${captionIndex + 1} start`} type="number" min={0} max={Math.max(0, scene.durationMs - 1)} value={caption.startMs} onChange={e => updateSceneCaptions(index, (scene.captions ?? []).map((item, itemIndex) => itemIndex === captionIndex ? { ...item, startMs: Number(e.target.value) } : item))}/></label>
+                  <label>End (ms)<input aria-label={`Scene ${index + 1} caption ${captionIndex + 1} end`} type="number" min={1} max={scene.durationMs} value={caption.endMs} onChange={e => updateSceneCaptions(index, (scene.captions ?? []).map((item, itemIndex) => itemIndex === captionIndex ? { ...item, endMs: Number(e.target.value) } : item))}/></label>
+                  <label>Caption text<input aria-label={`Scene ${index + 1} caption ${captionIndex + 1} text`} maxLength={300} value={caption.text} onChange={e => updateSceneCaptions(index, (scene.captions ?? []).map((item, itemIndex) => itemIndex === captionIndex ? { ...item, text: e.target.value } : item))}/></label>
+                  <button type="button" className="button button-danger" aria-label={`Remove Scene ${index + 1} caption ${captionIndex + 1}`} disabled={busy || selectedStatus !== "DRAFT"} onClick={() => updateSceneCaptions(index, (scene.captions ?? []).filter((_, itemIndex) => itemIndex !== captionIndex))}>Remove</button>
+                </div>
+              </div>)}
+              <button type="button" className="button button-secondary" aria-label={`Add Scene ${index + 1} caption`} disabled={busy || selectedStatus !== "DRAFT" || (scene.captions?.length ?? 0) >= 100} onClick={() => addSceneCaption(index)}>Add caption cue</button>
+              <small className="muted">Captions appear only during their time range and follow the narration/animation clock. Cues must be ordered and must not overlap.</small>
+            </section>
             <div className="lesson-timeline-editor">
               <div className="lesson-scene-top"><strong>Animation timeline</strong><small>{scene.timeline?.length ?? 0} cues</small></div>
               <div className="admin-two-col">

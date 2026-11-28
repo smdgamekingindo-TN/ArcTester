@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getSceneAnimationState, getNextLessonPlaybackRate, type LessonScene, type LessonStoryboard, type PublishedLesson } from "./lessonPlayer";
+import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getLessonPositionAtTime, getSceneAnimationState, getNextLessonPlaybackRate, type LessonScene, type LessonStoryboard, type PublishedLesson } from "./lessonPlayer";
 
 const storyboard: LessonStoryboard = {
   scenes: [
@@ -29,6 +29,14 @@ describe("lesson player timeline helpers", () => {
     expect(getLessonDurationMs(storyboard)).toBe(10000);
     expect(getElapsedBeforeScene(storyboard, 2)).toBe(7500);
     expect(getElapsedBeforeScene(storyboard, 100)).toBe(7500);
+  });
+
+  it("maps lesson-wide seek positions to the correct scene and local time", () => {
+    expect(getLessonPositionAtTime(storyboard, 0)).toEqual({ sceneIndex: 0, sceneTimeMs: 0 });
+    expect(getLessonPositionAtTime(storyboard, 4200)).toEqual({ sceneIndex: 1, sceneTimeMs: 1200 });
+    expect(getLessonPositionAtTime(storyboard, 7500)).toEqual({ sceneIndex: 2, sceneTimeMs: 0 });
+    expect(getLessonPositionAtTime(storyboard, 20000)).toEqual({ sceneIndex: 2, sceneTimeMs: 2500 });
+    expect(getLessonPositionAtTime(storyboard, Number.NaN)).toEqual({ sceneIndex: 0, sceneTimeMs: 0 });
   });
 
   it("clamps seek positions to the current scene and handles invalid values", () => {

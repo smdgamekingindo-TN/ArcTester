@@ -27,15 +27,33 @@ const VisualSchema = z.object({
 
 const SceneTimelineActionSchema = z.object({
   atMs: z.number().int().min(0).max(45000),
-  action: z.enum(["reveal_item", "highlight_item", "reveal_step", "emphasize_text"]),
+  action: z.enum(["reveal_item", "highlight_item", "reveal_step", "emphasize_text", "move_item", "scale_item", "rotate_item", "fade_item"]),
   targetIndex: z.number().int().min(0).max(11).optional(),
   durationMs: z.number().int().min(100).max(10000).default(600),
+  x: z.number().min(-500).max(500).optional(),
+  y: z.number().min(-500).max(500).optional(),
+  scale: z.number().min(0.1).max(4).optional(),
+  rotationDeg: z.number().min(-360).max(360).optional(),
+  opacity: z.number().min(0).max(1).optional(),
 }).strict().superRefine((action, ctx) => {
-  if ((action.action === "reveal_item" || action.action === "highlight_item" || action.action === "reveal_step") && action.targetIndex === undefined) {
+  const needsTarget = ["reveal_item", "highlight_item", "reveal_step", "move_item", "scale_item", "rotate_item", "fade_item"].includes(action.action);
+  if (needsTarget && action.targetIndex === undefined) {
     ctx.addIssue({ code: "custom", message: "This timeline action requires a target index.", path: ["targetIndex"] });
   }
   if (action.action === "emphasize_text" && action.targetIndex !== undefined) {
     ctx.addIssue({ code: "custom", message: "Text emphasis does not use a target index.", path: ["targetIndex"] });
+  }
+  if (action.action === "move_item" && action.x === undefined && action.y === undefined) {
+    ctx.addIssue({ code: "custom", message: "Move actions require an x or y offset.", path: ["x"] });
+  }
+  if (action.action === "scale_item" && action.scale === undefined) {
+    ctx.addIssue({ code: "custom", message: "Scale actions require a scale value.", path: ["scale"] });
+  }
+  if (action.action === "rotate_item" && action.rotationDeg === undefined) {
+    ctx.addIssue({ code: "custom", message: "Rotate actions require a rotation value.", path: ["rotationDeg"] });
+  }
+  if (action.action === "fade_item" && action.opacity === undefined) {
+    ctx.addIssue({ code: "custom", message: "Fade actions require an opacity value.", path: ["opacity"] });
   }
 });
 
@@ -52,8 +70,11 @@ export const LessonSceneSchema = z.object({
     if (action.atMs >= scene.durationMs) {
       ctx.addIssue({ code: "custom", message: "Timeline actions must start before the scene ends.", path: ["timeline", actionIndex, "atMs"] });
     }
-    if ((action.action === "reveal_item" || action.action === "highlight_item") && (action.targetIndex ?? -1) >= scene.visual.items.length) {
+    if (["reveal_item", "highlight_item", "move_item", "scale_item", "rotate_item", "fade_item"].includes(action.action) && (action.targetIndex ?? -1) >= scene.visual.items.length) {
       ctx.addIssue({ code: "custom", message: "Timeline item actions must target a visible diagram item.", path: ["timeline", actionIndex, "targetIndex"] });
+    }
+    if (["move_item", "scale_item", "rotate_item", "fade_item"].includes(action.action) && scene.sceneType !== "diagram") {
+      ctx.addIssue({ code: "custom", message: "Item motion actions are supported only by diagram scenes.", path: ["timeline", actionIndex, "action"] });
     }
     if (action.action === "reveal_step" && (action.targetIndex ?? -1) >= scene.visual.steps.length) {
       ctx.addIssue({ code: "custom", message: "Timeline step actions must target an existing step.", path: ["timeline", actionIndex, "targetIndex"] });

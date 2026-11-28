@@ -1,4 +1,5 @@
-import { Router } from "express";
+import express, { Router } from "express";
+import { randomBytes } from "node:crypto";
 import { AppError } from "./errors.js";
 import type { PrismaClient } from "@prisma/client";
 import { requireAdmin, requireAuth, type AuthedRequest } from "./auth.js";
@@ -50,6 +51,28 @@ export function adminDriveFilesRouter(db: PrismaClient): Router {
       const params = new URLSearchParams({ q: "'" + parentId + "' in parents and trashed=false", pageSize: "1000", orderBy: "folder,name", fields: "files(id,name,mimeType,size,modifiedTime,parents,webViewLink)" });
       const result = await driveJson<{ files: DriveFile[] }>(accessToken, "/files?" + params);
       return res.json({ rootId, parentId, files: (result.files ?? []).map(file => ({ ...file, size: Number(file.size ?? 0) })) });
+    } catch (error) { return next(error); }
+  });
+  router.post("/admin/drive-files/upload", express.raw({ type: "application/octet-stream", limit: "100mb" }), async (req: AuthedRequest, res, next) => {
+    try {
+      if (!Buffer.isBuffer(req.body) || req.body.byteLength === 0) return res.status(400).json({ error: "Choose a non-empty file to upload." });
+      const name = typeof req.query.name === "string" ? req.query.name : "";
+      const mimeType = typeof req.query.mimeType === "string" && req.query.mimeType.length <= 200 ? req.query.mimeType : "application/octet-stream";
+      const parentId = typeof req.query.parentId === "string" ? req.query.parentId : "";
+      if (!validName(name)) return res.status(400).json({ error: "Enter a valid file name (max 180 characters)." });
+      const { accessToken } = await getDriveAccessToken(db);
+      const rootId = await workspaceRoot(accessToken);
+      const parent = parentId || rootId;
+      await assertWorkspaceFolder(accessToken, rootId, parent);
+      const boundary = "arcupload_" + randomBytes(18).toString("hex");
+      const metadata = JSON.stringify({ name: name.trim(), mimeType, parents: [parent], description: "Uploaded in ArcTester Admin File Manager" });
+      const prefix = Buffer.from("--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + metadata + "\r\n--" + boundary + "\r\nContent-Type: " + mimeType + "\r\n\r\n");
+      const suffix = Buffer.from("\r\n--" + boundary + "--");
+      const body = Buffer.concat([prefix, req.body, suffix]);
+      const response = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,parents,size,modifiedTime,webViewLink", { method: "POST", headers: { authorization: "Bearer " + accessToken, "content-type": "multipart/related; boundary=" + boundary }, body });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new AppError(response.status === 403 ? 403 : 502, "Google Drive could not upload this file.");
+      return res.status(201).json({ file: payload });
     } catch (error) { return next(error); }
   });
   router.post("/admin/drive-files", async (req: AuthedRequest, res, next) => {

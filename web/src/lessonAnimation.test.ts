@@ -52,7 +52,7 @@ describe("deterministic lesson scene timeline", () => {
       ],
     };
     expect(getSceneAnimationState(motionScene, 1400).itemMotion[1]).toEqual({ x: 40, y: 10, scale: 1.3, rotationDeg: 30, opacity: 0.6 });
-    expect(getSceneAnimationState(motionScene, 0, true).itemMotion[1]).toEqual({ x: 80, y: 20, scale: 1.6, rotationDeg: 60, opacity: 0.2 });
+    expect(getSceneAnimationState(motionScene, 0, true).itemMotion[1]).toEqual({ x: 80, y: 20, scale: 1.6, rotationDeg: 60, opacity: 1 });
   });
 
 });

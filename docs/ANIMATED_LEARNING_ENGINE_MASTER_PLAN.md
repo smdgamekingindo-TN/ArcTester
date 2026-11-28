@@ -69,7 +69,7 @@ Syllabus/source material → local lesson draft → human review → scene plan 
 | TTS | Local model/tool on creator laptop | Multiple engines behind one adapter |
 | API | Existing Express | No inference microservice |
 | Metadata | Existing PostgreSQL/Prisma | Add models only after schema review |
-| Media | Google Drive | Immutable keys, CDN cache |
+| Media | Google Drive | Immutable versioned files; authenticated API proxy; no CDN guarantee |
 | Package | JSON manifest + media | Optional offline ZIP |
 
 
@@ -179,7 +179,7 @@ Profile controls script/transliteration policy, glossary, number/formula reading
 - Provide transcript, captions and replay.
 
 ### Audio storage
-Audio in Google Drive, never PostgreSQL. Prefer scene-level MP3 initially for broad compatibility; evaluate Opus only after device tests. Store duration, codec, sample rate, loudness, narration hash, voice/model/version and locale in metadata. Generate locally; production only serves finalized objects. Example immutable key pattern: lessons/{lessonId}/{version}/audio/{sceneId}-{hash}.mp3.
+Audio in Google Drive, never PostgreSQL. Prefer scene-level MP3 initially for broad compatibility; evaluate Opus only after device tests. Store duration, codec, sample rate, loudness, narration hash, voice/model/version and locale in metadata. Generate locally; production serves finalized private files through the authenticated API. Use a logical immutable package path such as lessons/{lessonId}/{version}/audio/{sceneId}-{hash}.mp3 and map it to a Drive file ID.
 
 ## 9. Local Lesson Studio
 
@@ -211,7 +211,7 @@ Admin should support draft import, audio/assets upload, validation status, previ
 
 API responsibilities: authorize, validate manifest and object references, record immutable version, update catalog pointer, provide lesson access metadata and progress. No LLM/TTS/media inference.
 
-Google Drive responsibilities: static published media, immutable object keys, cache headers/CORS, protected draft uploads. Never expose storage secret keys to web/mobile clients.
+Google Drive responsibilities: private published media in an app-managed folder and resumable protected uploads. ArcTester API authorizes and proxies reads; do not rely on public sharing links, CDN cache headers or direct client credentials.
 
 ## 11. Learning interactions
 

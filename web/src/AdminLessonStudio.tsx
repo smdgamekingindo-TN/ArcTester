@@ -1,6 +1,7 @@
 import AdminStudentPicker from "./AdminStudentPicker";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AP_DIPLOMA_BRANCHES } from "./polytechnicCatalog";
+import { diagnoseSceneTimeline } from "./lessonTimelineDiagnostics";
 
 const API = (import.meta.env.VITE_API_URL || "https://arctester.onrender.com").replace(/\/+$/, "");
 const MAX_IMPORT_FILE_BYTES = 256 * 1024;
@@ -325,6 +326,7 @@ export default function AdminLessonStudio() {
                 <span><strong>{action.atMs} ms</strong> · {action.action} · {action.easing ?? "linear"}{action.targetIndex !== undefined ? ` · target ${action.targetIndex}` : ""}{action.x !== undefined ? ` · x ${action.x}` : ""}{action.y !== undefined ? ` · y ${action.y}` : ""}{action.scale !== undefined ? ` · scale ${action.scale}` : ""}{action.rotationDeg !== undefined ? ` · ${action.rotationDeg}°` : ""}{action.opacity !== undefined ? ` · opacity ${action.opacity}` : ""}</span>
                 <button type="button" className="button button-danger" aria-label={`Remove Scene ${index + 1} cue ${actionIndex + 1}`} disabled={busy || selectedStatus !== "DRAFT"} onClick={() => removeTimelineAction(index, actionIndex)}>Remove</button>
               </li>)}</ol> : <p className="muted">No animation cues yet. Add cues to make this scene animate from its JSON timeline.</p>}
+              {diagnoseSceneTimeline(scene).map((issue, issueIndex) => <p className="error" role="status" key={issueIndex}>{issue}</p>)}
             </div>
             <label>Diagram items (separate with |)<input aria-label={`Scene ${index + 1} diagram items`} value={scene.visual?.items?.join(" | ") || ""} onChange={e => updateSceneVisual(index, { items: e.target.value.split("|").map(x => x.trim()).filter(Boolean) })}/></label>
             <label>Equation<input aria-label={`Scene ${index + 1} equation`} value={scene.visual?.equation || ""} onChange={e => updateSceneVisual(index, { equation: e.target.value })}/></label>

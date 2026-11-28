@@ -62,6 +62,18 @@ describe("StudentWebLessonPlayer", () => {
     expect(await screen.findByRole("heading", { name: "Lesson library" })).toBeTruthy();
   });
 
+  it("keeps legacy published lessons playable when no immutable package is attached", async () => {
+    const legacySummary = { ...summary, package: null };
+    mockedRequest.mockReset();
+    mockedRequest
+      .mockResolvedValueOnce({ ok: true, lessons: [legacySummary] } as never)
+      .mockResolvedValueOnce({ ok: true, lesson } as never);
+    render(<StudentWebLessonPlayer />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));
+    expect(await screen.findByRole("heading", { name: "Welcome" })).toBeTruthy();
+    expect(mockedRequest).toHaveBeenCalledWith("/lessons/lesson-1");
+  });
+
   it("shows an empty state when no published lessons exist", async () => {
     mockedRequest.mockResolvedValue({ ok: true, lessons: [] } as never);
     render(<StudentWebLessonPlayer />);

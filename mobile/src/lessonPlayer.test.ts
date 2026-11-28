@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAdvanceLessonScene, clampSceneIndex, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getSceneAnimationState, type LessonScene, type LessonStoryboard } from "./lessonPlayer";
+import { canAdvanceLessonScene, clampSceneIndex, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getSceneAnimationState, type LessonScene, type LessonStoryboard, type PublishedLesson } from "./lessonPlayer";
 
 const storyboard: LessonStoryboard = {
   scenes: [
@@ -44,6 +44,30 @@ describe("lesson player timeline helpers", () => {
     expect(getSceneAnimationState(animated, 0, true).itemMotion[1]).toEqual({ x: 100, y: 40, scale: 2, rotationDeg: 90, opacity: 1 });
   });
 
+});
+
+describe("published lesson narration paths", () => {
+  const lesson: PublishedLesson = {
+    id: "lesson_abc",
+    title: "Stacks",
+    subject: "CSE",
+    topic: "Data Structures",
+    script: { title: "Stacks", learningObjectives: [], sections: [], keyTakeaways: [], groundingNotes: [] },
+    storyboard,
+    package: {
+      versionId: "version_2",
+      audioAssets: [{ assetId: "audio_scene_2", sceneId: "scene_2", mimeType: "audio/wav", sha256: "a".repeat(64) }],
+    },
+  };
+
+  it("resolves narration to the immutable object for the matching scene", () => {
+    expect(getLessonNarrationPath(lesson, 1)).toBe("/lessons/lesson_abc/versions/version_2/objects/audio_scene_2");
+  });
+
+  it("keeps legacy narration delivery when a package has no matching audio asset", () => {
+    expect(getLessonNarrationPath(lesson, 0)).toBe("/lessons/lesson_abc/scenes/0/audio");
+    expect(getLessonNarrationPath({ ...lesson, package: undefined }, 1)).toBe("/lessons/lesson_abc/scenes/1/audio");
+  });
 });
 
 describe("lesson checkpoint navigation", () => {

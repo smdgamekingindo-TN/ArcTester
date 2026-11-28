@@ -67,6 +67,7 @@ export default function AdminDriveStoragePanel(){
     </div>
     {pct!==null&&<div className="admin-drive-quota"><div><b>Google account storage</b><span>{pct.toFixed(1)}% used</span></div><div className="admin-monitor-meter" role="img" aria-label={pct.toFixed(1)+" percent of Google account storage used"}><span style={{width:pct+"%"}}/></div></div>}
     {snapshot?.lastError&&<div className="admin-alert error" role="status">{snapshot.lastError}</div>}
+    {!snapshot?.connected&&snapshot?.accountEmail&&<p className="admin-muted">Reconnect to refresh total Google account quota. ArcTester folder usage and the package index remain available while disconnected.</p>}
     <div className="admin-drive-actions">
       {!snapshot?.connected?<button className="primary" type="button" disabled={working||snapshot?.configured===false} onClick={()=>void connect()}>{working?"Starting…":"Connect Google Drive"}</button>:<button className="ghost" type="button" disabled={working} onClick={()=>void disconnect()}>{working?"Working…":"Disconnect account"}</button>}
       <small>{snapshot?.lastCheckedAt?"Last checked "+new Date(snapshot.lastCheckedAt).toLocaleString():"Storage has not been checked yet."}</small>

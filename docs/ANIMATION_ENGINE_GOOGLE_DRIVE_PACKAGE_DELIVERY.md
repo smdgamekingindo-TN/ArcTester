@@ -39,7 +39,7 @@ lessons/{lessonId}/versions/{versionId}/audio/{sceneId}-{sha256}.mp3
 lessons/{lessonId}/versions/{versionId}/assets/{assetId}-{sha256}.{ext}
 ```
 
-All keys are generated server-side from validated identifiers and content hashes. Reject path traversal, arbitrary bucket names, arbitrary Drive file IDs and executable HTML/JS assets.
+Logical package paths are generated server-side from validated identifiers and content hashes, then mapped to Google Drive file IDs in the database. Reject path traversal, arbitrary Drive file IDs supplied by clients, and executable HTML/JS assets.
 
 Manifest fields:
 - `packageSchemaVersion`, `lessonId`, `versionId`, `createdAt`
@@ -151,4 +151,4 @@ One Stack/Queue lesson can be authored locally with at least 5 coherent scenes, 
 
 ## Explicit blocker
 
-The repository connector confirms GitHub write access but no Google Drive connector or Google Drive credentials are available in this execution context. Implement the provider abstraction and tests without adding fake credentials or silently provisioning a substitute storage provider. Actual Google Drive integration/deployment requires configured server environment values and an Google Drive bucket.
+The repository connector confirms GitHub write access but no Google Drive connector or Google Drive credentials are available in this execution context. Implement the provider abstraction and tests without adding fake credentials or silently provisioning a substitute storage provider. Actual Google Drive integration/deployment requires configured server environment values and an app-managed Google Drive folder.

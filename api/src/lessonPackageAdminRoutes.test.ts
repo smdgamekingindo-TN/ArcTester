@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@prisma/client";
 import { publishLessonDraftVersion } from "./lessonPackageAdminRoutes.js";
 import { R2StorageError, type R2ObjectMetadata } from "./r2ObjectStorage.js";
@@ -34,6 +34,8 @@ const draft = {
 };
 
 describe("admin immutable lesson version publishing", () => {
+  afterEach(() => {
+  });
   it("uploads scene objects and manifest before atomically activating a READY version", async () => {
     const store = new MemoryStore();
     let createdVersion: { id: string; version: number } | null = null;

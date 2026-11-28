@@ -153,8 +153,6 @@ export async function publishLessonDraftVersion(
             sha256: asset.sha256,
             locale: asset.locale,
             narrationHash: asset.narrationHash,
-            voice: asset.voice,
-            model: asset.model,
           })),
         ],
       });

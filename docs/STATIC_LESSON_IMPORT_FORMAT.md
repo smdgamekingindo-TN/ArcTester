@@ -87,6 +87,11 @@ A scene may include `timeline`; older packages without it remain valid and rende
 - `reveal_item` and `highlight_item` target a zero-based index in `visual.items`.
 - `reveal_step` targets a zero-based index in `visual.steps`.
 - `emphasize_text` emphasizes the scene's on-screen text and must not include `targetIndex`.
+- `move_item` targets a diagram item and animates `x`/`y` offsets in logical pixels (−500 to 500); provide at least one.
+- `scale_item` targets a diagram item and animates `scale` (0.1 to 4; 1 is original size).
+- `rotate_item` targets a diagram item and animates `rotationDeg` (−360 to 360).
+- `fade_item` targets a diagram item and animates `opacity` (0 to 1).
+- Item motion actions are valid only in `diagram` scenes. Values are absolute targets relative to the item's base layout; the player interpolates them deterministically from cue start to end.
 - `durationMs` controls transient highlight/emphasis time; it defaults to 600 ms and must be 100–10000 ms.
 - A timeline may contain at most 48 actions. Every cue must start before `durationMs` for the scene.
 - If reduced motion is enabled, all items and steps remain visible and transient motion/highlights are suppressed. Timeline actions must never hide essential information permanently.

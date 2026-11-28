@@ -3,7 +3,7 @@ import { ActivityIndicator, Animated, Easing, StyleSheet, Text, TouchableOpacity
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { getLocalValue, setLocalValue } from "../localSettings";
-import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getNextLessonPlaybackRate, getSceneAnimationState, type PublishedLesson } from "../lessonPlayer";
+import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getLessonPositionAtTime, getNextLessonPlaybackRate, getSceneAnimationState, type PublishedLesson } from "../lessonPlayer";
 import { mobilePalette, radius, spacing, typeScale } from "../design/tokens";
 
 export type PublishedLessonSummary = {
@@ -47,6 +47,9 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
   const [voiceSceneKey, setVoiceSceneKey] = useState("");
   const [voiceError, setVoiceError] = useState("");
   const [timelineMs, setTimelineMs] = useState(0);
+  const [progressTrackWidth, setProgressTrackWidth] = useState(0);
+  const [completedCheckpointIndices, setCompletedCheckpointIndices] = useState<Set<number>>(new Set());
+  const pendingSeekRef = useRef<number | null>(null);
   const timelineRef = useRef(0);
   const audioPlayer = useAudioPlayer(null, { downloadFirst: true });
   const audioStatus = useAudioPlayerStatus(audioPlayer);
@@ -96,8 +99,10 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     audioPlayer.pause();
     setVoiceSceneKey("");
     setVoiceError("");
-    timelineRef.current = 0;
-    setTimelineMs(0);
+    const pendingSeek = pendingSeekRef.current;
+    pendingSeekRef.current = null;
+    timelineRef.current = pendingSeek ?? 0;
+    setTimelineMs(pendingSeek ?? 0);
     setInteractionSelection([]);
     setInteractionAttempts(0);
     setInteractionFeedback(null);
@@ -161,6 +166,8 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
           setCompleted(saved.completed === true);
         }
       } catch { /* A bad local progress record should not block the lesson. */ }
+      setCompletedCheckpointIndices(new Set());
+      pendingSeekRef.current = null;
       setActiveLesson(lesson);
       setSceneIndex(savedIndex);
       setPlaying(false);
@@ -254,6 +261,35 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     if (voiceSceneKey === audioSceneKey && audioStatus.isLoaded) audioPlayer.seekTo(nextTime / 1000);
   };
 
+  const seekLessonTo = (requestedTimeMs: number) => {
+    if (!activeLesson || totalDuration <= 0) return;
+    const position = getLessonPositionAtTime(activeLesson.storyboard, requestedTimeMs);
+    let targetIndex = position.sceneIndex;
+    let targetTime = position.sceneTimeMs;
+    if (targetIndex > safeIndex) {
+      const checkpointBarrier = activeLesson.storyboard.scenes.findIndex((item, index) =>
+        index >= safeIndex && index <= targetIndex && item.sceneType === "checkpoint" && !completedCheckpointIndices.has(index)
+      );
+      if (checkpointBarrier >= 0) {
+        targetIndex = checkpointBarrier;
+        targetTime = 0;
+      }
+    }
+    setPlaying(false);
+    audioPlayer.pause();
+    setCompleted(false);
+    if (targetIndex !== safeIndex) {
+      pendingSeekRef.current = targetTime;
+      setSceneIndex(targetIndex);
+      setVoiceSceneKey("");
+    } else {
+      const nextTime = clampSceneTime(targetTime, scene?.durationMs ?? 0);
+      timelineRef.current = nextTime;
+      setTimelineMs(nextTime);
+      if (voiceSceneKey === audioSceneKey && audioStatus.isLoaded) audioPlayer.seekTo(nextTime / 1000);
+    }
+  };
+
   const submitLessonInteraction = () => {
     const interaction = scene?.interaction;
     if (!interaction || interactionFeedback?.correct) return;
@@ -263,7 +299,9 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     const correct = selected.length === expected.length && selected.every((value, index) => value === expected[index]);
     const remaining = Math.max(0, (interaction.maxAttempts ?? 3) - attempt);
     setInteractionAttempts(attempt);
-    setInteractionFeedback({ correct, canRetry: !correct && interaction.allowRetry !== false && remaining > 0, hint: !correct ? interaction.hint ?? "" : "", explanation: interaction.explanation });
+    const canRetry = !correct && interaction.allowRetry !== false && remaining > 0;
+    setInteractionFeedback({ correct, canRetry, hint: !correct ? interaction.hint ?? "" : "", explanation: interaction.explanation });
+    if (correct || !canRetry) setCompletedCheckpointIndices((current) => new Set([...current, safeIndex]));
   };
 
   const nextScene = () => {
@@ -301,9 +339,18 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
             <Text style={[styles.playerTitle, { color: palette.text }]}>{activeLesson.title}</Text>
           </View>
         </View>
-        <View style={[styles.progressTrack, { backgroundColor: palette.border }]}>
-          <Animated.View style={[styles.progressFill, { width: progressWidth, backgroundColor: palette.primary }]} />
-        </View>
+        <TouchableOpacity
+          accessibilityRole="adjustable"
+          accessibilityLabel="Lesson progress"
+          accessibilityHint="Tap to seek. Forward seeking stops at checkpoints until they are completed."
+          onLayout={(event) => setProgressTrackWidth(event.nativeEvent.layout.width)}
+          onPress={(event) => {
+            if (progressTrackWidth > 0) seekLessonTo((event.nativeEvent.locationX / progressTrackWidth) * totalDuration);
+          }}
+          style={[styles.progressTrack, { backgroundColor: palette.border }]}
+        >
+          <Animated.View pointerEvents="none" style={[styles.progressFill, { width: progressWidth, backgroundColor: palette.primary }]} />
+        </TouchableOpacity>
         <Text style={[styles.progressLabel, { color: palette.muted }]}>Scene {safeIndex + 1} of {sceneCount} · {formatLessonTime(elapsed)} / {formatLessonTime(totalDuration)}</Text>
         <Animated.View style={[styles.sceneCard, { backgroundColor: palette.surface, borderColor: palette.border, opacity: sceneOpacity, transform: [{ translateY: sceneTranslate }] }]}>
           <Text style={[styles.sceneType, { color: palette.primary }]}>{scene.sceneType.replace(/_/g, " ").toUpperCase()}</Text>
@@ -440,8 +487,8 @@ const styles = StyleSheet.create({
   backButton: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   eyebrow: { fontSize: 10, fontWeight: "900", letterSpacing: 1, textTransform: "uppercase" },
   playerTitle: { fontSize: typeScale.size.lg, fontWeight: "900", marginTop: 3 },
-  progressTrack: { height: 6, borderRadius: 8, overflow: "hidden" },
-  progressFill: { height: 6, borderRadius: 8 },
+  progressTrack: { height: 12, borderRadius: 8, overflow: "hidden", justifyContent: "center" },
+  progressFill: { height: 12, borderRadius: 8 },
   progressLabel: { fontSize: typeScale.size.xs },
   sceneCard: { borderWidth: 1, borderRadius: radius.lg, padding: spacing["4"], gap: spacing["3"], minHeight: 260 },
   sceneType: { fontSize: 10, fontWeight: "900", letterSpacing: 1.3 },

@@ -26,6 +26,8 @@ export const LessonPackageAssetSchema = z.object({
   durationMs: z.number().int().positive().max(60 * 60 * 1000).optional(),
   locale: z.string().min(2).max(35).optional(),
   narrationHash: Sha256.optional(),
+  voice: z.string().trim().min(1).max(160).optional(),
+  model: z.string().trim().min(1).max(160).optional(),
   altText: z.string().max(500).optional(),
   license: z.string().max(300).optional(),
 }).strict();

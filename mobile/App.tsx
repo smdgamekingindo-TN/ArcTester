@@ -1565,7 +1565,7 @@ export default function App() {
               <StudentAiPracticeTests key={savedPracticeRefresh} api={api} darkMode={darkMode} disabled={busy || checkingPracticeRecovery || hasSavedPracticeAttempt} />
             </>
  ) : activeTab === "learn" ? (
-          <Animated.View style={animatedEntrance(entrance)}><StudentConceptLibrary api={api} darkMode={darkMode} /></Animated.View>
+          <Animated.View style={[animatedEntrance(entrance), { gap: spacing["4"] }]}><StudentConceptLibrary api={api} darkMode={darkMode} /><StudentLessonLibrary darkMode={darkMode} reduceMotion={reduceMotion} userId={user?.id ?? 0} apiBaseUrl={API_URL} authToken={token} loadLessons={loadPublishedLessons} /></Animated.View>
  ) : activeTab === "settings" ? (
           <Animated.View style={[styles.card, animatedEntrance(entrance), darkMode && { backgroundColor: "#172235", borderColor: "#26364d" }]}>
             <Text style={[styles.heading, darkMode && { color: "#f1f5f9" }]}>Settings</Text>

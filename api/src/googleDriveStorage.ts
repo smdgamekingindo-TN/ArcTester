@@ -36,7 +36,7 @@ export function googleDriveOAuthConfig(env: NodeJS.ProcessEnv = process.env) {
   const parsed=new URL(redirectUri);if(parsed.protocol!=="https:"&&parsed.hostname!=="localhost")throw new Error("GOOGLE_DRIVE_REDIRECT_URI must use HTTPS.");
   return {clientId,clientSecret,redirectUri};
 }
-function hash(value:string):string{return createHash("sha256").update(value).digest("hex");}
+function hash(value:string|Uint8Array):string{return createHash("sha256").update(value).digest("hex");}
 function metadata(file:DriveFile,key:string):DriveObjectMetadata{return {key,sizeBytes:Number(file.size??0),etag:file.md5Checksum??null,contentType:file.mimeType??null,sha256:file.appProperties?.arcSha256??null};}
 async function readJson<T>(response:Response):Promise<T>{
   const body=await response.json().catch(()=>({}));

@@ -11,7 +11,7 @@ import type { DriveObjectMetadata } from "./googleDriveStorage.js";
 
 export interface LessonPackageObjectStore {
   putObject(key: string, bytes: Uint8Array, contentType: string): Promise<DriveObjectMetadata>;
-  headObject(key: string): Promise<R2ObjectMetadata>;
+  headObject(key: string): Promise<DriveObjectMetadata>;
 }
 
 export interface LessonPackageUploadObject {

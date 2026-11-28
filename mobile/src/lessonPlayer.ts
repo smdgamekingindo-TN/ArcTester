@@ -146,3 +146,10 @@ export type LessonCheckpointFeedback = { correct: boolean; canRetry: boolean } |
 export function canAdvanceLessonScene(interactionRequired: boolean, feedback: LessonCheckpointFeedback): boolean {
   return !interactionRequired || feedback?.correct === true || feedback?.canRetry === false;
 }
+
+export const LESSON_PLAYBACK_RATES = [0.75, 1, 1.25, 1.5] as const;
+
+export function getNextLessonPlaybackRate(currentRate: number): (typeof LESSON_PLAYBACK_RATES)[number] {
+  const currentIndex = LESSON_PLAYBACK_RATES.indexOf(currentRate as (typeof LESSON_PLAYBACK_RATES)[number]);
+  return LESSON_PLAYBACK_RATES[(currentIndex + 1 + LESSON_PLAYBACK_RATES.length) % LESSON_PLAYBACK_RATES.length];
+}

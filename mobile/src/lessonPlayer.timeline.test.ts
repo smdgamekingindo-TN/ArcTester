@@ -21,6 +21,18 @@ describe("mobile scene animation timeline", () => {
     expect(getSceneAnimationState(animatedScene, 3000).visibleSteps.has(0)).toBe(true);
   });
 
+  it("uses easing curves and chains keyframes from the previous target", () => {
+    const scene: LessonScene = {
+      ...animatedScene,
+      timeline: [
+        { atMs: 0, action: "move_item", targetIndex: 0, x: 100, durationMs: 1000, easing: "ease_in" },
+        { atMs: 1000, action: "move_item", targetIndex: 0, x: 200, durationMs: 1000, easing: "ease_out" },
+      ],
+    };
+    expect(getSceneAnimationState(scene, 500).itemMotion[0].x).toBe(25);
+    expect(getSceneAnimationState(scene, 1500).itemMotion[0].x).toBe(175);
+  });
+
   it("renders all content in reduced motion and for legacy scenes", () => {
     expect(getSceneAnimationState(animatedScene, 0, true).visibleItems.size).toBe(2);
     expect(getSceneAnimationState({ ...animatedScene, timeline: [] }, 0).visibleSteps.size).toBe(2);

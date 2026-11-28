@@ -35,6 +35,20 @@ describe("deterministic lesson scene timeline", () => {
     expect(state.emphasizeText).toBe(false);
   });
 
+  it("applies easing curves and chains successive keyframes from the prior target", () => {
+    const eased: AnimatedScene = {
+      durationMs: 6000,
+      visual: { items: ["A"], steps: [] },
+      timeline: [
+        { atMs: 0, action: "move_item", targetIndex: 0, x: 100, durationMs: 1000, easing: "ease_in" },
+        { atMs: 1000, action: "move_item", targetIndex: 0, x: 200, durationMs: 1000, easing: "ease_out" },
+      ],
+    };
+    expect(getSceneAnimationState(eased, 500).itemMotion[0].x).toBe(25);
+    expect(getSceneAnimationState(eased, 1500).itemMotion[0].x).toBe(175);
+    expect(getSceneAnimationState(eased, 2500).itemMotion[0].x).toBe(200);
+  });
+
   it("preserves legacy scenes without a timeline", () => {
     const state = getSceneAnimationState({ ...scene, timeline: [] }, 0);
     expect(state.visibleItems.size).toBe(2);

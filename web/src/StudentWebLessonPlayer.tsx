@@ -7,6 +7,7 @@ type TimelineAction = {
   action: "reveal_item" | "highlight_item" | "reveal_step" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item";
   targetIndex?: number;
   durationMs?: number;
+  easing?: "linear" | "ease_in" | "ease_out" | "ease_in_out";
   x?: number;
   y?: number;
   scale?: number;

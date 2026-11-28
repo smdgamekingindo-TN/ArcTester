@@ -1,6 +1,6 @@
 # ArcTester Animated Learning Engine — Master Plan
 
-**Status:** Declarative timeline milestone 1 is implemented. Diagram motion primitives (move, scale, rotate, fade) are being added to the API contract and deterministic web/mobile renderers in the current implementation slice. Google Drive immutable package publishing and manifest/object delivery are implemented server-side; student package-first playback and the full authoring/publishing studio remain pending.  
+**Status:** Declarative timeline milestone 1 is implemented. Diagram motion primitives (move, scale, rotate, fade) are being added to the API contract and deterministic web/mobile renderers in the current implementation slice. Google Drive immutable package publishing and manifest/object delivery are implemented server-side; package-first web/mobile playback is being wired into the student lesson flow in the current slice; the full authoring/publishing studio remains pending.  
 **Target:** AP ECET CSE first; reusable across subjects  
 **Production decision:** No LLM or TTS inference in ArcTester production. Lesson authoring and media generation run locally on the creator workstation. Reviewed static lesson packages are published to Google Drive and loaded by ArcTester.
 

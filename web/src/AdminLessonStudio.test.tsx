@@ -97,6 +97,9 @@ describe("AdminLessonStudio", () => {
     fireEvent.change(screen.getByLabelText("Scene 2 cue target"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Add Scene 2 animation cue" }));
     expect(screen.getByText(/reveal_step · ease_in_out · target 1/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Scene 2 cue 1 start"), { target: { value: "900" } });
+    fireEvent.change(screen.getByLabelText("Scene 2 cue 1 duration"), { target: { value: "800" } });
+    fireEvent.change(screen.getByLabelText("Scene 2 cue 1 easing"), { target: { value: "ease_out" } });
 
     fireEvent.change(screen.getByLabelText("Lesson title"), { target: { value: "Stack operations" } });
     fireEvent.change(screen.getByLabelText("Lesson audience scope"), { target: { value: "BRANCH" } });
@@ -111,7 +114,7 @@ describe("AdminLessonStudio", () => {
     const saved = JSON.parse(String((patchCall?.[1] as RequestInit | undefined)?.body));
     expect(saved).toMatchObject({ title: "Stack operations", audienceScope: "BRANCH", targetBranchName: "Diploma in Computer Engineering" });
     expect(saved.storyboard.scenes[1].title).toBe("Push operation visual");
-    expect(saved.storyboard.scenes[1].timeline).toEqual([expect.objectContaining({ atMs: 700, action: "reveal_step", targetIndex: 1, easing: "ease_in_out" })]);
+    expect(saved.storyboard.scenes[1].timeline).toEqual([expect.objectContaining({ atMs: 900, durationMs: 800, action: "reveal_step", targetIndex: 1, easing: "ease_out" })]);
 
     vi.spyOn(window, "confirm").mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "Publish lesson" }));

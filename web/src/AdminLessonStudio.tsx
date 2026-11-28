@@ -184,6 +184,30 @@ export default function AdminLessonStudio() {
     }
   }
 
+  function updateTimelineAction(sceneIndex: number, actionIndex: number, patch: Partial<TimelineAction>) {
+    try {
+      const value = JSON.parse(storyboardText) as { scenes: Scene[] };
+      const scene = value.scenes[sceneIndex];
+      const current = scene?.timeline?.[actionIndex];
+      if (!scene?.timeline || !current) return;
+      scene.timeline[actionIndex] = { ...current, ...patch };
+      setStoryboardText(JSON.stringify(value, null, 2));
+      setNotice("Animation cue updated. Save the draft to persist the change.");
+      setError("");
+    } catch { setError("Storyboard JSON must be valid before editing animation cues."); }
+  }
+
+  function moveTimelineAction(sceneIndex: number, actionIndex: number, offset: -1 | 1) {
+    try {
+      const value = JSON.parse(storyboardText) as { scenes: Scene[] };
+      const timeline = value.scenes[sceneIndex]?.timeline;
+      const nextIndex = actionIndex + offset;
+      if (!timeline || nextIndex < 0 || nextIndex >= timeline.length) return;
+      [timeline[actionIndex], timeline[nextIndex]] = [timeline[nextIndex], timeline[actionIndex]];
+      setStoryboardText(JSON.stringify(value, null, 2));
+      setNotice("Animation cue order updated. Save the draft to persist the change.");
+    } catch { setError("Storyboard JSON must be valid before reordering animation cues."); }
+  }
   function removeTimelineAction(sceneIndex: number, actionIndex: number) {
     try {
       const value = JSON.parse(storyboardText) as { scenes: Scene[] };
@@ -322,10 +346,26 @@ export default function AdminLessonStudio() {
                 {(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).action === "move_item" && <label>Y offset (px)<input aria-label={`Scene ${index + 1} cue secondary value`} type="number" step="1" value={(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).secondary} onChange={e => updateTimelineDraft(index, { secondary: Number(e.target.value) })}/></label>}
               </div>
               <button type="button" className="button button-secondary" aria-label={`Add Scene ${index + 1} animation cue`} disabled={busy || selectedStatus !== "DRAFT"} onClick={() => addTimelineAction(index)}>Add animation cue</button>
-              {scene.timeline?.length ? <ol className="lesson-timeline-list">{scene.timeline.map((action, actionIndex) => <li key={actionIndex}>
-                <span><strong>{action.atMs} ms</strong> · {action.action} · {action.easing ?? "linear"}{action.targetIndex !== undefined ? ` · target ${action.targetIndex}` : ""}{action.x !== undefined ? ` · x ${action.x}` : ""}{action.y !== undefined ? ` · y ${action.y}` : ""}{action.scale !== undefined ? ` · scale ${action.scale}` : ""}{action.rotationDeg !== undefined ? ` · ${action.rotationDeg}°` : ""}{action.opacity !== undefined ? ` · opacity ${action.opacity}` : ""}</span>
-                <button type="button" className="button button-danger" aria-label={`Remove Scene ${index + 1} cue ${actionIndex + 1}`} disabled={busy || selectedStatus !== "DRAFT"} onClick={() => removeTimelineAction(index, actionIndex)}>Remove</button>
-              </li>)}</ol> : <p className="muted">No animation cues yet. Add cues to make this scene animate from its JSON timeline.</p>}
+              {scene.timeline?.length ? <ol className="lesson-timeline-list">{scene.timeline.map((action, actionIndex) => <li key={actionIndex} className="lesson-timeline-cue">
+                <strong>Cue {actionIndex + 1} · {action.action}</strong>
+                <div className="lesson-timeline-cue-fields">
+                  <label>Start (ms)<input aria-label={"Scene " + (index + 1) + " cue " + (actionIndex + 1) + " start"} type="number" min={0} max={Math.max(0, scene.durationMs - 1)} value={action.atMs} onChange={e => updateTimelineAction(index, actionIndex, { atMs: Number(e.target.value) })}/></label>
+                  <label>Duration (ms)<input aria-label={"Scene " + (index + 1) + " cue " + (actionIndex + 1) + " duration"} type="number" min={100} max={10000} step={100} value={action.durationMs ?? 600} onChange={e => updateTimelineAction(index, actionIndex, { durationMs: Number(e.target.value) })}/></label>
+                  <label>Easing<select aria-label={"Scene " + (index + 1) + " cue " + (actionIndex + 1) + " easing"} value={action.easing ?? "linear"} onChange={e => updateTimelineAction(index, actionIndex, { easing: e.target.value as TimelineAction["easing"] })}><option value="linear">Linear</option><option value="ease_in">Ease in</option><option value="ease_out">Ease out</option><option value="ease_in_out">Ease in and out</option></select></label>
+                  {action.targetIndex !== undefined && <label>Target<input aria-label={"Scene " + (index + 1) + " cue " + (actionIndex + 1) + " target"} type="number" min={0} max={11} value={action.targetIndex} onChange={e => updateTimelineAction(index, actionIndex, { targetIndex: Number(e.target.value) })}/></label>}
+                  {action.action === "move_item" && <><label>X offset<input type="number" aria-label={"Scene " + (index + 1) + " cue " + (actionIndex + 1) + " x"} value={action.x ?? 0} onChange={e => updateTimelineAction(index, actionIndex, { x: Number(e.target.value) })}/></label><label>Y offset<input type="number" aria-label={"Scene " + (index + 1) + " cue " + (actionIndex + 1) + " y"} value={action.y ?? 0} onChange={e => updateTimelineAction(index, actionIndex, { y: Number(e.target.value) })}/></label></>}
+                  {action.action === "scale_item" && <label>Scale<input type="number" min={0.1} max={4} step={0.1} value={action.scale ?? 1} onChange={e => updateTimelineAction(index, actionIndex, { scale: Number(e.target.value) })}/></label>}
+                  {action.action === "rotate_item" && <label>Rotation<input type="number" min={-360} max={360} value={action.rotationDeg ?? 0} onChange={e => updateTimelineAction(index, actionIndex, { rotationDeg: Number(e.target.value) })}/></label>}
+                  {action.action === "fade_item" && <label>Opacity<input type="number" min={0} max={1} step={0.1} value={action.opacity ?? 1} onChange={e => updateTimelineAction(index, actionIndex, { opacity: Number(e.target.value) })}/></label>}
+                </div>
+                <div className="lesson-timeline-cue-actions">
+                  <button type="button" className="button button-secondary" aria-label={"Move Scene " + (index + 1) + " cue " + (actionIndex + 1) + " earlier"} disabled={busy || selectedStatus !== "DRAFT" || actionIndex === 0} onClick={() => moveTimelineAction(index, actionIndex, -1)}>Move earlier</button>
+                  <button type="button" className="button button-secondary" aria-label={"Move Scene " + (index + 1) + " cue " + (actionIndex + 1) + " later"} disabled={busy || selectedStatus !== "DRAFT" || actionIndex === scene.timeline.length - 1} onClick={() => moveTimelineAction(index, actionIndex, 1)}>Move later</button>
+                  <button type="button" className="button button-danger" aria-label={"Remove Scene " + (index + 1) + " cue " + (actionIndex + 1)} disabled={busy || selectedStatus !== "DRAFT"} onClick={() => removeTimelineAction(index, actionIndex)}>Remove</button>
+                </div>
+              </li>)}</ol>
+              {diagnoseSceneTimeline(scene).map((issue, issueIndex) => <p className="error" role="status" key={issueIndex}>{issue}</p>)}
+              {scene.timeline?.length ? null
               {diagnoseSceneTimeline(scene).map((issue, issueIndex) => <p className="error" role="status" key={issueIndex}>{issue}</p>)}
             </div>
             <label>Diagram items (separate with |)<input aria-label={`Scene ${index + 1} diagram items`} value={scene.visual?.items?.join(" | ") || ""} onChange={e => updateSceneVisual(index, { items: e.target.value.split("|").map(x => x.trim()).filter(Boolean) })}/></label>

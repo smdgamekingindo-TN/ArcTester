@@ -179,7 +179,7 @@ export function adminDriveFilesRouter(db: PrismaClient): Router {
       if (response.headers.get("content-range")) res.setHeader("Content-Range", response.headers.get("content-range")!);
       if (response.headers.get("content-length")) res.setHeader("Content-Length", response.headers.get("content-length")!);
       if (!response.body) return res.end();
-      return response.body.pipeTo(new WritableStream({ write(chunk) { res.write(Buffer.from(chunk)); }, close() { res.end(); }, abort() { res.end(); } }));
+      return response.body.pipeTo(new WritableStream({ async write(chunk: Uint8Array) { if (!res.write(Buffer.from(chunk))) await new Promise<void>(resolve => res.once("drain", resolve)); }, close() { res.end(); }, abort() { res.end(); } }));
     } catch (error) { return next(error); }
   });
   return router;

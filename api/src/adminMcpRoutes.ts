@@ -953,6 +953,10 @@ export function adminMcpRouter(db: PrismaClient): Router {
       success=true;
       return res.json(rpcResult(id,output));
     } catch(error) {
+      if (!(error instanceof z.ZodError)) {
+        const diagnostic = error instanceof Error ? { name: error.name, message: error.message } : { value: String(error) };
+        console.error("[admin-mcp] tool execution failed", { tool: String(params.name).slice(0, 80), ...diagnostic });
+      }
       const message=error instanceof z.ZodError?error.issues.map(issue=>issue.message).join("; "):"Tool request failed.";
       return res.json({jsonrpc:"2.0",id,result:{content:[{type:"text",text:message}],isError:true}});
     } finally {

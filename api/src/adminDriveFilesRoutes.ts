@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { AppError } from "./errors.js";
 import type { PrismaClient } from "@prisma/client";
 import { requireAdmin, requireAuth, type AuthedRequest } from "./auth.js";
 import { getDriveAccessToken } from "./googleDriveStorage.js";
@@ -11,9 +12,7 @@ async function driveJson<T>(token: string, path: string, init: RequestInit = {})
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     const message = (body as { error?: { message?: string } }).error?.message;
-    const error = new Error(typeof message === "string" ? message : "Google Drive request failed.") as Error & { statusCode?: number };
-    error.statusCode = response.status;
-    throw error;
+    throw new AppError(response.status === 404 ? 404 : response.status === 403 ? 403 : response.status >= 400 && response.status < 500 ? 400 : 502, typeof message === "string" ? message : "Google Drive request failed.");
   }
   return body as T;
 }
@@ -30,11 +29,11 @@ async function assertWorkspaceFolder(token: string, rootId: string, folderId: st
   for (let depth = 0; depth < 30; depth++) {
     if (current === rootId) return;
     const file = await driveJson<DriveFile>(token, "/files/" + encodeURIComponent(current) + "?fields=id,mimeType,parents,trashed");
-    if (file.mimeType !== "application/vnd.google-apps.folder") throw new Error("Choose a folder in the ArcTester file workspace.");
+    if (file.mimeType !== "application/vnd.google-apps.folder") throw new AppError(403, "Choose a folder in the ArcTester file workspace.");
     current = file.parents?.[0] ?? "";
     if (!current) break;
   }
-  throw new Error("That folder is outside the ArcTester admin file workspace.");
+  throw new AppError(403, "That folder is outside the ArcTester admin file workspace.");
 }
 function validName(name: unknown): name is string {
   return typeof name === "string" && name.trim().length > 0 && name.trim().length <= 180 && !/[\\/\\\\]/.test(name.trim());
@@ -83,7 +82,7 @@ export function adminDriveFilesRouter(db: PrismaClient): Router {
       const rootId = await workspaceRoot(accessToken);
       const id = req.params.id;
       const current = await driveJson<DriveFile>(accessToken, "/files/" + encodeURIComponent(id) + "?fields=id,name,mimeType,parents");
-      if (!current.parents?.[0]) throw new Error("File is not in the admin workspace.");
+      if (!current.parents?.[0]) throw new AppError(403, "File is not in the admin workspace.");
       await assertWorkspaceFolder(accessToken, rootId, current.parents[0]);
       const { name, content } = req.body as { name?: unknown; content?: unknown };
       if (name !== undefined && !validName(name)) return res.status(400).json({ error: "Enter a valid name (max 180 characters)." });
@@ -107,7 +106,7 @@ export function adminDriveFilesRouter(db: PrismaClient): Router {
       const current = await driveJson<DriveFile>(accessToken, "/files/" + encodeURIComponent(id) + "?fields=id,name,mimeType,parents");
       if (!current.parents?.[0]) throw new Error("File is not in the admin workspace.");
       await assertWorkspaceFolder(accessToken, rootId, current.parents[0]);
-      await driveJson<Record<string, never>>(accessToken, "/files/" + encodeURIComponent(id), { method: "DELETE" });
+      await driveJson<DriveFile>(accessToken, "/files/" + encodeURIComponent(id) + "?fields=id,name,trashed", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ trashed: true }) });
       return res.json({ ok: true });
     } catch (error) { return next(error); }
   });
@@ -122,8 +121,19 @@ export function adminDriveFilesRouter(db: PrismaClient): Router {
       if (file.mimeType.startsWith("application/vnd.google-apps.") || file.mimeType.startsWith("audio/") || file.mimeType.startsWith("video/")) return res.status(415).json({ error: "This file is not a text document." });
       const response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id) + "?alt=media", { headers: { authorization: "Bearer " + accessToken } });
       if (!response.ok) throw new Error("Google Drive could not read this file.");
-      const content = await response.text();
-      if (Buffer.byteLength(content, "utf8") > 2 * 1024 * 1024) return res.status(413).json({ error: "This file is larger than the 2 MiB text editor limit." });
+      const declaredLength = Number(response.headers.get("content-length") ?? 0);
+      if (declaredLength > 2 * 1024 * 1024) return res.status(413).json({ error: "This file is larger than the 2 MiB text editor limit." });
+      const reader = response.body?.getReader();
+      if (!reader) return res.json({ content: "", file });
+      const chunks: Uint8Array[] = []; let total = 0;
+      while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        total += part.value.byteLength;
+        if (total > 2 * 1024 * 1024) { await reader.cancel(); return res.status(413).json({ error: "This file is larger than the 2 MiB text editor limit." }); }
+        chunks.push(part.value);
+      }
+      const content = Buffer.concat(chunks.map(chunk => Buffer.from(chunk))).toString("utf8");
       return res.json({ content, file });
     } catch (error) { return next(error); }
   });

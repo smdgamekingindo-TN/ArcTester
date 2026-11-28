@@ -54,7 +54,7 @@ describe("offline lesson narration cache", () => {
     const cached = await cacheLessonAudioAssets(lesson, "https://api.example.test/", "token");
     expect(cached[0].localUri).toContain("offline-audio-lesson-scene_1");
     expect(files.writeAsStringAsync).toHaveBeenCalledWith(
-      expect.stringContaining(".audio"),
+      expect.stringContaining(".mp3"),
       "AQI=",
       { encoding: "base64" },
     );

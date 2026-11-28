@@ -14,6 +14,7 @@ import AdminQuestionImport, { type AdminImportReport } from "./AdminQuestionImpo
 import AdminOverview from "./AdminOverview";
 import AdminMcpAssistant from "./AdminMcpAssistant";
 import AdminModelLab from "./AdminModelLab";
+import AdminDriveFiles from "./AdminDriveFiles";
 import AdminLiveMonitor, { type LiveSession } from "./AdminLiveMonitor";
 import AdminAttendanceRegister, { type AttendanceRow, type AssignmentAudit } from "./AdminAttendanceRegister";
 import AdminReviewQueue, { type ReviewQueueItem } from "./AdminReviewQueue";
@@ -198,7 +199,7 @@ export default function AdminWorkspace(p:Props){
   {label:"Workspace",items:[["overview","Overview","⌂"],["model-lab","Model Lab","✧"],["questions","Question bank","▤"],["add","Add question","＋"],["import","Import questions","⇧"]]},
   {label:"Exams",items:[["builder","Mock test builder","✦"],["exams","Exam management","▣"],["results","Results & analytics","◉"],["live-monitor","Live invigilation","◉"],["attendance","Attendance","▤"]]},
   {label:"Students & content",items:[["students","Students","♙"],["subjects","Subjects & topics","◫"],["review-queue","Review queue","✓"],["study-materials","Study materials","▧"],["lesson-studio","Lesson Studio","✦"],["announcements","Announcements","◈"],["notifications","Notification health","♧"]]},
-  {label:"System",items:[["system-monitor","Server monitor","▥"],["api-handling","API Handling","⌘"]]},{label:"Account",items:[["account-security","Account","♙"]]}
+  {label:"System",items:[["system-monitor","Server monitor","▥"],["drive-files","Google Drive files","▤"],["api-handling","API Handling","⌘"]]},{label:"Account",items:[["account-security","Account","♙"]]}
  ];
  const nav=navGroups.flatMap(group=>group.items);
  return <div className="admin-shell">
@@ -214,6 +215,7 @@ export default function AdminWorkspace(p:Props){
     {tab==="students"&&<AdminStudents onError={setError} onNotice={setNotice} />}
    {tab==="account-security"&&<AdminAccountPage email={p.email} theme={p.theme} onThemeChange={p.setTheme} onSignOut={p.signOut} />}
    {tab==="system-monitor"&&<AdminSystemMonitor />}
+   {tab==="drive-files"&&<AdminDriveFiles />}
    {tab==="live-monitor"&&<AdminLiveMonitor
     sessions={liveSessions}
     total={liveSessionsTotal}

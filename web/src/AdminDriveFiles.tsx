@@ -31,7 +31,7 @@ export default function AdminDriveFiles(){
   <div className="drive-files-heading"><div><p className="eyebrow">GOOGLE DRIVE</p><h2>File manager</h2><p className="muted">Admin files, text editor and media preview. Lesson packages stay separate.</p></div><button type="button" className="ghost" onClick={()=>void load(parentId)} disabled={loading}>↻ Refresh</button></div>
   {error&&<div className="admin-alert error" role="alert">{error}</div>}{notice&&<div className="admin-alert success" role="status">{notice}</div>}
   <div className="drive-files-toolbar"><button className="primary" type="button" onClick={()=>void create("folder")}>＋ Folder</button><button className="ghost" type="button" onClick={()=>void create("text")}>＋ Text file</button><label className="ghost drive-upload-button">{uploading?"Uploading…":"↑ Upload file"}<input type="file" disabled={uploading} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadFile(file);event.currentTarget.value="";}} /></label><span className="muted">Up to 100 MiB per upload</span></div>
-  <div className="drive-files-breadcrumb"><button type="button" onClick={()=>backTo("")}>My ArcTester files</button>{stack.map((item,i)=><span key={item.id}> / <button type="button" onClick={()=>backTo(item.id)}>{item.name}</button></span>)}</div>
+  <div className="drive-files-breadcrumb"><button type="button" onClick={()=>backTo("")}>My ArcTester files</button>{stack.map(item=><span key={item.id}> / <button type="button" onClick={()=>backTo(item.id)}>{item.name}</button></span>)}</div>
   <div className="drive-files-layout">
    <div className="drive-files-list" aria-label="Drive files">
     {loading&&!listing?<p className="muted">Loading files…</p>:null}

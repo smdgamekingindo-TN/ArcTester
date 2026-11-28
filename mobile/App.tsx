@@ -29,7 +29,7 @@ import StudentSecurityCenter from "./src/StudentSecurityCenter";
 import StudentConceptLibrary from "./src/StudentConceptLibrary";
 import StudentLessonLibrary from "./src/components/StudentLessonLibrary";
 import type { LessonScene, PublishedLesson } from "./src/lessonPlayer";
-import { clearOfflineLearningPackage, getOfflineLearningPackage, saveOfflineLearningPackage, type OfflineLearningPackage } from "./src/learningStore";
+import { clearOfflineLearningPackage, getOfflineLearningPackage, saveOfflineLearningPackage, getOfflinePublishedLesson, listOfflinePublishedLessonIds, removeOfflinePublishedLesson, saveOfflinePublishedLesson, type OfflineLearningPackage } from "./src/learningStore";
 import OfflinePracticeLibrary from "./src/OfflinePracticeLibrary";
 import { mobilePalette, radius, spacing, typeScale } from "./src/design/tokens";
 import ArcTesterMascot from "./src/components/ArcTesterMascot";
@@ -383,7 +383,7 @@ export default function App() {
     return catalog.lessons ?? [];
   }
 
-  async function loadPublishedLesson(summary: LessonSummary): Promise<PublishedLesson> {
+  async function loadPublishedLessonFromNetwork(summary: LessonSummary): Promise<PublishedLesson> {
     const packageInfo = summary.package;
     if (!packageInfo) {
       const legacy = await api<{ ok: boolean; lesson: PublishedLesson }>("/lessons/" + encodeURIComponent(summary.id));
@@ -415,6 +415,32 @@ export default function App() {
           : [],
       },
     };
+  }
+
+  async function loadPublishedLesson(summary: LessonSummary): Promise<PublishedLesson> {
+    try {
+      return await loadPublishedLessonFromNetwork(summary);
+    } catch (networkError) {
+      if (!user) throw networkError;
+      const cached = await getOfflinePublishedLesson(String(user.id), summary.id);
+      if (cached) return cached.lesson;
+      throw networkError;
+    }
+  }
+
+  async function downloadPublishedLesson(summary: LessonSummary): Promise<void> {
+    if (!user) throw new Error("Sign in to download lessons.");
+    const lesson = await loadPublishedLessonFromNetwork(summary);
+    await saveOfflinePublishedLesson(String(user.id), lesson);
+  }
+
+  async function getDownloadedLessonIds(): Promise<string[]> {
+    return user ? listOfflinePublishedLessonIds(String(user.id)) : [];
+  }
+
+  async function removeDownloadedLesson(summary: LessonSummary): Promise<void> {
+    if (!user) return;
+    await removeOfflinePublishedLesson(String(user.id), summary.id);
   }
 
   async function refreshGamification() {
@@ -1581,7 +1607,7 @@ export default function App() {
               <StudentAiPracticeTests key={savedPracticeRefresh} api={api} darkMode={darkMode} disabled={busy || checkingPracticeRecovery || hasSavedPracticeAttempt} />
             </>
  ) : activeTab === "learn" ? (
-          <Animated.View style={[animatedEntrance(entrance), { gap: spacing["4"] }]}><StudentConceptLibrary api={api} darkMode={darkMode} /><StudentLessonLibrary darkMode={darkMode} reduceMotion={reduceMotion} userId={user?.id ?? 0} apiBaseUrl={API_URL} authToken={token} loadLessons={loadLessonCatalog} loadLesson={loadPublishedLesson} /></Animated.View>
+          <Animated.View style={[animatedEntrance(entrance), { gap: spacing["4"] }]}><StudentConceptLibrary api={api} darkMode={darkMode} /><StudentLessonLibrary darkMode={darkMode} reduceMotion={reduceMotion} userId={user?.id ?? 0} apiBaseUrl={API_URL} authToken={token} loadLessons={loadLessonCatalog} loadLesson={loadPublishedLesson} downloadLesson={downloadPublishedLesson} listDownloadedLessons={getDownloadedLessonIds} removeDownloadedLesson={removeDownloadedLesson} /></Animated.View>
  ) : activeTab === "settings" ? (
           <Animated.View style={[styles.card, animatedEntrance(entrance), darkMode && { backgroundColor: "#172235", borderColor: "#26364d" }]}>
             <Text style={[styles.heading, darkMode && { color: "#f1f5f9" }]}>Settings</Text>

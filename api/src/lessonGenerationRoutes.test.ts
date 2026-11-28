@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseImportedLessonPackage, validateLessonDraftForPublish } from "./lessonGenerationRoutes.js";
+import { parseImportedLessonPackage, parsePublishedLessonScript, validateLessonDraftForPublish } from "./lessonGenerationRoutes.js";
 
 const script = {
   title: "Stack operations",
@@ -103,6 +103,14 @@ describe("lesson animation timeline validation", () => {
       ],
     };
     expect(() => parseImportedLessonPackage({ title: "Stack operations", subject: "Computer Science", topic: "Stacks", script, storyboard: lateCue })).toThrow();
+  });
+});
+
+
+describe("published lesson script metadata", () => {
+  it("parses the reviewed script separately from package scene data", () => {
+    expect(parsePublishedLessonScript(JSON.stringify(script))).toEqual(script);
+    expect(() => parsePublishedLessonScript("{")).toThrow();
   });
 });
 

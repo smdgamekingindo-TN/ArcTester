@@ -96,8 +96,8 @@ describe("admin immutable lesson version publishing", () => {
     } as unknown as PrismaClient;
     const currentNarrationHash = sha256Hex("Learn stack.");
     const result = await publishLessonDraftVersion(db, draft.id, 42, store, async () => [
-      { sceneIndex: 0, storagePath: "lesson-audio/lesson_1/0-" + currentNarrationHash.slice(0, 20) + ".wav", mimeType: "audio/wav", sizeBytes: audioBytes.byteLength, narrationHash: currentNarrationHash },
-      { sceneIndex: 1, storagePath: "lesson-audio/lesson_1/1-" + "f".repeat(20) + ".wav", mimeType: "audio/wav", sizeBytes: audioBytes.byteLength, narrationHash: "f".repeat(64) },
+      { sceneIndex: 0, storagePath: "lesson-audio/lesson_1/0-" + currentNarrationHash.slice(0, 20) + ".wav", mimeType: "audio/wav", sizeBytes: audioBytes.byteLength, narrationHash: currentNarrationHash, voice: "test-voice", model: "test-model" },
+      { sceneIndex: 1, storagePath: "lesson-audio/lesson_1/1-" + "f".repeat(20) + ".wav", mimeType: "audio/wav", sizeBytes: audioBytes.byteLength, narrationHash: "f".repeat(64), voice: "test-voice", model: "test-model" },
     ]);
     expect(result).toMatchObject({ audioAssetCount: 1, sceneCount: 3, uploadedObjectCount: 5 });
     expect(versionAssetRows).toHaveLength(4);

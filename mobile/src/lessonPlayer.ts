@@ -32,7 +32,7 @@ export type LessonTimelineAction = {
 
 export type LessonStoryboard = { scenes: LessonScene[] };
 
-export type PublishedLessonAudioAsset = { assetId: string; sceneId: string; mimeType: string; sha256: string };
+export type PublishedLessonAudioAsset = { assetId: string; sceneId: string; mimeType: string; sha256: string; localUri?: string };
 
 export type PublishedLesson = {
   id: string;

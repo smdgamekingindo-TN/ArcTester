@@ -94,7 +94,7 @@ export function getSceneAnimationState(scene: LessonScene, timeMs: number, reduc
       y: keyframedValue(actions, now, "move_item", "y", 0),
       scale: keyframedValue(actions, now, "scale_item", "scale", 1),
       rotationDeg: keyframedValue(actions, now, "rotate_item", "rotationDeg", 0),
-      opacity: keyframedValue(actions, now, "fade_item", "opacity", 1),
+      opacity: reducedMotion ? 1 : keyframedValue(actions, now, "fade_item", "opacity", 1),
     };
   });
   if (reducedMotion || timeline.length === 0) {

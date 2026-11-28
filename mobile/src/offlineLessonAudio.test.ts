@@ -17,7 +17,7 @@ vi.mock("expo-file-system/legacy", () => ({
 
 vi.mock("expo-crypto", () => ({
   CryptoDigestAlgorithm: { SHA256: "SHA-256" },
-  digest: vi.fn(async () => new Uint8Array([0xab, 0xcd]).buffer),
+  digest: vi.fn(async () => new Uint8Array([0xab, 0xcd, ...new Array(30).fill(0)]).buffer),
 }));
 
 import { cacheLessonAudioAssets, removeLessonAudioAssets } from "./offlineLessonAudio";

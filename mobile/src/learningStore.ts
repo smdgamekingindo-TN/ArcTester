@@ -1,4 +1,5 @@
 import * as SQLite from "expo-sqlite";
+import type { PublishedLesson } from "./lessonPlayer";
 
 export type OfflineLearningQuestion = {
   id: number;
@@ -31,6 +32,12 @@ async function database(userId: string) {
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS offline_learning_package (
       id INTEGER PRIMARY KEY CHECK (id = 1),
+      payload_json TEXT NOT NULL,
+      downloaded_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS offline_lesson_package (
+      lesson_id TEXT PRIMARY KEY NOT NULL,
+      version_id TEXT,
       payload_json TEXT NOT NULL,
       downloaded_at TEXT NOT NULL
     );
@@ -95,3 +102,89 @@ export async function clearOfflineLearningPackage(userId: string): Promise<void>
   await db.runAsync("DELETE FROM offline_learning_package WHERE id = 1");
 }
 
+
+
+export type OfflinePublishedLesson = {
+  lesson: PublishedLesson;
+  versionId: string | null;
+  downloadedAt: string;
+};
+
+function validateOfflinePublishedLesson(value: unknown): OfflinePublishedLesson {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("The saved lesson package is invalid.");
+  }
+  const item = value as Partial<OfflinePublishedLesson>;
+  const lesson = item.lesson;
+  if (
+    !lesson || typeof lesson !== "object" ||
+    typeof lesson.id !== "string" || !lesson.id.trim() ||
+    typeof lesson.title !== "string" || !lesson.title.trim() ||
+    typeof lesson.subject !== "string" || typeof lesson.topic !== "string" ||
+    !lesson.script || typeof lesson.script !== "object" ||
+    !Array.isArray(lesson.storyboard?.scenes) || lesson.storyboard.scenes.length === 0 ||
+    lesson.storyboard.scenes.length > 500 ||
+    lesson.storyboard.scenes.some((scene) =>
+      !scene || typeof scene.title !== "string" || typeof scene.narration !== "string" ||
+      !Number.isInteger(scene.durationMs) || scene.durationMs <= 0 ||
+      !scene.visual || !Array.isArray(scene.visual.items) || !Array.isArray(scene.visual.steps)
+    ) ||
+    !(item.versionId === null || typeof item.versionId === "string") ||
+    typeof item.downloadedAt !== "string" || !Number.isFinite(Date.parse(item.downloadedAt))
+  ) {
+    throw new Error("The saved lesson package has an unsupported or incomplete format.");
+  }
+  return item as OfflinePublishedLesson;
+}
+
+export async function saveOfflinePublishedLesson(
+  userId: string,
+  lesson: PublishedLesson,
+): Promise<void> {
+  const pack: OfflinePublishedLesson = {
+    lesson,
+    versionId: lesson.package?.versionId ?? null,
+    downloadedAt: new Date().toISOString(),
+  };
+  const validated = validateOfflinePublishedLesson(pack);
+  const db = await database(userId);
+  await db.runAsync(
+    "INSERT INTO offline_lesson_package (lesson_id, version_id, payload_json, downloaded_at) VALUES (?, ?, ?, ?) ON CONFLICT(lesson_id) DO UPDATE SET version_id = excluded.version_id, payload_json = excluded.payload_json, downloaded_at = excluded.downloaded_at",
+    validated.lesson.id,
+    validated.versionId,
+    JSON.stringify(validated),
+    validated.downloadedAt,
+  );
+}
+
+export async function getOfflinePublishedLesson(
+  userId: string,
+  lessonId: string,
+): Promise<OfflinePublishedLesson | null> {
+  const db = await database(userId);
+  const row = await db.getFirstAsync<{ payload_json: string }>(
+    "SELECT payload_json FROM offline_lesson_package WHERE lesson_id = ?",
+    lessonId,
+  );
+  if (!row) return null;
+  try {
+    const pack = validateOfflinePublishedLesson(JSON.parse(row.payload_json));
+    if (pack.lesson.id !== lessonId) throw new Error("Saved lesson identifier mismatch.");
+    return pack;
+  } catch {
+    throw new Error("The saved lesson is damaged. Download it again.");
+  }
+}
+
+export async function listOfflinePublishedLessonIds(userId: string): Promise<string[]> {
+  const db = await database(userId);
+  const rows = await db.getAllAsync<{ lesson_id: string }>(
+    "SELECT lesson_id FROM offline_lesson_package ORDER BY downloaded_at DESC",
+  );
+  return rows.map((row) => row.lesson_id);
+}
+
+export async function removeOfflinePublishedLesson(userId: string, lessonId: string): Promise<void> {
+  const db = await database(userId);
+  await db.runAsync("DELETE FROM offline_lesson_package WHERE lesson_id = ?", lessonId);
+}

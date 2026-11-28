@@ -362,7 +362,7 @@ export default function AdminLessonStudio() {
                 </div>
                 <div className="lesson-timeline-cue-actions">
                   <button type="button" className="button button-secondary" aria-label={"Move Scene " + (index + 1) + " cue " + (actionIndex + 1) + " earlier"} disabled={busy || selectedStatus !== "DRAFT" || actionIndex === 0} onClick={() => moveTimelineAction(index, actionIndex, -1)}>Move earlier</button>
-                  <button type="button" className="button button-secondary" aria-label={"Move Scene " + (index + 1) + " cue " + (actionIndex + 1) + " later"} disabled={busy || selectedStatus !== "DRAFT" || actionIndex === scene.timeline.length - 1} onClick={() => moveTimelineAction(index, actionIndex, 1)}>Move later</button>
+                  <button type="button" className="button button-secondary" aria-label={"Move Scene " + (index + 1) + " cue " + (actionIndex + 1) + " later"} disabled={busy || selectedStatus !== "DRAFT" || actionIndex === (scene.timeline?.length ?? 0) - 1} onClick={() => moveTimelineAction(index, actionIndex, 1)}>Move later</button>
                   <button type="button" className="button button-danger" aria-label={"Remove Scene " + (index + 1) + " cue " + (actionIndex + 1)} disabled={busy || selectedStatus !== "DRAFT"} onClick={() => removeTimelineAction(index, actionIndex)}>Remove</button>
                 </div>
               </li>)}</ol> : <p className="muted">No animation cues yet. Add cues to make this scene animate from its JSON timeline.</p>}

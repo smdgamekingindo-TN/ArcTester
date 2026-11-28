@@ -28,6 +28,10 @@ const manifest = {
   packageSchemaVersion: 1, lessonId: "lesson-1", versionId: "version-1",
   scenes: lesson.storyboard.scenes.map((scene, index) => ({ sceneId: "scene_" + (index + 1), position: index, durationMs: scene.durationMs })),
 };
+const packagePayload = {
+  manifest,
+  scenes: lesson.storyboard.scenes.map((scene, index) => ({ sceneId: "scene_" + (index + 1), position: index, scene })),
+};
 
 describe("StudentWebLessonPlayer", () => {
   beforeEach(() => {
@@ -40,17 +44,13 @@ describe("StudentWebLessonPlayer", () => {
     mockedRequest
       .mockResolvedValueOnce({ ok: true, lessons: [summary] } as never)
       .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
-      .mockResolvedValueOnce(manifest as never)
-      .mockResolvedValueOnce(lesson.storyboard.scenes[0] as never)
-      .mockResolvedValueOnce(lesson.storyboard.scenes[1] as never)
-      .mockResolvedValueOnce(lesson.storyboard.scenes[2] as never);
+      .mockResolvedValueOnce(packagePayload as never);
     render(<StudentWebLessonPlayer />);
     expect(await screen.findByRole("heading", { name: "Lesson library" })).toBeTruthy();
     expect(await screen.findByRole("heading", { name: "Arrays made simple" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Start lesson" }));
     expect(await screen.findByRole("heading", { name: "Welcome" })).toBeTruthy();
-    expect(mockedRequest).toHaveBeenCalledWith("/lessons/lesson-1/versions/version-1/manifest");
-    expect(mockedRequest).toHaveBeenCalledWith("/lessons/lesson-1/versions/version-1/objects/scene_1");
+    expect(mockedRequest).toHaveBeenCalledWith("/lessons/lesson-1/versions/version-1/package");
     fireEvent.click(screen.getByRole("button", { name: /Next scene/ }));
     expect(await screen.findByRole("heading", { name: "Array slots" })).toBeTruthy();
     expect(screen.getByText("A[0]")).toBeTruthy();

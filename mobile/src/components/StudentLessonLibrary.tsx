@@ -291,7 +291,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
                     return [index];
                   });
                 }} style={{ borderWidth: 1, borderColor: selected ? palette.primary : palette.border, backgroundColor: selected ? palette.primarySoft : palette.surface, padding: spacing["3"], borderRadius: radius.md }}>
-                  <Text style={[styles.checkpointText, { color: selected ? palette.primary : palette.text }]}>{scene.interaction.type === "ordering" && selected ? (interactionSelection.indexOf(index) + 1) + ". " : ""}{option}</Text>
+                  <Text style={[styles.checkpointText, { color: selected ? palette.primary : palette.text }]}>{scene.interaction?.type === "ordering" && selected ? (interactionSelection.indexOf(index) + 1) + ". " : ""}{option}</Text>
                 </TouchableOpacity>;
               })}
               {scene.interaction.type === "ordering" ? <Text style={[styles.progressLabel, { color: palette.muted }]}>Tap in the correct order. Tap again to remove.</Text> : null}

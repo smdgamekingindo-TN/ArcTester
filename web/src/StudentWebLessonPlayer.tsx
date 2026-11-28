@@ -276,7 +276,7 @@ export default function StudentWebLessonPlayer() {
                   if (scene.interaction?.type === "ordering" || scene.interaction?.type === "multiple_choice") return current.includes(index) ? current.filter(value => value !== index) : [...current, index];
                   return [index];
                 });
-              }}>{scene.interaction.type === "ordering" && selected ? (interactionSelection.indexOf(index) + 1) + ". " : ""}{option}</button>;
+              }}>{scene.interaction?.type === "ordering" && selected ? (interactionSelection.indexOf(index) + 1) + ". " : ""}{option}</button>;
             })}
             {scene.interaction.type === "ordering" ? <p className="muted">Tap options in the order they should appear. Tap again to remove an option.</p> : null}
             {!interactionFeedback ? <button type="button" className="primary" disabled={interactionSelection.length === 0} onClick={submitLessonInteraction}>Check answer</button> : <div role="status" className={interactionFeedback.correct ? "success" : "error"}>

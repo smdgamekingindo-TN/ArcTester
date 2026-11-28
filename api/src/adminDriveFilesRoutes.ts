@@ -71,7 +71,7 @@ export function adminDriveFilesRouter(db: PrismaClient): Router {
       const response = await fetch(sessionUrl, { method: "PUT", headers: { "content-type": mimeType, "content-length": String(req.body.byteLength) }, body: req.body });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new AppError(response.status === 403 ? 403 : 502, "Google Drive could not upload this file.");
-
+      return res.status(201).json({ file: payload });
     } catch (error) { return next(error); }
   });
   router.post("/admin/drive-files", async (req: AuthedRequest, res, next) => {

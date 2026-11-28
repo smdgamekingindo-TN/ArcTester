@@ -92,7 +92,7 @@ Phase 9 implementation is merged and its exact-head CI/Android artifact passed. 
 The existing rule-based path/lesson engine and basic scene timeline remain in place. Extend them incrementally; do not create a parallel player or lesson database.
 
 1. **Motion primitives (current slice):** add schema-validated move/scale/rotate/fade actions for diagram items; render the same deterministic state on web and Expo; test interpolation, seeking, and reduced motion.
-2. **Package-first playback:** switch web/mobile lesson clients from full PostgreSQL storyboard payloads to the published immutable Google Drive manifest and scene objects. Preserve legacy lesson fallback, verify the active version and hashes, and load scenes on demand.
+2. **Package-first playback (current slice):** web/mobile lesson clients load catalog summaries first, then fetch the published immutable Google Drive manifest, script metadata and scene objects only when a student opens a lesson. Preserve legacy lesson fallback and validate active-version metadata; API verifies manifest/object hashes. Exact-head CI and playback checks are pending.
 3. **Lesson Studio timeline:** visual scene timeline, cue editing, live preview, captions/audio cue alignment, scene reorder/duplicate, validation and unsaved-change protection. Published versions remain immutable.
 4. **Authoring and asset pipeline:** local static lesson generator templates, reusable SVG technical assets with source/license/alt metadata, scene-level pre-rendered narration, package validation and publish/rollback workflow.
 5. **Learning interactions:** checkpoint question types, prediction/trace tasks, hint/retry/feedback and server-authoritative progress/mastery integration.

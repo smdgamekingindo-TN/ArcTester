@@ -246,7 +246,10 @@ Captions/transcript; keyboard and screen-reader semantics; touch targets; contra
 - Measure startup, asset load, dropped frames, audio drift and memory.
 
 ### Offline
-Cache manifest and recently used scenes; retry/resume/checksum; optional downloadable lesson package; clear offline status; never publish partial packages; fallback to static diagram/transcript when an asset fails.
+- Cache published lesson scripts and visual scenes in account-scoped SQLite.
+- Download immutable narration audio to app-private storage with SHA-256 verification and per-file/lesson size limits.
+- Persist local audio paths with the cached lesson; play local audio without network access and clean up files when a lesson is removed.
+- Roll back partial audio downloads and retain transcript/static-scene fallback when media is unavailable.
 
 ## 13. Rust/WASM boundary
 Potential modules: graph/tree layout, algorithm trace, geometry/path generation, large simulations. Benchmark TypeScript first. Keep WASM API small/versioned, use serializable inputs/outputs, provide TS fallback, test memory/mobile compatibility and measure artifact size. Do not use Rust for basic UI state or ordinary SVG/CSS transitions.

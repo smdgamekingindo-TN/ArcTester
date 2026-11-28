@@ -67,7 +67,7 @@ export function getElapsedBeforeScene(storyboard: LessonStoryboard, sceneIndex: 
   return storyboard.scenes.slice(0, safeIndex).reduce((total, scene) => total + Math.max(0, scene.durationMs), 0);
 }
 
-export function formatLessonTime(milliseconds: number): string {
+export function clampSceneTime(timeMs: number, durationMs: number): number {\n  if (!Number.isFinite(timeMs) || !Number.isFinite(durationMs)) return 0;\n  return Math.max(0, Math.min(Math.max(0, durationMs), timeMs));\n}\n\nexport function formatLessonTime(milliseconds: number): string {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000));
   const minutes = Math.floor(seconds / 60);
   return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;

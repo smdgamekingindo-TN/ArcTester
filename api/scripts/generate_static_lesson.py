@@ -32,7 +32,7 @@ def validate_scene_timeline(scene: dict, scene_index: int) -> None:
         if not isinstance(action, dict):
             raise SystemExit(f"Validation failed: {prefix} must be an object.")
         kind = action.get("action")
-        if kind not in {"reveal_item", "highlight_item", "reveal_step", "emphasize_text"}:
+        if kind not in {"reveal_item", "highlight_item", "reveal_step", "emphasize_text", "move_item", "scale_item", "rotate_item", "fade_item"}:
             raise SystemExit(f"Validation failed: {prefix} uses an unsupported action.")
         at_ms = action.get("atMs")
         if not isinstance(at_ms, int) or isinstance(at_ms, bool) or at_ms < 0 or at_ms >= duration_ms:
@@ -49,6 +49,26 @@ def validate_scene_timeline(scene: dict, scene_index: int) -> None:
         if not isinstance(target_index, int) or isinstance(target_index, bool) or not 0 <= target_index < len(target_list):
             target_name = "visual.steps" if kind == "reveal_step" else "visual.items"
             raise SystemExit(f"Validation failed: {prefix} targetIndex must refer to an existing {target_name} entry.")
+        if kind in {"move_item", "scale_item", "rotate_item", "fade_item"} and scene.get("sceneType") != "diagram":
+            raise SystemExit(f"Validation failed: {prefix} item motion is only supported in diagram scenes.")
+        if kind == "move_item":
+            if "x" not in action and "y" not in action:
+                raise SystemExit(f"Validation failed: {prefix} move_item requires x or y.")
+            for key in ("x", "y"):
+                if key in action and (not isinstance(action[key], (int, float)) or isinstance(action[key], bool) or not -500 <= action[key] <= 500):
+                    raise SystemExit(f"Validation failed: {prefix} {key} must be between -500 and 500.")
+        if kind == "scale_item":
+            value = action.get("scale")
+            if not isinstance(value, (int, float)) or isinstance(value, bool) or not 0.1 <= value <= 4:
+                raise SystemExit(f"Validation failed: {prefix} scale must be between 0.1 and 4.")
+        if kind == "rotate_item":
+            value = action.get("rotationDeg")
+            if not isinstance(value, (int, float)) or isinstance(value, bool) or not -360 <= value <= 360:
+                raise SystemExit(f"Validation failed: {prefix} rotationDeg must be between -360 and 360.")
+        if kind == "fade_item":
+            value = action.get("opacity")
+            if not isinstance(value, (int, float)) or isinstance(value, bool) or not 0 <= value <= 1:
+                raise SystemExit(f"Validation failed: {prefix} opacity must be between 0 and 1.")
 
 
 def main() -> int:
@@ -76,7 +96,7 @@ The JSON must exactly match this structure:
 "storyboard": {{ "scenes": 4-7 objects }}
 Each scene: sceneType one of title_card,text_reveal,diagram,equation,step_sequence,checkpoint; title; narration (natural voice narration, 1-4 sentences); onScreenText; durationMs (2500-45000); visual object; timeline array (0-48 safe cue actions).
 Timeline actions are objects with atMs (integer milliseconds from scene start), action, optional targetIndex (zero-based), and optional durationMs (100-10000, default 600).
-Allowed actions: reveal_item (targetIndex into visual.items), highlight_item (targetIndex into visual.items), reveal_step (targetIndex into visual.steps), emphasize_text (no targetIndex).
+Allowed actions: reveal_item (targetIndex into visual.items), highlight_item (targetIndex into visual.items), reveal_step (targetIndex into visual.steps), emphasize_text (no targetIndex), move_item (diagram item targetIndex with x/y pixel offsets), scale_item (diagram item targetIndex and scale), rotate_item (diagram item targetIndex and rotationDeg), fade_item (diagram item targetIndex and opacity).
 For diagrams, reveal useful items progressively; for step_sequence, reveal each step in order with spaced atMs cues. Add occasional highlights/emphasis only when it supports understanding. Keep every atMs less than scene duration. Do not include JavaScript, expressions, URLs, or executable content.
 Use at least one diagram with 2+ visual.items and valid connections, or a step_sequence with 2+ visual.steps.
 Last scene MUST be checkpoint. Keep total duration <= 8 minutes.

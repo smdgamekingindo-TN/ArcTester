@@ -47,7 +47,7 @@ async function driveRequest<T>(accessToken:string,path:string,init:RequestInit={
   const response=await fetch(DRIVE_API+path,{...init,headers:{authorization:"Bearer "+accessToken,accept:"application/json",...init.headers}});
   return readJson<T>(response);
 }
-async function exchangeRefreshToken(db:PrismaClient,connection:DriveConnection):Promise<string>{
+async function exchangeRefreshToken(connection:DriveConnection):Promise<string>{
   const cached=tokenCache.get(connection.id);if(cached&&cached.expiresAt>Date.now()+60_000)return cached.token;
   const cfg=googleDriveOAuthConfig();
   const refreshToken=decryptDriveRefreshToken(connection.refreshTokenEncrypted);
@@ -66,7 +66,7 @@ export async function ensureGoogleDriveAppFolder(accessToken:string):Promise<str
   return created.id;
 }
 export async function getDriveConnection(db:PrismaClient):Promise<DriveConnection|null>{
-  return db.googleDriveConnection.findUnique({where:{id:"primary"}}) as Promise<DriveConnection|null>;
+  return db.googleDriveConnection.findUnique({where:{id:"primary"}});
 }
 export async function createDriveConnection(db:PrismaClient,accountEmail:string,refreshToken:string,folderId:string,adminId:number):Promise<void>{
   const encrypted=encryptDriveRefreshToken(refreshToken);
@@ -75,7 +75,7 @@ export async function createDriveConnection(db:PrismaClient,accountEmail:string,
 }
 export async function getDriveAccessToken(db:PrismaClient):Promise<{connection:DriveConnection;accessToken:string}>{
   const connection=await getDriveConnection(db);if(!connection)throw new GoogleDriveStorageError("Google Drive is not connected.",503,"get");
-  return {connection,accessToken:await exchangeRefreshToken(db,connection)};
+  return {connection,accessToken:await exchangeRefreshToken(connection)};
 }
 export async function getGoogleDriveStorageReport(db:PrismaClient){
   const connection=await getDriveConnection(db);

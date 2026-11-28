@@ -7,12 +7,12 @@ import {
   sha256Hex,
   type LessonPackageManifest,
 } from "./lessonPackage.js";
-import { findLessonPackageObject, loadVerifiedManifest, type LessonPackageReadStorage } from "./lessonCatalogRoutes.js";
+import { findLessonPackageObject, loadVerifiedLessonScenes, loadVerifiedManifest, type LessonPackageReadStorage } from "./lessonCatalogRoutes.js";
 
 function fixture(manifestHashOverride?: string) {
   const lessonId = "lesson_abc";
   const versionId = "ver_1";
-  const sceneBytes = new TextEncoder().encode(JSON.stringify({ sceneType: "title_card", title: "Stack" }));
+  const sceneBytes = new TextEncoder().encode(JSON.stringify({ sceneType: "title_card", title: "Stack", narration: "Learn about the stack data structure.", onScreenText: "Stack", durationMs: 3000, visual: { label: "", items: [], connections: [], equation: "", steps: [] }, timeline: [] }));
   const sceneHash = sha256Hex(sceneBytes);
   const sceneKey = lessonSceneObjectKey(lessonId, versionId, "scene_1", sceneHash);
   const manifest: LessonPackageManifest = {
@@ -43,6 +43,9 @@ function fixture(manifestHashOverride?: string) {
         },
       }),
     },
+    lessonVersionAsset: {
+      findUnique: async () => ({ objectKey: sceneKey, mimeType: "application/json", sizeBytes: sceneBytes.byteLength, sha256: sceneHash }),
+    },
   } as unknown as PrismaClient;
   const storage: LessonPackageReadStorage = {
     getObject: async (key) => ({
@@ -65,6 +68,15 @@ describe("published lesson manifest delivery verification", () => {
     const data = fixture();
     const result = await loadVerifiedManifest(data.db, data.lessonId, data.versionId, data.storage);
     expect(result?.manifest).toEqual(data.manifest);
+  });
+
+
+  it("loads and verifies all scene objects from one active package", async () => {
+    const data = fixture();
+    const result = await loadVerifiedLessonScenes(data.db, data.lessonId, data.versionId, data.storage);
+    expect(result?.manifest).toEqual(data.manifest);
+    expect(result?.scenes).toHaveLength(1);
+    expect(result?.scenes[0]).toMatchObject({ sceneId: "scene_1", position: 0, scene: { title: "Stack", durationMs: 3000 } });
   });
 
   it("rejects a manifest whose bytes do not match the catalog checksum", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAdvanceLessonScene, clampSceneIndex, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getSceneAnimationState, type LessonScene, type LessonStoryboard, type PublishedLesson } from "./lessonPlayer";
+import { canAdvanceLessonScene, clampSceneIndex, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getSceneAnimationState, getNextLessonPlaybackRate, type LessonScene, type LessonStoryboard, type PublishedLesson } from "./lessonPlayer";
 
 const storyboard: LessonStoryboard = {
   scenes: [
@@ -10,6 +10,14 @@ const storyboard: LessonStoryboard = {
 };
 
 describe("lesson player timeline helpers", () => {
+  it("cycles supported narration playback rates and recovers from an unknown rate", () => {
+    expect(getNextLessonPlaybackRate(1)).toBe(1.25);
+    expect(getNextLessonPlaybackRate(1.25)).toBe(1.5);
+    expect(getNextLessonPlaybackRate(1.5)).toBe(0.75);
+    expect(getNextLessonPlaybackRate(0.75)).toBe(1);
+    expect(getNextLessonPlaybackRate(2)).toBe(0.75);
+  });
+
   it("clamps indexes into the available scene range", () => {
     expect(clampSceneIndex(-2, 3)).toBe(0);
     expect(clampSceneIndex(1.8, 3)).toBe(1);

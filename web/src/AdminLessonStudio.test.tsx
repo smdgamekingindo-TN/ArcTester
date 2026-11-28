@@ -122,4 +122,37 @@ describe("AdminLessonStudio", () => {
     expect(await screen.findByText("Published · Student visible")).toBeInTheDocument();
     expect(fetchMock.mock.calls.some((call) => String(call[0]).includes("/admin/lesson-drafts/generate"))).toBe(false);
   });
+
+  it("authors a checkpoint interaction through the visual editor and saves it in the storyboard", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/admin/lesson-drafts" && (!init?.method || init.method === "GET")) return response({ drafts: [draft] });
+      if (url.pathname === "/admin/lesson-drafts/draft-1" && (!init?.method || init.method === "GET")) return response({ draft });
+      if (url.pathname === "/admin/lesson-drafts/draft-1" && init?.method === "PATCH") return response({ ok: true, draft });
+      return response({ error: "Unexpected test request" }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<AdminLessonStudio />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open draft" }));
+    expect(await screen.findByRole("heading", { name: "Review lesson draft" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add checkpoint interaction" }));
+    fireEvent.change(screen.getByLabelText("Scene 3 interaction prompt"), { target: { value: "Which item is popped first?" } });
+    fireEvent.change(screen.getByLabelText("Scene 3 interaction options"), { target: { value: "A\nB\nC" } });
+    fireEvent.change(screen.getByLabelText("Scene 3 correct option indexes"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("Scene 3 interaction explanation"), { target: { value: "A stack follows last in, first out order." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/admin/lesson-drafts/draft-1"),
+      expect.objectContaining({ method: "PATCH", credentials: "include" }),
+    ));
+    const patchCall = fetchMock.mock.calls.find((call) => (call[1] as RequestInit | undefined)?.method === "PATCH");
+    const saved = JSON.parse(String((patchCall?.[1] as RequestInit | undefined)?.body));
+    expect(saved.storyboard.scenes[2].interaction).toMatchObject({
+      type: "single_choice", prompt: "Which item is popped first?", options: ["A", "B", "C"],
+      correctOptionIndices: [1], explanation: "A stack follows last in, first out order.",
+      allowRetry: true, maxAttempts: 3,
+    });
+  });
 });

@@ -29,7 +29,7 @@ export default function AdminDriveFiles(){
  return <section className="admin-drive-files">
   <div className="drive-files-heading"><div><p className="eyebrow">GOOGLE DRIVE</p><h2>File manager</h2><p className="muted">Admin files, text editor and media preview. Lesson packages stay separate.</p></div><button type="button" className="ghost" onClick={()=>void load(parentId)} disabled={loading}>↻ Refresh</button></div>
   {error&&<div className="admin-alert error" role="alert">{error}</div>}{notice&&<div className="admin-alert success" role="status">{notice}</div>}
-  <div className="drive-files-toolbar"><button className="primary" type="button" onClick={()=>void create("folder")}>＋ Folder</button><button className="ghost" type="button" onClick={()=>void create("text")}>＋ Text file</button><span className="muted">Stored in your connected Google Drive</span></div>
+  <div className="drive-files-toolbar"><button className="primary" type="button" onClick={()=>void create("folder")}>＋ Folder</button><button className="ghost" type="button" onClick={()=>void create("text")}>＋ Text file</button><span className="muted">Stored in your connected Google Drive · connect Drive in Server monitor if needed</span></div>
   <div className="drive-files-breadcrumb"><button type="button" onClick={()=>backTo("")}>My ArcTester files</button>{stack.map((item,i)=><span key={item.id}> / <button type="button" onClick={()=>backTo(item.id)}>{item.name}</button></span>)}</div>
   <div className="drive-files-layout">
    <div className="drive-files-list" aria-label="Drive files">
@@ -45,7 +45,7 @@ export default function AdminDriveFiles(){
     {!selected?<div className="drive-editor-empty"><span>▤</span><b>Select a file to open</b><small>Text files are editable. Audio and video files play here.</small></div>:<>
       <div className="drive-editor-head"><div><b>{selected.name}</b><small>{selected.mimeType}</small></div>{isText(selected)&&<button className="primary" type="button" disabled={!dirty||saving} onClick={()=>void save()}>{saving?"Saving…":dirty?"Save changes":"Saved"}</button>}</div>
       {isText(selected)?<textarea className="drive-text-editor" aria-label={"Edit "+selected.name} spellCheck={false} value={content} onChange={e=>{setContent(e.target.value);setDirty(true);}} />:
-       isMedia(selected)?<div className="drive-media-preview">{selected.mimeType.startsWith("audio/")?<audio controls preload="metadata" src={mediaSource??undefined}>Audio playback is not supported by this browser.</audio>:<video controls preload="metadata" src={mediaSource??undefined}>Video playback is not supported by this browser.</video>}<p className="muted">Media streams from the connected Drive account.</p></div>:
+       isMedia(selected)?<div className="drive-media-preview">{selected.mimeType.startsWith("audio/")?<audio controls preload="metadata" crossOrigin="use-credentials" src={mediaSource??undefined}>Audio playback is not supported by this browser.</audio>:<video controls preload="metadata" crossOrigin="use-credentials" src={mediaSource??undefined}>Video playback is not supported by this browser.</video>}<p className="muted">Media streams from the connected Drive account.</p></div>:
        <div className="drive-editor-empty"><span>↗</span><b>Preview not available</b><small>This file type cannot be edited in the browser.</small>{selected.webViewLink&&<a href={selected.webViewLink} target="_blank" rel="noreferrer">Open in Google Drive</a>}</div>}
     </>}
    </div>

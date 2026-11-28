@@ -184,6 +184,17 @@ export async function listOfflinePublishedLessonIds(userId: string): Promise<str
   return rows.map((row) => row.lesson_id);
 }
 
+export async function listOfflinePublishedLessons(userId: string): Promise<OfflinePublishedLesson[]> {
+  const db = await database(userId);
+  const rows = await db.getAllAsync<{ payload_json: string }>(
+    "SELECT payload_json FROM offline_lesson_package ORDER BY downloaded_at DESC",
+  );
+  return rows.map((row) => {
+    try { return validateOfflinePublishedLesson(JSON.parse(row.payload_json)); }
+    catch { throw new Error("A saved lesson is damaged. Remove it and download it again."); }
+  });
+}
+
 export async function removeOfflinePublishedLesson(userId: string, lessonId: string): Promise<void> {
   const db = await database(userId);
   await db.runAsync("DELETE FROM offline_lesson_package WHERE lesson_id = ?", lessonId);

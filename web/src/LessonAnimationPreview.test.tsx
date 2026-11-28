@@ -56,6 +56,30 @@ describe("LessonAnimationPreview", () => {
     ]);
   });
 
+  it("edits a keyframe duration and easing without changing its timing or other cues", () => {
+    const onTimelineChange = vi.fn<(timeline: TimelineAction[]) => void>();
+    const first: TimelineAction = { atMs: 500, action: "move_item", targetIndex: 0, x: 12, durationMs: 600, easing: "linear" };
+    const other: TimelineAction = { atMs: 900, action: "scale_item", targetIndex: 0, scale: 2 };
+    render(<LessonAnimationPreview scene={{ durationMs: 2000, visual: { items: ["Box"] }, timeline: [first, other] }} sceneNumber={1} onTimelineChange={onTimelineChange}/>);
+
+    fireEvent.change(screen.getByLabelText("Duration for keyframe 1"), { target: { value: "1250" } });
+    expect(onTimelineChange).toHaveBeenLastCalledWith([{ ...first, durationMs: 1250 }, other]);
+
+    fireEvent.change(screen.getByLabelText("Easing for keyframe 1"), { target: { value: "ease_out" } });
+    expect(onTimelineChange).toHaveBeenLastCalledWith([{ ...first, easing: "ease_out" }, other]);
+  });
+
+  it("clamps keyframe duration to the supported schema range", () => {
+    const onTimelineChange = vi.fn<(timeline: TimelineAction[]) => void>();
+    render(<LessonAnimationPreview scene={{ durationMs: 2000, visual: { items: ["Box"] }, timeline: [
+      { atMs: 500, action: "move_item", targetIndex: 0, x: 12, durationMs: 600 },
+    ] }} sceneNumber={1} onTimelineChange={onTimelineChange}/>);
+    fireEvent.change(screen.getByLabelText("Duration for keyframe 1"), { target: { value: "20000" } });
+    expect(onTimelineChange).toHaveBeenCalledWith([
+      expect.objectContaining({ durationMs: 10000 }),
+    ]);
+  });
+
   it("removes only the selected cue from the timeline", () => {
     const onTimelineChange = vi.fn<(timeline: TimelineAction[]) => void>();
     const first: TimelineAction = { atMs: 500, action: "move_item", targetIndex: 0, x: 12 };

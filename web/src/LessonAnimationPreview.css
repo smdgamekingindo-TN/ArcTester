@@ -1,0 +1,33 @@
+.lesson-animation-keyframe-settings {
+  grid-column: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.lesson-animation-keyframe-settings label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.lesson-animation-keyframe-settings input,
+.lesson-animation-keyframe-settings select {
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+}
+
+.lesson-animation-track-row > button {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+}
+
+@media (max-width: 560px) {
+  .lesson-animation-keyframe-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

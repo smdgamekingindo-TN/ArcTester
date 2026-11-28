@@ -1,6 +1,6 @@
 # ArcTester Animated Learning Engine — Master Plan
 
-**Status:** Declarative timeline milestone 1 and deterministic diagram motion primitives are implemented in the current PR slice; immutable Google Drive package publishing and package-first student playback are implemented in the same slice. Visual authoring, the complete scene/animation runtime, expanded lesson interactions, and Admin MCP authoring tools remain planned work. The current PR is still a draft until exact-head CI and required review/release checks are confirmed.
+**Status:** Deterministic timeline playback, four diagram motion primitives, private Google Drive package delivery, package-first student playback, and a first visual keyframe editor are implemented. The editor supports object selection, keyframe creation, scrubbing, timing changes, duration/easing edits and deletion. This is foundational authoring, not a complete production studio; audio/caption alignment, waveform editing, asset registry, offline package caching, expanded interactions and the full Admin MCP authoring surface remain planned.
 **Target:** AP ECET CSE first; reusable across subjects  
 **Production decision:** No LLM or TTS inference in ArcTester production. Lesson authoring and media generation run locally on the creator workstation. Reviewed static lesson packages are published to Google Drive and loaded by ArcTester.
 

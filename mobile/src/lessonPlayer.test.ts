@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampSceneIndex, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getSceneAnimationState, type LessonScene, type LessonStoryboard } from "./lessonPlayer";
+import { canAdvanceLessonScene, clampSceneIndex, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getSceneAnimationState, type LessonScene, type LessonStoryboard } from "./lessonPlayer";
 
 const storyboard: LessonStoryboard = {
   scenes: [
@@ -44,4 +44,20 @@ describe("lesson player timeline helpers", () => {
     expect(getSceneAnimationState(animated, 0, true).itemMotion[1]).toEqual({ x: 100, y: 40, scale: 2, rotationDeg: 90, opacity: 1 });
   });
 
+});
+
+describe("lesson checkpoint navigation", () => {
+  it("allows navigation without a checkpoint interaction", () => {
+    expect(canAdvanceLessonScene(false, null)).toBe(true);
+  });
+
+  it("blocks navigation before an answer and while a retry remains", () => {
+    expect(canAdvanceLessonScene(true, null)).toBe(false);
+    expect(canAdvanceLessonScene(true, { correct: false, canRetry: true })).toBe(false);
+  });
+
+  it("allows navigation after a correct answer or exhausted retries", () => {
+    expect(canAdvanceLessonScene(true, { correct: true, canRetry: false })).toBe(true);
+    expect(canAdvanceLessonScene(true, { correct: false, canRetry: false })).toBe(true);
+  });
 });

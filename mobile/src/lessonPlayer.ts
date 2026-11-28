@@ -127,3 +127,10 @@ export function getSceneAnimationState(scene: LessonScene, timeMs: number, reduc
   }
   return { visibleItems, highlightedItems, visibleSteps, emphasizeText, itemMotion };
 }
+
+export type LessonCheckpointFeedback = { correct: boolean; canRetry: boolean } | null;
+
+/** Keep checkpoint navigation consistent between the player controls and handler. */
+export function canAdvanceLessonScene(interactionRequired: boolean, feedback: LessonCheckpointFeedback): boolean {
+  return !interactionRequired || feedback?.correct === true || feedback?.canRetry === false;
+}

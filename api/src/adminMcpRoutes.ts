@@ -8,9 +8,10 @@ import { importFromCsv, importFromJson } from "./importService.js";
 import { QuestionInputSchema, hashQuestion, encodeOptions } from "./questions.js";
 import { evaluateModelArtifacts, predictActiveModel } from "./modelInference.js";
 import { getPerformanceOverview } from "./analytics.js";
+import { LessonSceneSchema, LessonScriptSchema, LessonStoryboardSchema } from "./lessonGeneration.js";
 
 const PREFIX = "arc_admin_";
-const SCOPES = ["questions:read", "questions:create", "questions:review", "papers:create", "papers:read", "papers:publish", "exams:assign", "announcements:write", "activity:read", "models:read", "models:monitoring:read", "models:dataset:create", "models:verification:read", "models:train", "models:register", "models:evaluate", "models:activate", "students:read", "students:manage", "students:review"] as const;
+const SCOPES = ["questions:read", "questions:create", "questions:review", "papers:create", "papers:read", "papers:publish", "exams:assign", "announcements:write", "activity:read", "models:read", "models:monitoring:read", "models:dataset:create", "models:verification:read", "models:train", "models:register", "models:evaluate", "models:activate", "students:read", "students:manage", "students:review", "lessons:read", "lessons:write", "animations:write"] as const;
 const sha = (v: string) => createHash("sha256").update(v).digest("hex");
 type KeyContext = { id: string; userId: number; scopes: string[] };
 function scope(key: KeyContext, required: string) { return key.scopes.includes(required); }
@@ -139,6 +140,13 @@ export function adminMcpRouter(db: PrismaClient): Router {
         { name: "get_question_paper_details", description: "Read the exact saved exam version including immutable question snapshots, answer keys, marks, publication state and assignment/submission status counts. Requires papers:read.", inputSchema: { type: "object", required: ["examId"], properties: { examId: { type: "string", minLength: 1 }, version: { type: "integer", minimum: 1 } } } },
         { name: "analyze_question_paper", description: "Run a paper-level quality audit: total marks, per-subject/topic balance, duplicated prompts, missing answer/explanation, zero or invalid marks, duration estimate and assignment status. Does not modify the paper. Requires papers:read.", inputSchema: { type: "object", required: ["examId"], properties: { examId: { type: "string", minLength: 1 }, version: { type: "integer", minimum: 1 } } } },
         { name: "inspect_exam_assignments", description: "Inspect every published version of an exam and the student assignment, session, and submission status. Use this to diagnose an exam a student says is missing. Requires papers:read.", inputSchema: { type: "object", required: ["examId"], properties: { examId: { type: "string", minLength: 1 }, studentId: { type: "integer", minimum: 1 } } } },
+
+        { name: "list_lesson_drafts", description: "List recent ArcTester lesson drafts and publication states. Requires lessons:read.", inputSchema: { type: "object", properties: { status: { type: "string", enum: ["DRAFT","PUBLISHED"] }, subject: { type: "string", maxLength: 100 }, limit: { type: "integer", minimum: 1, maximum: 100 } } } },
+        { name: "get_lesson_draft", description: "Read a lesson draft including its validated script and storyboard JSON. Timeline actions are declarative animation instructions, not executable code. Requires lessons:read.", inputSchema: { type: "object", required: ["lessonId"], properties: { lessonId: { type: "string", minLength: 1, maxLength: 64 } } } },
+        { name: "create_lesson_draft", description: "Create an unpublished lesson from supplied JSON. The storyboard may include declarative scene timelines and animation actions. Content remains DRAFT and requires human review before publishing. Requires lessons:write.", inputSchema: { type: "object", required: ["title","subject","topic","script","storyboard"], properties: { title: { type: "string", minLength: 3, maxLength: 160 }, subject: { type: "string", minLength: 2, maxLength: 100 }, topic: { type: "string", minLength: 2, maxLength: 160 }, script: { type: "object" }, storyboard: { type: "object" }, audienceScope: { type: "string", enum: ["ALL","COLLEGE","BRANCH","STUDENTS"] }, targetCollegeCode: { type: "string", maxLength: 40 }, targetCollegeName: { type: "string", maxLength: 160 }, targetBranchCode: { type: "string", maxLength: 40 }, targetBranchName: { type: "string", maxLength: 160 }, targetStudentIds: { type: "array", maxItems: 500, items: { type: "integer", minimum: 1 } } } } },
+        { name: "update_lesson_draft", description: "Update an unpublished lesson draft with a complete validated script and storyboard. Requires expectedUpdatedAt from get_lesson_draft to prevent overwriting newer edits. Requires lessons:write.", inputSchema: { type: "object", required: ["lessonId","expectedUpdatedAt","title","script","storyboard"], properties: { lessonId: { type: "string", minLength: 1, maxLength: 64 }, expectedUpdatedAt: { type: "string", format: "date-time" }, title: { type: "string", minLength: 3, maxLength: 160 }, script: { type: "object" }, storyboard: { type: "object" }, audienceScope: { type: "string", enum: ["ALL","COLLEGE","BRANCH","STUDENTS"] }, targetCollegeCode: { type: "string", maxLength: 40 }, targetCollegeName: { type: "string", maxLength: 160 }, targetBranchCode: { type: "string", maxLength: 40 }, targetBranchName: { type: "string", maxLength: 160 }, targetStudentIds: { type: "array", maxItems: 500, items: { type: "integer", minimum: 1 } } } } },
+        { name: "add_lesson_animation_action", description: "Append one schema-validated declarative animation timeline action to a diagram/step scene in an unpublished lesson draft. Supported actions: reveal_item, highlight_item, reveal_step, emphasize_text, move_item, scale_item, rotate_item, fade_item. Requires expectedUpdatedAt and animations:write.", inputSchema: { type: "object", required: ["lessonId","expectedUpdatedAt","sceneIndex","action"], properties: { lessonId: { type: "string", minLength: 1, maxLength: 64 }, expectedUpdatedAt: { type: "string", format: "date-time" }, sceneIndex: { type: "integer", minimum: 0, maximum: 23 }, action: { type: "object", required: ["atMs","action"], properties: { atMs: { type: "integer", minimum: 0, maximum: 45000 }, action: { type: "string", enum: ["reveal_item","highlight_item","reveal_step","emphasize_text","move_item","scale_item","rotate_item","fade_item"] }, targetIndex: { type: "integer", minimum: 0, maximum: 11 }, durationMs: { type: "integer", minimum: 100, maximum: 10000 }, x: { type: "number", minimum: -500, maximum: 500 }, y: { type: "number", minimum: -500, maximum: 500 }, scale: { type: "number", minimum: 0.1, maximum: 4 }, rotationDeg: { type: "number", minimum: -360, maximum: 360 }, opacity: { type: "number", minimum: 0, maximum: 1 } } } } } },
+        { name: "validate_lesson_draft", description: "Validate a lesson script and storyboard without saving or publishing. Returns normalized content and scene/timeline counts. Requires lessons:read.", inputSchema: { type: "object", required: ["script","storyboard"], properties: { script: { type: "object" }, storyboard: { type: "object" } } } },
         { name: "get_admin_system_health", description: "Read privacy-safe operational counts for students, question review, exams, assignments, sessions and submissions. Does not expose secrets or raw student answers. Requires activity:read.", inputSchema: { type: "object", properties: {} } },
       ] } });
     }
@@ -150,6 +158,122 @@ export function adminMcpRouter(db: PrismaClient): Router {
     try {
       let output: unknown;
       switch (params.name) {
+
+        case "list_lesson_drafts": {
+          if (!scope(key, "lessons:read")) return res.json(rpcError(id, -32003, "Missing lessons:read scope."));
+          const input = z.object({ status: z.enum(["DRAFT","PUBLISHED"]).optional(), subject: z.string().trim().max(100).optional(), limit: z.number().int().min(1).max(100).default(30) }).parse(args);
+          const drafts = await db.lessonDraft.findMany({
+            where: { ...(input.status ? { status: input.status } : {}), ...(input.subject ? { subject: { contains: input.subject, mode: "insensitive" as const } } : {}) },
+            orderBy: { updatedAt: "desc" }, take: input.limit,
+            select: { id: true, title: true, subject: true, topic: true, status: true, audienceScope: true, provider: true, model: true, createdAt: true, updatedAt: true },
+          });
+          output = { drafts }; summary = "listed " + drafts.length + " lesson drafts"; break;
+        }
+        case "get_lesson_draft": {
+          if (!scope(key, "lessons:read")) return res.json(rpcError(id, -32003, "Missing lessons:read scope."));
+          const input = z.object({ lessonId: z.string().trim().min(1).max(64) }).parse(args);
+          const draft = await db.lessonDraft.findUnique({ where: { id: input.lessonId } });
+          if (!draft) return res.json(rpcError(id, -32004, "Lesson draft not found."));
+          output = { draft: { id: draft.id, title: draft.title, subject: draft.subject, topic: draft.topic, status: draft.status, audienceScope: draft.audienceScope, targetCollegeCode: draft.targetCollegeCode, targetCollegeName: draft.targetCollegeName, targetBranchCode: draft.targetBranchCode, targetBranchName: draft.targetBranchName, targetStudentIds: JSON.parse(draft.targetStudentIdsJson), script: JSON.parse(draft.scriptJson), storyboard: JSON.parse(draft.storyboardJson), createdAt: draft.createdAt, updatedAt: draft.updatedAt } };
+          summary = "read lesson draft " + draft.id; break;
+        }
+        case "create_lesson_draft": {
+          if (!scope(key, "lessons:write")) return res.json(rpcError(id, -32003, "Missing lessons:write scope."));
+          const input = z.object({
+            title: z.string().trim().min(3).max(160), subject: z.string().trim().min(2).max(100), topic: z.string().trim().min(2).max(160),
+            script: z.unknown(), storyboard: z.unknown(),
+            audienceScope: z.enum(["ALL","COLLEGE","BRANCH","STUDENTS"]).default("ALL"),
+            targetStudentIds: z.array(z.number().int().positive()).max(500).default([]),
+            targetCollegeCode: z.string().trim().max(40).default(""), targetCollegeName: z.string().trim().max(160).default(""),
+            targetBranchCode: z.string().trim().max(40).default(""), targetBranchName: z.string().trim().max(160).default(""),
+          }).strict().superRefine((value, ctx) => {
+            if (value.title !== (value.script as { title?: unknown } | null)?.title) ctx.addIssue({ code: "custom", message: "Lesson title must match script.title.", path: ["title"] });
+            if (value.audienceScope === "COLLEGE" && !value.targetCollegeCode && !value.targetCollegeName) ctx.addIssue({ code: "custom", message: "College audience requires a college code or name.", path: ["targetCollegeName"] });
+            if (value.audienceScope === "BRANCH" && !value.targetBranchCode && !value.targetBranchName) ctx.addIssue({ code: "custom", message: "Branch audience requires a branch code or name.", path: ["targetBranchName"] });
+            if (value.audienceScope === "STUDENTS" && value.targetStudentIds.length === 0) ctx.addIssue({ code: "custom", message: "Student audience requires at least one student ID.", path: ["targetStudentIds"] });
+          }).parse(args);
+          const script = LessonScriptSchema.parse(input.script);
+          const storyboard = LessonStoryboardSchema.parse(input.storyboard);
+          const draft = await db.lessonDraft.create({ data: {
+            createdById: key.userId, title: input.title, subject: input.subject, topic: input.topic,
+            sourceTitle: "Created through administrator MCP", sourceText: "Structured lesson content supplied through Admin MCP; human review required.",
+            scriptJson: JSON.stringify(script), storyboardJson: JSON.stringify(storyboard),
+            audienceScope: input.audienceScope, targetCollegeCode: input.targetCollegeCode || null, targetCollegeName: input.targetCollegeName || null,
+            targetBranchCode: input.targetBranchCode || null, targetBranchName: input.targetBranchName || null,
+            targetStudentIdsJson: JSON.stringify(input.targetStudentIds), provider: "admin-mcp", model: "structured-json-v1", status: "DRAFT",
+          }, select: { id: true, title: true, subject: true, topic: true, status: true, audienceScope: true, createdAt: true, updatedAt: true } });
+          output = { draft, reviewRequired: true }; summary = "created lesson draft " + draft.id; break;
+        }
+        case "update_lesson_draft": {
+          if (!scope(key, "lessons:write")) return res.json(rpcError(id, -32003, "Missing lessons:write scope."));
+          const input = z.object({
+            lessonId: z.string().trim().min(1).max(64), expectedUpdatedAt: z.string().datetime(),
+            title: z.string().trim().min(3).max(160), script: z.unknown(), storyboard: z.unknown(),
+            audienceScope: z.enum(["ALL","COLLEGE","BRANCH","STUDENTS"]).optional(),
+            targetStudentIds: z.array(z.number().int().positive()).max(500).optional(),
+            targetCollegeCode: z.string().trim().max(40).optional(), targetCollegeName: z.string().trim().max(160).optional(),
+            targetBranchCode: z.string().trim().max(40).optional(), targetBranchName: z.string().trim().max(160).optional(),
+          }).strict().parse(args);
+          const script = LessonScriptSchema.parse(input.script), storyboard = LessonStoryboardSchema.parse(input.storyboard);
+          if (script.title !== input.title) return res.json(rpcError(id, -32602, "Lesson title must match script.title."));
+          const existing = await db.lessonDraft.findUnique({ where: { id: input.lessonId }, select: { id: true, status: true, updatedAt: true } });
+          if (!existing) return res.json(rpcError(id, -32004, "Lesson draft not found."));
+          if (existing.status !== "DRAFT") return res.json(rpcError(id, -32002, "Published lessons are immutable. Create a new draft/version before editing."));
+          if (existing.updatedAt.toISOString() !== new Date(input.expectedUpdatedAt).toISOString()) return res.json(rpcError(id, -32009, "Lesson draft changed since it was read. Fetch it again before updating."));
+          const updated = await db.lessonDraft.updateMany({
+            where: { id: input.lessonId, status: "DRAFT", updatedAt: existing.updatedAt },
+            data: {
+              title: input.title, scriptJson: JSON.stringify(script), storyboardJson: JSON.stringify(storyboard),
+              ...(input.audienceScope !== undefined ? { audienceScope: input.audienceScope } : {}),
+              ...(input.targetStudentIds !== undefined ? { targetStudentIdsJson: JSON.stringify(input.targetStudentIds) } : {}),
+              ...(input.targetCollegeCode !== undefined ? { targetCollegeCode: input.targetCollegeCode || null } : {}),
+              ...(input.targetCollegeName !== undefined ? { targetCollegeName: input.targetCollegeName || null } : {}),
+              ...(input.targetBranchCode !== undefined ? { targetBranchCode: input.targetBranchCode || null } : {}),
+              ...(input.targetBranchName !== undefined ? { targetBranchName: input.targetBranchName || null } : {}),
+            },
+          });
+          if (updated.count !== 1) return res.json(rpcError(id, -32009, "Lesson draft changed during update. Fetch it again before retrying."));
+          const saved = await db.lessonDraft.findUnique({ where: { id: input.lessonId }, select: { id: true, title: true, status: true, updatedAt: true } });
+          output = { draft: saved }; summary = "updated lesson draft " + input.lessonId; break;
+        }
+        case "add_lesson_animation_action": {
+          if (!scope(key, "animations:write")) return res.json(rpcError(id, -32003, "Missing animations:write scope."));
+          const actionSchema = z.object({
+            atMs: z.number().int().min(0).max(45000),
+            action: z.enum(["reveal_item","highlight_item","reveal_step","emphasize_text","move_item","scale_item","rotate_item","fade_item"]),
+            targetIndex: z.number().int().min(0).max(11).optional(), durationMs: z.number().int().min(100).max(10000).default(600),
+            x: z.number().min(-500).max(500).optional(), y: z.number().min(-500).max(500).optional(),
+            scale: z.number().min(0.1).max(4).optional(), rotationDeg: z.number().min(-360).max(360).optional(), opacity: z.number().min(0).max(1).optional(),
+          }).strict();
+          const input = z.object({ lessonId: z.string().trim().min(1).max(64), expectedUpdatedAt: z.string().datetime(), sceneIndex: z.number().int().min(0).max(23), action: z.unknown() }).strict().parse(args);
+          const draft = await db.lessonDraft.findUnique({ where: { id: input.lessonId }, select: { id: true, status: true, updatedAt: true, storyboardJson: true } });
+          if (!draft) return res.json(rpcError(id, -32004, "Lesson draft not found."));
+          if (draft.status !== "DRAFT") return res.json(rpcError(id, -32002, "Published lessons are immutable."));
+          if (draft.updatedAt.toISOString() !== new Date(input.expectedUpdatedAt).toISOString()) return res.json(rpcError(id, -32009, "Lesson draft changed since it was read. Fetch it again before adding animation."));
+          const storyboard = LessonStoryboardSchema.parse(JSON.parse(draft.storyboardJson) as unknown);
+          const scene = storyboard.scenes[input.sceneIndex];
+          if (!scene) return res.json(rpcError(id, -32602, "Scene index does not exist."));
+          const action = actionSchema.parse(input.action);
+          const candidate = { ...scene, timeline: [...scene.timeline, action] };
+          const validatedScene = LessonSceneSchema.parse(candidate);
+          storyboard.scenes[input.sceneIndex] = validatedScene;
+          const normalizedStoryboard = LessonStoryboardSchema.parse(storyboard);
+          const updated = await db.lessonDraft.updateMany({
+            where: { id: input.lessonId, status: "DRAFT", updatedAt: draft.updatedAt },
+            data: { storyboardJson: JSON.stringify(normalizedStoryboard) },
+          });
+          if (updated.count !== 1) return res.json(rpcError(id, -32009, "Lesson draft changed during animation update. Fetch it again before retrying."));
+          const saved = await db.lessonDraft.findUnique({ where: { id: input.lessonId }, select: { id: true, updatedAt: true } });
+          output = { lessonId: input.lessonId, sceneIndex: input.sceneIndex, action, updatedAt: saved?.updatedAt, timelineActionCount: normalizedSceneActionCount(normalizedStoryboard.scenes[input.sceneIndex]) };
+          summary = "added animation action to lesson " + input.lessonId + " scene " + input.sceneIndex; break;
+        }
+        case "validate_lesson_draft": {
+          if (!scope(key, "lessons:read")) return res.json(rpcError(id, -32003, "Missing lessons:read scope."));
+          const input = z.object({ script: z.unknown(), storyboard: z.unknown() }).strict().parse(args);
+          const script = LessonScriptSchema.parse(input.script), storyboard = LessonStoryboardSchema.parse(input.storyboard);
+          output = { valid: true, title: script.title, sceneCount: storyboard.scenes.length, timelineActionCount: storyboard.scenes.reduce((count, scene) => count + scene.timeline.length, 0), durationMs: storyboard.scenes.reduce((sum, scene) => sum + scene.durationMs, 0) };
+          summary = "validated lesson package with " + storyboard.scenes.length + " scenes"; break;
+        }
         case "list_students": {
           if (!scope(key, "students:read")) return res.json(rpcError(id, -32003, "Missing students:read scope."));
           const input = z.object({ search: z.string().trim().max(120).optional(), accessStatus: z.enum(["PENDING","APPROVED","REJECTED"]).optional(), page: z.number().int().min(1).max(100000).default(1), limit: z.number().int().min(1).max(100).default(25) }).parse(args);

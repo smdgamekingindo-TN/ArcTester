@@ -140,7 +140,7 @@ Templates reuse one runtime; they are not separate players.
 - Do not animate every word; highlight only meaningful concepts.
 
 ### Motion design
-Shared easing/duration/spacing/color/type tokens; consistent mascot/character set; educational focus; limited simultaneous motion; readable labels; no flashing or distracting loops. Support pause, replay scene, slow playback, captions, skip and reduced motion.
+Shared easing/duration/spacing/color/type tokens; consistent mascot/character set; educational focus; limited simultaneous motion; readable labels; no flashing or distracting loops. Mobile player now supports pause/resume, narration replay, captions on/off, and narration speed cycling (0.75×, 1×, 1.25×, 1.5×); reduced-motion mode remains available. Scene-level seek and skip remain planned controls.
 
 ## 7. Visual asset pipeline
 

@@ -372,6 +372,35 @@ export default function App() {
     if (!response.ok) throw new ApiRequestError(response.status >= 500 ? "ArcTester couldn\u0027t complete this request right now. Please try again." : (typeof body.error === "string" ? body.error : "The server request failed."), response.status);
     return body as T;
   }
+
+  async function loadPublishedLessons(): Promise<PublishedLesson[]> {
+    const catalog = await api<{ ok: boolean; lessons: LessonSummary[] }>("/lessons");
+    return Promise.all((catalog.lessons ?? []).map(async (summary) => {
+      const packageInfo = summary.package;
+      if (!packageInfo) {
+        const legacy = await api<{ ok: boolean; lesson: PublishedLesson }>("/lessons/" + encodeURIComponent(summary.id));
+        return legacy.lesson;
+      }
+      const scriptPath = "/lessons/" + encodeURIComponent(summary.id) + "/script";
+      const manifestPath = "/lessons/" + encodeURIComponent(summary.id) + "/versions/" + encodeURIComponent(packageInfo.versionId) + "/manifest";
+      const [scriptResult, manifest] = await Promise.all([
+        api<{ ok: boolean; script: PublishedLesson["script"] }>(scriptPath),
+        api<LessonPackageManifest>(manifestPath),
+      ]);
+      if (manifest.lessonId !== summary.id || manifest.versionId !== packageInfo.versionId || manifest.packageSchemaVersion !== packageInfo.schemaVersion || !Array.isArray(manifest.scenes) || manifest.scenes.length === 0) {
+        throw new Error("Published lesson package metadata is invalid.");
+      }
+      const orderedScenes = [...manifest.scenes].sort((a, b) => a.position - b.position);
+      const scenes = await Promise.all(orderedScenes.map(async (descriptor) => {
+        const objectPath = "/lessons/" + encodeURIComponent(summary.id) + "/versions/" + encodeURIComponent(packageInfo.versionId) + "/objects/" + encodeURIComponent(descriptor.sceneId);
+        const scene = await api<LessonScene>(objectPath);
+        if (!scene || typeof scene.durationMs !== "number" || scene.durationMs !== descriptor.durationMs) throw new Error("A published lesson scene failed validation.");
+        return scene;
+      }));
+      return { id: summary.id, title: summary.title, subject: summary.subject, topic: summary.topic, script: scriptResult.script, storyboard: { scenes } };
+    }));
+  }
+
   async function refreshGamification() {
     if (!user || !token) return;
     try {

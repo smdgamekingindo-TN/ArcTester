@@ -91,7 +91,7 @@ export async function getGoogleDriveStorageReport(db:PrismaClient){
       for(const file of page.files??[]){folderUsedBytes+=Number(file.size??0);packageFileCount++;}
       pageToken=page.nextPageToken;
     }while(pageToken);
-    const quota=about.storageQuota??{},quotaBytes=quota.limit?Number(quota.limit):null,usedBytes=quota.usage?Number(quota.usage):null;
+    const quota=about.storageQuota??{},quotaBytes=quota.limit!==undefined?Number(quota.limit):null,usedBytes=quota.usage!==undefined?Number(quota.usage):null;
     await db.googleDriveConnection.update({where:{id:"primary"},data:{lastCheckedAt:new Date(),lastError:null,accountEmail:about.user?.emailAddress??connection.accountEmail}});
     return {configured:true,connected:true,accountEmail:about.user?.emailAddress??connection.accountEmail,folderName:APP_FOLDER_NAME,quotaBytes,usedBytes,availableBytes:quotaBytes===null||usedBytes===null?null:Math.max(0,quotaBytes-usedBytes),folderUsedBytes,packageFileCount,lastCheckedAt:new Date().toISOString(),lastError:null};
   }catch(error){

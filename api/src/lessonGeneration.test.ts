@@ -30,7 +30,7 @@ describe("static lesson content contracts", () => {
       durationMs: 8000,
       visual: { label: "Motion", items: ["A", "B"], connections: [], equation: "", steps: [] },
       timeline: [
-        { atMs: 500, action: "move_item", targetIndex: 1, x: 120, y: -24, durationMs: 1000 },
+        { atMs: 500, action: "move_item", targetIndex: 1, x: 120, y: -24, durationMs: 1000, easing: "ease_out" },
         { atMs: 1800, action: "scale_item", targetIndex: 1, scale: 1.5, durationMs: 700 },
         { atMs: 2800, action: "rotate_item", targetIndex: 1, rotationDeg: 90, durationMs: 700 },
         { atMs: 3800, action: "fade_item", targetIndex: 1, opacity: 0.4, durationMs: 500 },
@@ -39,6 +39,7 @@ describe("static lesson content contracts", () => {
     expect(LessonSceneSchema.safeParse(base).success).toBe(true);
     expect(LessonSceneSchema.safeParse({ ...base, timeline: [{ atMs: 500, action: "scale_item", targetIndex: 1 }] }).success).toBe(false);
     expect(LessonSceneSchema.safeParse({ ...base, timeline: [{ atMs: 500, action: "move_item", targetIndex: 9, x: 10 }] }).success).toBe(false);
+    expect(LessonSceneSchema.safeParse({ ...base, timeline: [{ atMs: 500, action: "move_item", targetIndex: 1, x: 10, easing: "bounce" }] }).success).toBe(false);
   });
 
 });

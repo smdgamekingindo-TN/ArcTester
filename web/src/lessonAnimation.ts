@@ -3,6 +3,7 @@ export type TimelineAction = {
   action: "reveal_item" | "highlight_item" | "reveal_step" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item";
   targetIndex?: number;
   durationMs?: number;
+  easing?: "linear" | "ease_in" | "ease_out" | "ease_in_out";
   x?: number;
   y?: number;
   scale?: number;
@@ -25,18 +26,26 @@ export type SceneAnimationState = {
   itemMotion: ItemMotion[];
 };
 
+function easeProgress(progress: number, easing: TimelineAction["easing"] = "linear"): number {
+  const t = Math.max(0, Math.min(1, progress));
+  if (easing === "ease_in") return t * t;
+  if (easing === "ease_out") return 1 - (1 - t) * (1 - t);
+  if (easing === "ease_in_out") return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  return t;
+}
+
 function keyframedValue(actions: TimelineAction[], now: number, actionName: TimelineAction["action"], key: "x" | "y" | "scale" | "rotationDeg" | "opacity", initial: number): number {
-  let value = initial;
   const keyframes = actions.filter((action) => action.action === actionName && typeof action[key] === "number").sort((a, b) => a.atMs - b.atMs);
+  let from = initial;
   for (const action of keyframes) {
-    if (now < action.atMs) break;
+    if (now < action.atMs) return from;
     const target = action[key] as number;
     const duration = Math.max(1, action.durationMs ?? 600);
     const progress = Math.max(0, Math.min(1, (now - action.atMs) / duration));
-    value += (target - value) * progress;
-    if (progress < 1) break;
+    if (progress < 1) return from + (target - from) * easeProgress(progress, action.easing);
+    from = target;
   }
-  return value;
+  return from;
 }
 
 export function getSceneAnimationState(scene: AnimatedScene, timeMs: number, reducedMotion = false): SceneAnimationState {

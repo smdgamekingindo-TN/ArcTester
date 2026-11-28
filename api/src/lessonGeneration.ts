@@ -30,6 +30,7 @@ const SceneTimelineActionSchema = z.object({
   action: z.enum(["reveal_item", "highlight_item", "reveal_step", "emphasize_text", "move_item", "scale_item", "rotate_item", "fade_item"]),
   targetIndex: z.number().int().min(0).max(11).optional(),
   durationMs: z.number().int().min(100).max(10000).default(600),
+  easing: z.enum(["linear", "ease_in", "ease_out", "ease_in_out"]).default("linear"),
   x: z.number().min(-500).max(500).optional(),
   y: z.number().min(-500).max(500).optional(),
   scale: z.number().min(0.1).max(4).optional(),

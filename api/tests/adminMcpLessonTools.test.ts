@@ -151,7 +151,7 @@ describe("administrator MCP lesson and animation authoring", () => {
 
     const templates = await callTool("get_lesson_scene_templates", {});
     expect(templates.templates.map((item: { id: string }) => item.id)).toEqual(expect.arrayContaining(["progressive_diagram", "step_by_step", "worked_equation", "interactive_checkpoint", "concept_reveal"]));
-    for (const template of templates.templates as Array<{ id: string; example: unknown }>) { const parsed = LessonSceneSchema.safeParse(template.example); expect(parsed.success, template.id + ": " + (parsed.success ? "" : JSON.stringify(parsed.error.issues))).toBe(true); }
+    for (const template of templates.templates as Array<{ id: string; sceneType: string; example: Record<string, unknown> }>) { const parsed = LessonSceneSchema.safeParse({ sceneType: template.sceneType, ...template.example }); expect(parsed.success, template.id + ": " + (parsed.success ? "" : JSON.stringify(parsed.error.issues))).toBe(true); }
 
     const updatedScript = { ...script, keyTakeaways: ["Stack follows LIFO order", "Only the top item can be pushed or popped"] };
     const updated = await callTool("update_lesson_draft", {

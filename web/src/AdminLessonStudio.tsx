@@ -52,10 +52,49 @@ export default function AdminLessonStudio() {
   const [targetBranchName, setTargetBranchName] = useState("");
   const [scriptText, setScriptText] = useState("");
   const [storyboardText, setStoryboardText] = useState("");
+  const [canUndoStoryboard, setCanUndoStoryboard] = useState(false);
+  const [canRedoStoryboard, setCanRedoStoryboard] = useState(false);
+  const storyboardUndoRef = useRef<string[]>([]);
+  const storyboardRedoRef = useRef<string[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [timelineDrafts, setTimelineDrafts] = useState<Record<number, TimelineDraft>>({});
+
+  function commitStoryboardText(next: string) {
+    if (next === storyboardText) return;
+    storyboardUndoRef.current = [...storyboardUndoRef.current.slice(-79), storyboardText];
+    storyboardRedoRef.current = [];
+    setCanUndoStoryboard(true);
+    setCanRedoStoryboard(false);
+    setStoryboardText(next);
+  }
+
+  function resetStoryboardHistory(next: string) {
+    storyboardUndoRef.current = [];
+    storyboardRedoRef.current = [];
+    setCanUndoStoryboard(false);
+    setCanRedoStoryboard(false);
+    setStoryboardText(next);
+  }
+
+  function undoStoryboardChange() {
+    const previous = storyboardUndoRef.current.pop();
+    if (previous === undefined) return;
+    storyboardRedoRef.current = [...storyboardRedoRef.current.slice(-79), storyboardText];
+    setCanUndoStoryboard(storyboardUndoRef.current.length > 0);
+    setCanRedoStoryboard(true);
+    setStoryboardText(previous);
+  }
+
+  function redoStoryboardChange() {
+    const next = storyboardRedoRef.current.pop();
+    if (next === undefined) return;
+    storyboardUndoRef.current = [...storyboardUndoRef.current.slice(-79), storyboardText];
+    setCanUndoStoryboard(true);
+    setCanRedoStoryboard(storyboardRedoRef.current.length > 0);
+    setStoryboardText(next);
+  }
 
   async function refreshDrafts() {
     const result = await request<{drafts:DraftSummary[]}>("/admin/lesson-drafts");
@@ -73,7 +112,7 @@ export default function AdminLessonStudio() {
       setTargetBranchCode(draft.targetBranchCode ?? ""); setTargetBranchName(draft.targetBranchName ?? "");
       try { const ids = JSON.parse(draft.targetStudentIdsJson ?? "[]"); setTargetStudentIds(Array.isArray(ids) ? ids.join(", ") : ""); } catch { setTargetStudentIds(""); }
       setScriptText(JSON.stringify(JSON.parse(draft.scriptJson), null, 2));
-      setStoryboardText(JSON.stringify(JSON.parse(draft.storyboardJson), null, 2));
+      resetStoryboardHistory(JSON.stringify(JSON.parse(draft.storyboardJson), null, 2));
       setNotice(`Opened draft · ${draft.provider} / ${draft.model}`);
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
@@ -127,7 +166,7 @@ export default function AdminLessonStudio() {
       const scene = value.scenes[index];
       if (!scene) return;
       value.scenes[index] = { ...scene, ...patch };
-      setStoryboardText(JSON.stringify(value, null, 2));
+      commitStoryboardText(JSON.stringify(value, null, 2));
     } catch { /* Keep invalid JSON visible in the raw editor until corrected. */ }
   }
 
@@ -261,7 +300,7 @@ export default function AdminLessonStudio() {
     try {
       await request(`/admin/lesson-drafts/${encodeURIComponent(selectedId)}`, { method: "DELETE" });
       setDrafts(old => old.filter(item => item.id !== selectedId));
-      setSelectedId(""); setSelectedStatus("DRAFT"); setTitle(""); setScriptText(""); setStoryboardText("");
+      setSelectedId(""); setSelectedStatus("DRAFT"); setTitle(""); setScriptText(""); resetStoryboardHistory("");
       setNotice("Draft deleted.");
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
@@ -306,7 +345,7 @@ export default function AdminLessonStudio() {
       {audienceScope === "STUDENTS" && <label>Selected student accounts<AdminStudentPicker value={targetStudentIds} onChange={setTargetStudentIds}/></label>}
       <div className="admin-two-col lesson-editors">
         <label>Teaching script JSON<textarea className="import-editor lesson-json-editor" rows={22} spellCheck={false} value={scriptText} onChange={e => setScriptText(e.target.value)}/></label>
-        <label>Storyboard JSON<textarea className="import-editor lesson-json-editor" rows={22} spellCheck={false} value={storyboardText} onChange={e => setStoryboardText(e.target.value)}/></label>
+        <div className="lesson-storyboard-history" role="group" aria-label="Storyboard edit history"><span className="muted">Storyboard history</span><div><button type="button" className="button button-secondary" aria-label="Undo storyboard change" disabled={!canUndoStoryboard || busy || selectedStatus !== "DRAFT"} onClick={undoStoryboardChange}>Undo</button><button type="button" className="button button-secondary" aria-label="Redo storyboard change" disabled={!canRedoStoryboard || busy || selectedStatus !== "DRAFT"} onClick={redoStoryboardChange}>Redo</button></div></div><label>Storyboard JSON<textarea className="import-editor lesson-json-editor" rows={22} spellCheck={false} value={storyboardText} onChange={e => commitStoryboardText(e.target.value)}/></label>
       </div>
       <div className="lesson-preview">
         <div className="admin-panel-head"><div><p className="eyebrow">LIVE STORYBOARD PREVIEW</p><h3>{parsedStoryboard.scenes.length} scenes</h3></div><span className="muted">{Math.round(parsedStoryboard.scenes.reduce((sum, scene) => sum + (Number(scene.durationMs) || 0), 0) / 1000)} sec total</span></div>

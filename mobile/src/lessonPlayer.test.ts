@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAdvanceLessonScene, clampSceneIndex, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getSceneAnimationState, getNextLessonPlaybackRate, type LessonScene, type LessonStoryboard, type PublishedLesson } from "./lessonPlayer";
+import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getSceneAnimationState, getNextLessonPlaybackRate, type LessonScene, type LessonStoryboard, type PublishedLesson } from "./lessonPlayer";
 
 const storyboard: LessonStoryboard = {
   scenes: [
@@ -29,6 +29,14 @@ describe("lesson player timeline helpers", () => {
     expect(getLessonDurationMs(storyboard)).toBe(10000);
     expect(getElapsedBeforeScene(storyboard, 2)).toBe(7500);
     expect(getElapsedBeforeScene(storyboard, 100)).toBe(7500);
+  });
+
+  it("clamps seek positions to the current scene and handles invalid values", () => {
+    expect(clampSceneTime(12000, 10000)).toBe(10000);
+    expect(clampSceneTime(-500, 10000)).toBe(0);
+    expect(clampSceneTime(4200, 10000)).toBe(4200);
+    expect(clampSceneTime(Number.NaN, 10000)).toBe(0);
+    expect(clampSceneTime(1000, -10)).toBe(0);
   });
 
   it("formats time as minutes and seconds", () => {

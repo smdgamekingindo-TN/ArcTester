@@ -19,13 +19,6 @@ function formatTime(value: number) {
   return (value / 1000).toFixed(1) + "s";
 }
 
-function readTrackValue(action: TimelineAction, axis: "x" | "y") {
-  if (action.action === "move_item") return axis === "x" ? action.x ?? 0 : action.y ?? 0;
-  if (action.action === "scale_item") return action.scale ?? 1;
-  if (action.action === "rotate_item") return action.rotationDeg ?? 0;
-  return action.opacity ?? 1;
-}
-
 export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineChange }: Props) {
   const duration = Math.max(1, Number(scene.durationMs) || 1);
   const items = useMemo(() => scene.visual?.items ?? [], [scene.visual?.items]);
@@ -107,11 +100,20 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
     onTimelineChange([...(scene.timeline ?? []), action].sort((a, b) => a.atMs - b.atMs));
   }
 
-  function removeKeyframe(target: TimelineAction) {
+  function removeKeyframe(targetIndex: number) {
     const timeline = scene.timeline ?? [];
-    const index = timeline.indexOf(target);
-    if (index < 0) return;
-    onTimelineChange(timeline.filter((_, candidateIndex) => candidateIndex !== index));
+    onTimelineChange(timeline.filter((_, candidateIndex) => candidateIndex !== targetIndex));
+  }
+
+  function moveKeyframeTime(targetIndex: number, nextTime: number) {
+    const timeline = scene.timeline ?? [];
+    if (!timeline[targetIndex]) return;
+    const updated = timeline.map((action, index) => index === targetIndex
+      ? { ...action, atMs: Math.max(0, Math.min(duration - 1, Math.round(nextTime))) }
+      : action);
+    onTimelineChange(updated.map((action, index) => ({ action, index }))
+      .sort((a, b) => a.action.atMs - b.action.atMs || a.index - b.index)
+      .map(entry => entry.action));
   }
 
   const propertyLabel = trackProperty === "move_item" ? `Position ${moveAxis.toUpperCase()}`
@@ -149,7 +151,13 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
       </div>
       <p className="muted" aria-live="polite">Current {propertyLabel.toLowerCase()} at {formatTime(timeMs)}: {Number(currentTrackValue.toFixed(2))}</p>
       <div className="lesson-animation-track-list" aria-label={`Scene ${sceneNumber} keyframe list`}>
-        {(scene.timeline ?? []).filter(action => action.targetIndex === selectedItem && ["move_item","scale_item","rotate_item","fade_item"].includes(action.action)).map((action, index) => <div className="lesson-animation-track-row" key={`${action.action}-${action.atMs}-${index}`}><span>{action.action.replace("_item","")} · {formatTime(action.atMs)}</span><strong>{action.action === "move_item" ? `x ${action.x ?? 0}, y ${action.y ?? 0}` : action.action === "scale_item" ? action.scale : action.action === "rotate_item" ? `${action.rotationDeg ?? 0}°` : action.opacity}</strong><button type="button" className="button button-danger" aria-label={`Remove keyframe ${index + 1} for object ${selectedItem + 1}`} onClick={() => removeKeyframe(action)}>Remove</button></div>)}
+        {(scene.timeline ?? []).map((action, timelineIndex) => ({ action, timelineIndex })).filter(({ action }) => action.targetIndex === selectedItem && ["move_item","scale_item","rotate_item","fade_item"].includes(action.action)).map(({ action, timelineIndex }, index) => <div className="lesson-animation-track-row" key={`${action.action}-${timelineIndex}`}>
+          <div className="lesson-animation-track-row-heading"><span>{action.action.replace("_item","")} · {formatTime(action.atMs)}</span><strong>{action.action === "move_item" ? `x ${action.x ?? 0}, y ${action.y ?? 0}` : action.action === "scale_item" ? action.scale : action.action === "rotate_item" ? `${action.rotationDeg ?? 0}°` : action.opacity}</strong></div>
+          <label className="lesson-animation-keyframe-time">Cue time
+            <input type="range" min={0} max={Math.max(0, duration - 1)} step={10} value={Math.min(action.atMs, duration - 1)} aria-label={`Move keyframe ${index + 1} for object ${selectedItem + 1}`} onChange={event => moveKeyframeTime(timelineIndex, Number(event.target.value))}/>
+          </label>
+          <button type="button" className="button button-danger" aria-label={`Remove keyframe ${index + 1} for object ${selectedItem + 1}`} onClick={() => removeKeyframe(timelineIndex)}>Remove</button>
+        </div>)}
         {!((scene.timeline ?? []).some(action => action.targetIndex === selectedItem && ["move_item","scale_item","rotate_item","fade_item"].includes(action.action))) && <small className="muted">No property keyframes for this object yet.</small>}
       </div>
     </div>}

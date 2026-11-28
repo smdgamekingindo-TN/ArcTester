@@ -42,6 +42,20 @@ describe("LessonAnimationPreview", () => {
     ]));
   });
 
+  it("moves a keyframe along the scene timeline and preserves other cue timing", () => {
+    const onTimelineChange = vi.fn<(timeline: TimelineAction[]) => void>();
+    const first: TimelineAction = { atMs: 500, action: "move_item", targetIndex: 0, x: 12 };
+    const other: TimelineAction = { atMs: 700, action: "reveal_step", targetIndex: 1 };
+    const later: TimelineAction = { atMs: 1200, action: "scale_item", targetIndex: 0, scale: 2 };
+    render(<LessonAnimationPreview scene={{ durationMs: 2000, visual: { items: ["Box"] }, timeline: [first, other, later] }} sceneNumber={1} onTimelineChange={onTimelineChange}/>);
+    fireEvent.change(screen.getByRole("slider", { name: "Move keyframe 1 for object 1" }), { target: { value: "1000" } });
+    expect(onTimelineChange).toHaveBeenCalledWith([
+      other,
+      { ...first, atMs: 1000 },
+      later,
+    ]);
+  });
+
   it("removes only the selected cue from the timeline", () => {
     const onTimelineChange = vi.fn<(timeline: TimelineAction[]) => void>();
     const first: TimelineAction = { atMs: 500, action: "move_item", targetIndex: 0, x: 12 };

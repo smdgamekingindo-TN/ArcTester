@@ -1976,3 +1976,10 @@ html[data-admin-density="compact"] .bank-question{padding:12px 16px}
 .lesson-animation-track-heading,.lesson-animation-track-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.lesson-animation-track-heading small{color:var(--muted);font-size:11px}
 .lesson-animation-track-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;align-items:end}.lesson-animation-track-controls label{display:grid;gap:5px;font-size:12px;font-weight:650}.lesson-animation-track-controls input,.lesson-animation-track-controls select{width:100%;min-width:0}
 .lesson-animation-track-row{padding:8px 0;border-top:1px solid var(--border);font-size:12px}.lesson-animation-track-row button{padding:5px 9px;min-height:30px}
+
+.lesson-animation-track-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center}
+.lesson-animation-track-row-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.lesson-animation-keyframe-time{grid-column:1;display:grid;grid-template-columns:auto minmax(90px,1fr);align-items:center;gap:9px;color:var(--muted);font-size:11px}
+.lesson-animation-keyframe-time input{width:100%;min-width:0;accent-color:var(--accent)}
+.lesson-animation-track-row>button{grid-column:2;grid-row:1 / span 2}
+@media(max-width:560px){.lesson-animation-track-row{grid-template-columns:minmax(0,1fr) auto}.lesson-animation-keyframe-time{grid-template-columns:1fr;gap:3px}}

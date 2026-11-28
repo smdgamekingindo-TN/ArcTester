@@ -60,6 +60,10 @@ type LessonPackageManifest = {
   packageSchemaVersion: number; lessonId: string; versionId: string;
   scenes: { sceneId: string; position: number; durationMs: number }[];
 };
+type LessonPackagePayload = {
+  manifest: LessonPackageManifest;
+  scenes: { sceneId: string; position: number; scene: LessonScene }[];
+};
 type Announcement = {
   id: string;
   title: string;
@@ -385,21 +389,21 @@ export default function App() {
       return legacy.lesson;
     }
     const scriptPath = "/lessons/" + encodeURIComponent(summary.id) + "/script";
-    const manifestPath = "/lessons/" + encodeURIComponent(summary.id) + "/versions/" + encodeURIComponent(packageInfo.versionId) + "/manifest";
-    const [scriptResult, manifest] = await Promise.all([
+    const packagePath = "/lessons/" + encodeURIComponent(summary.id) + "/versions/" + encodeURIComponent(packageInfo.versionId) + "/package";
+    const [scriptResult, packageResult] = await Promise.all([
       api<{ ok: boolean; script: PublishedLesson["script"] }>(scriptPath),
-      api<LessonPackageManifest>(manifestPath),
+      api<LessonPackagePayload>(packagePath),
     ]);
-    if (manifest.lessonId !== summary.id || manifest.versionId !== packageInfo.versionId || manifest.packageSchemaVersion !== packageInfo.schemaVersion || !Array.isArray(manifest.scenes) || manifest.scenes.length === 0) {
+    const manifest = packageResult.manifest;
+    if (manifest.lessonId !== summary.id || manifest.versionId !== packageInfo.versionId || manifest.packageSchemaVersion !== packageInfo.schemaVersion || !Array.isArray(manifest.scenes) || manifest.scenes.length === 0 || !Array.isArray(packageResult.scenes) || packageResult.scenes.length !== manifest.scenes.length) {
       throw new Error("Published lesson package metadata is invalid.");
     }
-    const orderedScenes = [...manifest.scenes].sort((a, b) => a.position - b.position);
-    const scenes = await Promise.all(orderedScenes.map(async (descriptor) => {
-      const objectPath = "/lessons/" + encodeURIComponent(summary.id) + "/versions/" + encodeURIComponent(packageInfo.versionId) + "/objects/" + encodeURIComponent(descriptor.sceneId);
-      const scene = await api<LessonScene>(objectPath);
-      if (!scene || typeof scene.durationMs !== "number" || scene.durationMs !== descriptor.durationMs) throw new Error("A published lesson scene failed validation.");
-      return scene;
-    }));
+    const orderedScenes = [...packageResult.scenes].sort((a, b) => a.position - b.position);
+    const scenes = orderedScenes.map((entry) => {
+      const descriptor = manifest.scenes.find((item) => item.sceneId === entry.sceneId && item.position === entry.position);
+      if (!descriptor || entry.scene.durationMs !== descriptor.durationMs) throw new Error("A published lesson scene failed validation.");
+      return entry.scene;
+    });
     return { id: summary.id, title: summary.title, subject: summary.subject, topic: summary.topic, script: scriptResult.script, storyboard: { scenes } };
   }
 

@@ -56,7 +56,7 @@ export function adminDriveFilesRouter(db: PrismaClient): Router {
     try {
       if (!Buffer.isBuffer(req.body) || req.body.byteLength === 0) return res.status(400).json({ error: "Choose a non-empty file to upload." });
       const name = typeof req.query.name === "string" ? req.query.name : "";
-      const mimeType = typeof req.query.mimeType === "string" && req.query.mimeType.length <= 200 ? req.query.mimeType : "application/octet-stream";
+      const requestedMime = typeof req.query.mimeType === "string" ? req.query.mimeType : "";\n      const mimeType = /^[a-z0-9!#const mimeType = typeof req.query.mimeType === "string" && req.query.mimeType.length <= 200 ? req.query.mimeType : "application/octet-stream";^_.+-]+\\/[a-z0-9!#const mimeType = typeof req.query.mimeType === "string" && req.query.mimeType.length <= 200 ? req.query.mimeType : "application/octet-stream";^_.+-]+$/i.test(requestedMime) ? requestedMime : "application/octet-stream";
       const parentId = typeof req.query.parentId === "string" ? req.query.parentId : "";
       if (!validName(name)) return res.status(400).json({ error: "Enter a valid file name (max 180 characters)." });
       const { accessToken } = await getDriveAccessToken(db);

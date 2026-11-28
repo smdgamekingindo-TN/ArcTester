@@ -36,3 +36,5 @@ CREATE TABLE "GoogleDriveOAuthState" (
   CONSTRAINT "GoogleDriveOAuthState_pkey" PRIMARY KEY ("stateHash")
 );
 CREATE INDEX "GoogleDriveOAuthState_expiresAt_idx" ON "GoogleDriveOAuthState"("expiresAt");
+
+ALTER TABLE "GoogleDriveConnection" ALTER COLUMN "refreshTokenEncrypted" DROP NOT NULL;

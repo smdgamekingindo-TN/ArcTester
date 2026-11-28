@@ -3,7 +3,7 @@ import { Router } from "express";
 import type { PrismaClient } from "@prisma/client";
 import { requireAdmin, requireAuth, type AuthedRequest } from "./auth.js";
 import {
-  createDriveConnection, driveEncryptionKey, ensureGoogleDriveAppFolder, getGoogleDriveStorageReport,
+  clearGoogleDriveAccessTokenCache, createDriveConnection, driveEncryptionKey, ensureGoogleDriveAppFolder, getGoogleDriveStorageReport,
   googleDriveOAuthConfig,
 } from "./googleDriveStorage.js";
 
@@ -81,6 +81,7 @@ export function googleDriveStorageRouter(db:PrismaClient):Router{
   router.delete("/admin/storage/google-drive",requireAuth,requireAdmin(db),async(_req,res,next)=>{
     try{
       await db.googleDriveConnection.updateMany({where:{id:"primary"},data:{refreshTokenEncrypted:null,lastCheckedAt:new Date(),lastError:null}});
+      clearGoogleDriveAccessTokenCache();
       return res.json({ok:true,connected:false,filesPreserved:true});
     }catch(error){next(error);}
   });

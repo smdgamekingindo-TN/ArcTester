@@ -146,6 +146,11 @@ export function adminMcpRouter(db: PrismaClient): Router {
         { name: "create_lesson_draft", description: "Create an unpublished lesson from supplied JSON. The storyboard may include declarative scene timelines and animation actions. Content remains DRAFT and requires human review before publishing. Requires lessons:write.", inputSchema: { type: "object", required: ["title","subject","topic","script","storyboard"], properties: { title: { type: "string", minLength: 3, maxLength: 160 }, subject: { type: "string", minLength: 2, maxLength: 100 }, topic: { type: "string", minLength: 2, maxLength: 160 }, script: { type: "object" }, storyboard: { type: "object" }, audienceScope: { type: "string", enum: ["ALL","COLLEGE","BRANCH","STUDENTS"] }, targetCollegeCode: { type: "string", maxLength: 40 }, targetCollegeName: { type: "string", maxLength: 160 }, targetBranchCode: { type: "string", maxLength: 40 }, targetBranchName: { type: "string", maxLength: 160 }, targetStudentIds: { type: "array", maxItems: 500, items: { type: "integer", minimum: 1 } } } } },
         { name: "update_lesson_draft", description: "Update an unpublished lesson draft with a complete validated script and storyboard. Requires expectedUpdatedAt from get_lesson_draft to prevent overwriting newer edits. Requires lessons:write.", inputSchema: { type: "object", required: ["lessonId","expectedUpdatedAt","title","script","storyboard"], properties: { lessonId: { type: "string", minLength: 1, maxLength: 64 }, expectedUpdatedAt: { type: "string", format: "date-time" }, title: { type: "string", minLength: 3, maxLength: 160 }, script: { type: "object" }, storyboard: { type: "object" }, audienceScope: { type: "string", enum: ["ALL","COLLEGE","BRANCH","STUDENTS"] }, targetCollegeCode: { type: "string", maxLength: 40 }, targetCollegeName: { type: "string", maxLength: 160 }, targetBranchCode: { type: "string", maxLength: 40 }, targetBranchName: { type: "string", maxLength: 160 }, targetStudentIds: { type: "array", maxItems: 500, items: { type: "integer", minimum: 1 } } } } },
         { name: "add_lesson_animation_action", description: "Append one schema-validated declarative animation timeline action to a diagram/step scene in an unpublished lesson draft. Supported actions: reveal_item, highlight_item, reveal_step, emphasize_text, move_item, scale_item, rotate_item, fade_item. Requires expectedUpdatedAt and animations:write.", inputSchema: { type: "object", required: ["lessonId","expectedUpdatedAt","sceneIndex","action"], properties: { lessonId: { type: "string", minLength: 1, maxLength: 64 }, expectedUpdatedAt: { type: "string", format: "date-time" }, sceneIndex: { type: "integer", minimum: 0, maximum: 23 }, action: { type: "object", required: ["atMs","action"], properties: { atMs: { type: "integer", minimum: 0, maximum: 45000 }, action: { type: "string", enum: ["reveal_item","highlight_item","reveal_step","emphasize_text","move_item","scale_item","rotate_item","fade_item"] }, targetIndex: { type: "integer", minimum: 0, maximum: 11 }, durationMs: { type: "integer", minimum: 100, maximum: 10000 }, easing: { type: "string", enum: ["linear","ease_in","ease_out","ease_in_out"] }, x: { type: "number", minimum: -500, maximum: 500 }, y: { type: "number", minimum: -500, maximum: 500 }, scale: { type: "number", minimum: 0.1, maximum: 4 }, rotationDeg: { type: "number", minimum: -360, maximum: 360 }, opacity: { type: "number", minimum: 0, maximum: 1 } } } } } },
+        { name: "add_lesson_scene", description: "Insert a complete schema-validated scene into an unpublished lesson draft at a chosen position. Requires expectedUpdatedAt from get_lesson_draft and lessons:write.", inputSchema: { type: "object", required: ["lessonId","expectedUpdatedAt","scene"], properties: { lessonId: { type: "string", minLength: 1, maxLength: 64 }, expectedUpdatedAt: { type: "string", format: "date-time" }, position: { type: "integer", minimum: 0, maximum: 24 }, scene: { type: "object" } } } },
+        { name: "update_lesson_scene", description: "Replace one scene in an unpublished lesson draft with a complete validated scene. Preserves other scenes and requires optimistic concurrency. Requires lessons:write.", inputSchema: { type: "object", required: ["lessonId","expectedUpdatedAt","sceneIndex","scene"], properties: { lessonId: { type: "string", minLength: 1, maxLength: 64 }, expectedUpdatedAt: { type: "string", format: "date-time" }, sceneIndex: { type: "integer", minimum: 0, maximum: 23 }, scene: { type: "object" } } } },
+        { name: "reorder_lesson_scenes", description: "Reorder all scenes using a complete permutation of their current zero-based indexes. No scene is added or removed. Requires expectedUpdatedAt and lessons:write.", inputSchema: { type: "object", required: ["lessonId","expectedUpdatedAt","sceneOrder"], properties: { lessonId: { type: "string", minLength: 1, maxLength: 64 }, expectedUpdatedAt: { type: "string", format: "date-time" }, sceneOrder: { type: "array", minItems: 3, maxItems: 24, items: { type: "integer", minimum: 0, maximum: 23 } } } } },
+        { name: "analyze_lesson_quality", description: "Run a deterministic authoring QA audit for instructional completeness, visual variety, narration, examples, checkpoints, source grounding and timeline cues. Returns actionable warnings; it does not modify or approve content. Requires lessons:read.", inputSchema: { type: "object", required: ["script","storyboard"], properties: { script: { type: "object" }, storyboard: { type: "object" } } } },
+        { name: "get_lesson_authoring_guide", description: "Return the canonical ArcTester authoring playbook for AI lesson builders: scene patterns, narration standards, animation cues, checkpoint rules, accessibility and review requirements. Requires lessons:read.", inputSchema: { type: "object", properties: {} } },
         { name: "validate_lesson_draft", description: "Validate a lesson script and storyboard without saving or publishing. Returns normalized content and scene/timeline counts. Requires lessons:read.", inputSchema: { type: "object", required: ["script","storyboard"], properties: { script: { type: "object" }, storyboard: { type: "object" } } } },
         { name: "get_admin_system_health", description: "Read privacy-safe operational counts for students, question review, exams, assignments, sessions and submissions. Does not expose secrets or raw student answers. Requires activity:read.", inputSchema: { type: "object", properties: {} } },
       ] } });
@@ -266,6 +271,113 @@ export function adminMcpRouter(db: PrismaClient): Router {
           const saved = await db.lessonDraft.findUnique({ where: { id: input.lessonId }, select: { id: true, updatedAt: true } });
           output = { lessonId: input.lessonId, sceneIndex: input.sceneIndex, action, updatedAt: saved?.updatedAt, timelineActionCount: normalizedStoryboard.scenes[input.sceneIndex].timeline.length };
           summary = "added animation action to lesson " + input.lessonId + " scene " + input.sceneIndex; break;
+        }
+        case "add_lesson_scene": {
+          if (!scope(key, "lessons:write")) return res.json(rpcError(id, -32003, "Missing lessons:write scope."));
+          const input = z.object({ lessonId: z.string().trim().min(1).max(64), expectedUpdatedAt: z.string().datetime(), position: z.number().int().min(0).max(24).optional(), scene: z.unknown() }).strict().parse(args);
+          const scene = LessonSceneSchema.parse(input.scene);
+          const draft = await db.lessonDraft.findUnique({ where: { id: input.lessonId }, select: { id: true, status: true, updatedAt: true, storyboardJson: true } });
+          if (!draft) return res.json(rpcError(id, -32004, "Lesson draft not found."));
+          if (draft.status !== "DRAFT") return res.json(rpcError(id, -32002, "Published lessons are immutable."));
+          if (draft.updatedAt.toISOString() !== new Date(input.expectedUpdatedAt).toISOString()) return res.json(rpcError(id, -32009, "Lesson draft changed since it was read. Fetch it again before adding a scene."));
+          const storyboard = LessonStoryboardSchema.parse(JSON.parse(draft.storyboardJson) as unknown);
+          const position = input.position ?? storyboard.scenes.length;
+          if (position > storyboard.scenes.length) return res.json(rpcError(id, -32602, "Scene position cannot skip beyond the current scene list."));
+          storyboard.scenes.splice(position, 0, scene);
+          const normalized = LessonStoryboardSchema.parse(storyboard);
+          const updated = await db.lessonDraft.updateMany({ where: { id: input.lessonId, status: "DRAFT", updatedAt: draft.updatedAt }, data: { storyboardJson: JSON.stringify(normalized) } });
+          if (updated.count !== 1) return res.json(rpcError(id, -32009, "Lesson draft changed during scene insertion. Fetch it again before retrying."));
+          const saved = await db.lessonDraft.findUnique({ where: { id: input.lessonId }, select: { updatedAt: true } });
+          output = { lessonId: input.lessonId, insertedAt: position, sceneCount: normalized.scenes.length, updatedAt: saved?.updatedAt };
+          summary = "inserted scene into lesson " + input.lessonId; break;
+        }
+        case "update_lesson_scene": {
+          if (!scope(key, "lessons:write")) return res.json(rpcError(id, -32003, "Missing lessons:write scope."));
+          const input = z.object({ lessonId: z.string().trim().min(1).max(64), expectedUpdatedAt: z.string().datetime(), sceneIndex: z.number().int().min(0).max(23), scene: z.unknown() }).strict().parse(args);
+          const scene = LessonSceneSchema.parse(input.scene);
+          const draft = await db.lessonDraft.findUnique({ where: { id: input.lessonId }, select: { id: true, status: true, updatedAt: true, storyboardJson: true } });
+          if (!draft) return res.json(rpcError(id, -32004, "Lesson draft not found."));
+          if (draft.status !== "DRAFT") return res.json(rpcError(id, -32002, "Published lessons are immutable."));
+          if (draft.updatedAt.toISOString() !== new Date(input.expectedUpdatedAt).toISOString()) return res.json(rpcError(id, -32009, "Lesson draft changed since it was read. Fetch it again before updating a scene."));
+          const storyboard = LessonStoryboardSchema.parse(JSON.parse(draft.storyboardJson) as unknown);
+          if (!storyboard.scenes[input.sceneIndex]) return res.json(rpcError(id, -32602, "Scene index does not exist."));
+          storyboard.scenes[input.sceneIndex] = scene;
+          const normalized = LessonStoryboardSchema.parse(storyboard);
+          const updated = await db.lessonDraft.updateMany({ where: { id: input.lessonId, status: "DRAFT", updatedAt: draft.updatedAt }, data: { storyboardJson: JSON.stringify(normalized) } });
+          if (updated.count !== 1) return res.json(rpcError(id, -32009, "Lesson draft changed during scene update. Fetch it again before retrying."));
+          const saved = await db.lessonDraft.findUnique({ where: { id: input.lessonId }, select: { updatedAt: true } });
+          output = { lessonId: input.lessonId, sceneIndex: input.sceneIndex, sceneCount: normalized.scenes.length, updatedAt: saved?.updatedAt };
+          summary = "updated lesson " + input.lessonId + " scene " + input.sceneIndex; break;
+        }
+        case "reorder_lesson_scenes": {
+          if (!scope(key, "lessons:write")) return res.json(rpcError(id, -32003, "Missing lessons:write scope."));
+          const input = z.object({ lessonId: z.string().trim().min(1).max(64), expectedUpdatedAt: z.string().datetime(), sceneOrder: z.array(z.number().int().min(0).max(23)).min(3).max(24) }).strict().parse(args);
+          const draft = await db.lessonDraft.findUnique({ where: { id: input.lessonId }, select: { id: true, status: true, updatedAt: true, storyboardJson: true } });
+          if (!draft) return res.json(rpcError(id, -32004, "Lesson draft not found."));
+          if (draft.status !== "DRAFT") return res.json(rpcError(id, -32002, "Published lessons are immutable."));
+          if (draft.updatedAt.toISOString() !== new Date(input.expectedUpdatedAt).toISOString()) return res.json(rpcError(id, -32009, "Lesson draft changed since it was read. Fetch it again before reordering."));
+          const storyboard = LessonStoryboardSchema.parse(JSON.parse(draft.storyboardJson) as unknown);
+          const expected = Array.from({ length: storyboard.scenes.length }, (_, index) => index);
+          if (input.sceneOrder.length !== expected.length || new Set(input.sceneOrder).size !== expected.length || [...input.sceneOrder].sort((a, b) => a - b).some((value, index) => value !== expected[index])) {
+            return res.json(rpcError(id, -32602, "sceneOrder must be a complete permutation of every current scene index."));
+          }
+          storyboard.scenes = input.sceneOrder.map(index => storyboard.scenes[index]);
+          const normalized = LessonStoryboardSchema.parse(storyboard);
+          const updated = await db.lessonDraft.updateMany({ where: { id: input.lessonId, status: "DRAFT", updatedAt: draft.updatedAt }, data: { storyboardJson: JSON.stringify(normalized) } });
+          if (updated.count !== 1) return res.json(rpcError(id, -32009, "Lesson draft changed during reorder. Fetch it again before retrying."));
+          const saved = await db.lessonDraft.findUnique({ where: { id: input.lessonId }, select: { updatedAt: true } });
+          output = { lessonId: input.lessonId, sceneOrder: input.sceneOrder, sceneCount: normalized.scenes.length, updatedAt: saved?.updatedAt };
+          summary = "reordered scenes in lesson " + input.lessonId; break;
+        }
+        case "analyze_lesson_quality": {
+          if (!scope(key, "lessons:read")) return res.json(rpcError(id, -32003, "Missing lessons:read scope."));
+          const input = z.object({ script: z.unknown(), storyboard: z.unknown() }).strict().parse(args);
+          const script = LessonScriptSchema.parse(input.script), storyboard = LessonStoryboardSchema.parse(input.storyboard);
+          const issues: Array<{ severity: "warning" | "info"; code: string; message: string; sceneIndex?: number }> = [];
+          const add = (severity: "warning" | "info", code: string, message: string, sceneIndex?: number) => issues.push({ severity, code, message, ...(sceneIndex === undefined ? {} : { sceneIndex }) });
+          const narrationKeys = new Map<string, number[]>();
+          const sceneTypes = new Set<string>();
+          let timelineActionCount = 0, interactiveCheckpointCount = 0, exampleCount = 0;
+          for (const [index, scene] of storyboard.scenes.entries()) {
+            sceneTypes.add(scene.sceneType);
+            timelineActionCount += scene.timeline.length;
+            if (scene.sceneType === "checkpoint" && scene.interaction) interactiveCheckpointCount++;
+            const normalizedNarration = scene.narration.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+            const duplicateIndexes = narrationKeys.get(normalizedNarration) ?? [];
+            duplicateIndexes.push(index); narrationKeys.set(normalizedNarration, duplicateIndexes);
+            if (scene.narration.trim().length < 55) add("warning", "thin_narration", "Narration is very short; explain the why, not only the label.", index);
+            if (scene.onScreenText.length > 260) add("info", "dense_on_screen_text", "Consider splitting dense on-screen text into progressive reveals.", index);
+            if (scene.sceneType === "diagram" && scene.visual.items.length < 3) add("info", "simple_diagram", "Consider adding a third meaningful element, label or connection if it improves the explanation.", index);
+            if (scene.sceneType === "diagram" && scene.timeline.length === 0) add("warning", "static_diagram", "Diagram has no timeline cues; consider revealing or highlighting its parts progressively.", index);
+            if (scene.sceneType === "step_sequence" && !scene.timeline.some(action => action.action === "reveal_step")) add("warning", "steps_not_sequenced", "Step sequence has no reveal_step cues; learners may see every step at once.", index);
+            if (scene.sceneType === "checkpoint" && !scene.interaction) add("warning", "checkpoint_without_interaction", "Checkpoint has no structured interaction, answer feedback or retry behavior.", index);
+          }
+          for (const indexes of narrationKeys.values()) if (indexes.length > 1) add("warning", "repeated_narration", "Narration text is repeated in scenes " + indexes.join(", ") + ".");
+          for (const section of script.sections) if (section.example.trim()) exampleCount++;
+          if (script.groundingNotes.length === 0) add("warning", "missing_source_grounding", "Add syllabus references, textbook sections or reviewed source notes before human review.");
+          if (exampleCount < Math.min(2, script.sections.length)) add("warning", "few_examples", "Add concrete worked examples to at least two lesson sections.");
+          if (sceneTypes.size < 3) add("info", "low_visual_variety", "Use a mix of title, explanation, diagram, equation, step and checkpoint scenes where they fit the topic.");
+          if (interactiveCheckpointCount === 0) add("warning", "no_interactive_checkpoint", "Add at least one structured checkpoint with feedback and retry behavior.");
+          const durationMs = storyboard.scenes.reduce((sum, scene) => sum + scene.durationMs, 0);
+          if (durationMs > 6 * 60 * 1000) add("info", "long_lesson", "Lesson is over six minutes; consider splitting it into shorter focused lessons.");
+          const warningCount = issues.filter(issue => issue.severity === "warning").length;
+          const score = Math.max(0, 100 - warningCount * 10 - issues.filter(issue => issue.severity === "info").length * 3);
+          output = { valid: true, qualityScore: score, grade: score >= 85 ? "strong" : score >= 65 ? "needs_review" : "weak", metrics: { sceneCount: storyboard.scenes.length, sceneTypeCount: sceneTypes.size, durationMs, timelineActionCount, interactiveCheckpointCount, sectionCount: script.sections.length, sectionsWithExamples: exampleCount, groundingNoteCount: script.groundingNotes.length }, issues, note: "This is a deterministic heuristic audit, not a factuality check or substitute for subject-matter review." };
+          summary = "audited lesson quality with score " + score; break;
+        }
+        case "get_lesson_authoring_guide": {
+          if (!scope(key, "lessons:read")) return res.json(rpcError(id, -32003, "Missing lessons:read scope."));
+          output = {
+            workflow: ["Read syllabus/source material and record exact grounding notes.", "Write 2-8 measurable learning objectives.", "Create 2-12 concise teaching sections with worked examples.", "Build 3-24 scenes with a clear concept progression and a final checkpoint.", "Use diagrams or step sequences to teach processes; add timeline cues that reveal one meaningful idea at a time.", "Add at least one interactive checkpoint with a correct answer, explanation, hint and retry policy.", "Run validate_lesson_draft, then analyze_lesson_quality, fix warnings and request human subject-matter review."],
+            scriptContract: { required: ["title", "learningObjectives", "sections", "keyTakeaways"], optional: ["groundingNotes"], sectionFields: ["heading", "explanation", "example", "teacherCue"], objectives: "2-8 measurable outcomes; use verbs such as trace, compare, calculate, identify or explain." },
+            storyboardContract: { sceneCount: "3-24", maxDurationMs: 480000, finalScene: "checkpoint", requiredVisualScene: "at least one diagram or step_sequence", sceneTypes: ["title_card", "text_reveal", "diagram", "equation", "step_sequence", "checkpoint"] },
+            animationActions: ["reveal_item", "highlight_item", "reveal_step", "emphasize_text", "move_item", "scale_item", "rotate_item", "fade_item"],
+            animationRules: ["Use timeline timestamps relative to the scene start.", "Keep actions deterministic and declarative; never include JavaScript, expressions, eval, HTML or executable code.", "Prefer reveal/highlight cues over constant movement.", "Use motion only to explain state changes; avoid decorative loops and excessive simultaneous motion.", "Diagram motion actions target existing visual.items; reveal_step targets visual.steps."],
+            checkpointRules: ["Use structured interaction data on checkpoint scenes.", "Explain why the correct answer is correct and why common misconceptions fail.", "Include a hint that guides reasoning without revealing the answer.", "Do not treat client-visible answer keys as secure exam scoring."],
+            accessibility: ["Keep labels readable and concise.", "Do not communicate meaning through color alone.", "Support captions/transcripts and reduced-motion behavior.", "Avoid flashing, rapid repeated movement and tiny touch targets."],
+            review: ["AI-created lessons remain DRAFT until a human reviews factual accuracy, syllabus fit, source quality, answer keys, language, accessibility and asset licenses.", "Never invent citations or license metadata.", "The quality analyzer is heuristic and does not prove factual correctness."]
+          };
+          summary = "returned canonical lesson authoring guide"; break;
         }
         case "validate_lesson_draft": {
           if (!scope(key, "lessons:read")) return res.json(rpcError(id, -32003, "Missing lessons:read scope."));

@@ -56,11 +56,19 @@ describe("administrator MCP lesson and animation authoring", () => {
     }).then(response => response.json()) as { result?: { tools?: Array<{ name: string }> } };
     expect(listed.result?.tools?.map(tool => tool.name)).toEqual(expect.arrayContaining([
       "list_lesson_drafts", "get_lesson_draft", "create_lesson_draft", "update_lesson_draft",
-      "add_lesson_animation_action", "validate_lesson_draft",
+      "add_lesson_animation_action", "validate_lesson_draft", "add_lesson_scene",
+      "update_lesson_scene", "reorder_lesson_scenes", "analyze_lesson_quality", "get_lesson_authoring_guide",
     ]));
 
     const validation = await callTool("validate_lesson_draft", { script, storyboard });
     expect(validation).toMatchObject({ valid: true, title: script.title, sceneCount: 3, timelineActionCount: 0 });
+
+    const guide = await callTool("get_lesson_authoring_guide", {});
+    expect(guide.workflow).toEqual(expect.arrayContaining(["Read syllabus/source material and record exact grounding notes.", "Run validate_lesson_draft, then analyze_lesson_quality, fix warnings and request human subject-matter review."]));
+
+    const quality = await callTool("analyze_lesson_quality", { script, storyboard });
+    expect(quality).toMatchObject({ valid: true, metrics: { sceneCount: 3, interactiveCheckpointCount: 0, groundingNoteCount: 1 } });
+    expect(quality.issues).toEqual(expect.arrayContaining([expect.objectContaining({ code: "static_diagram" }), expect.objectContaining({ code: "no_interactive_checkpoint" })]));
 
     const created = await callTool("create_lesson_draft", {
       title: script.title, subject: "Computer Science", topic: "Stacks", script, storyboard,
@@ -79,6 +87,35 @@ describe("administrator MCP lesson and animation authoring", () => {
     expect(animation).toMatchObject({ lessonId, sceneIndex: 1, timelineActionCount: 1, action: { action: "move_item", targetIndex: 1, x: 120, y: -20 } });
 
     const afterAnimation = await callTool("get_lesson_draft", { lessonId });
+    const insertedScene = {
+      sceneType: "text_reveal", title: "Why LIFO matters",
+      narration: "The newest item is at the top, so it is the first item removed.",
+      onScreenText: "Last in, first out", durationMs: 3500, visual: {}, timeline: [],
+    };
+    const inserted = await callTool("add_lesson_scene", {
+      lessonId, expectedUpdatedAt: afterAnimation.draft.updatedAt, position: 1, scene: insertedScene,
+    });
+    expect(inserted).toMatchObject({ lessonId, insertedAt: 1, sceneCount: 4 });
+    const afterInsert = await callTool("get_lesson_draft", { lessonId });
+    const reordered = await callTool("reorder_lesson_scenes", {
+      lessonId, expectedUpdatedAt: afterInsert.draft.updatedAt, sceneOrder: [0, 2, 1, 3],
+    });
+    expect(reordered).toMatchObject({ lessonId, sceneOrder: [0, 2, 1, 3], sceneCount: 4 });
+    const afterReorder = await callTool("get_lesson_draft", { lessonId });
+    const revisedDiagram = {
+      ...afterReorder.draft.storyboard.scenes[1],
+      title: "Stack contents revised",
+    };
+    const sceneUpdate = await callTool("update_lesson_scene", {
+      lessonId, expectedUpdatedAt: afterReorder.draft.updatedAt, sceneIndex: 1, scene: revisedDiagram,
+    });
+    expect(sceneUpdate).toMatchObject({ lessonId, sceneIndex: 1, sceneCount: 4 });
+    const afterSceneUpdate = await callTool("get_lesson_draft", { lessonId });
+    expect(afterSceneUpdate.draft.storyboard.scenes[1].title).toBe("Stack contents revised");
+    await expect(callTool("reorder_lesson_scenes", {
+      lessonId, expectedUpdatedAt: afterSceneUpdate.draft.updatedAt, sceneOrder: [0, 0, 2, 3],
+    })).rejects.toThrow(/complete permutation/i);
+
     expect(afterAnimation.draft.storyboard.scenes[1].timeline).toHaveLength(1);
     expect(afterAnimation.draft.storyboard.scenes[1].timeline[0]).toMatchObject({ action: "move_item", x: 120, y: -20 });
 
@@ -89,8 +126,8 @@ describe("administrator MCP lesson and animation authoring", () => {
 
     const updatedScript = { ...script, keyTakeaways: ["Stack follows LIFO order", "Only the top item can be pushed or popped"] };
     const updated = await callTool("update_lesson_draft", {
-      lessonId, expectedUpdatedAt: afterAnimation.draft.updatedAt,
-      title: script.title, script: updatedScript, storyboard: afterAnimation.draft.storyboard,
+      lessonId, expectedUpdatedAt: afterSceneUpdate.draft.updatedAt,
+      title: script.title, script: updatedScript, storyboard: afterSceneUpdate.draft.storyboard,
     });
     expect(updated.draft).toMatchObject({ id: lessonId, title: script.title, status: "DRAFT" });
 

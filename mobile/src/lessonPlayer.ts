@@ -42,6 +42,7 @@ export type PublishedLesson = {
   script: { title: string; learningObjectives: string[]; sections: { heading: string; explanation: string; example: string; teacherCue: string }[]; keyTakeaways: string[]; groundingNotes: string[] };
   storyboard: LessonStoryboard;
   package?: { versionId: string; audioAssets: PublishedLessonAudioAsset[] };
+  offlineCached?: boolean;
 };
 
 export function getLessonNarrationPath(lesson: PublishedLesson, sceneIndex: number): string {

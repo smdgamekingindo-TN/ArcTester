@@ -18,16 +18,22 @@ type Props = {
   authToken: string | null;
   loadLessons: () => Promise<PublishedLessonSummary[]>;
   loadLesson: (summary: PublishedLessonSummary) => Promise<PublishedLesson>;
+  downloadLesson: (summary: PublishedLessonSummary) => Promise<void>;
+  listDownloadedLessons: () => Promise<string[]>;
+  removeDownloadedLesson: (summary: PublishedLessonSummary) => Promise<void>;
 };
 
 const progressKey = (userId: number, lessonId: string) => `arctester-generated-lesson-progress:${userId}:${lessonId}`;
 
-export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, apiBaseUrl, authToken, loadLessons, loadLesson }: Props) {
+export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, apiBaseUrl, authToken, loadLessons, loadLesson, downloadLesson, listDownloadedLessons, removeDownloadedLesson }: Props) {
   const [lessons, setLessons] = useState<PublishedLessonSummary[]>([]);
   const [activeLesson, setActiveLesson] = useState<PublishedLesson | null>(null);
   const [sceneIndex, setSceneIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [openingLessonId, setOpeningLessonId] = useState("");
+  const [downloadingLessonId, setDownloadingLessonId] = useState("");
+  const [downloadedLessonIds, setDownloadedLessonIds] = useState<Set<string>>(new Set());
+  const [downloadError, setDownloadError] = useState("");
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState("");
   const [completed, setCompleted] = useState(false);
@@ -44,8 +50,14 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
   const audioStatus = useAudioPlayerStatus(audioPlayer);
   const loadLessonsRef = useRef(loadLessons);
   const loadLessonRef = useRef(loadLesson);
+  const downloadLessonRef = useRef(downloadLesson);
+  const listDownloadedLessonsRef = useRef(listDownloadedLessons);
+  const removeDownloadedLessonRef = useRef(removeDownloadedLesson);
   loadLessonsRef.current = loadLessons;
   loadLessonRef.current = loadLesson;
+  downloadLessonRef.current = downloadLesson;
+  listDownloadedLessonsRef.current = listDownloadedLessons;
+  removeDownloadedLessonRef.current = removeDownloadedLesson;
   const palette = darkMode ? mobilePalette.dark : mobilePalette.light;
   const sceneProgress = useRef(new Animated.Value(0)).current;
   const sceneCount = activeLesson?.storyboard.scenes.length ?? 0;
@@ -71,6 +83,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
 
   useEffect(() => {
     let active = true;
+    listDownloadedLessonsRef.current().then((ids) => { if (active) setDownloadedLessonIds(new Set(ids)); }).catch(() => { if (active) setDownloadError("Could not read offline lesson downloads."); });
     setLoading(true);
     setError("");
     loadLessonsRef.current().then((items) => { if (active) setLessons(items); }).catch((cause) => { if (active) setError((cause as Error).message || "Could not load published lessons."); }).finally(() => { if (active) setLoading(false); });
@@ -156,6 +169,33 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     }
   };
 
+  const downloadForOffline = async (summary: PublishedLessonSummary) => {
+    setDownloadingLessonId(summary.id);
+    setDownloadError("");
+    try {
+      await downloadLessonRef.current(summary);
+      setDownloadedLessonIds((current) => new Set([...current, summary.id]));
+    } catch (cause) {
+      setDownloadError((cause as Error).message || "Could not download this lesson.");
+    } finally {
+      setDownloadingLessonId("");
+    }
+  };
+
+  const removeOfflineDownload = async (summary: PublishedLessonSummary) => {
+    setDownloadError("");
+    try {
+      await removeDownloadedLessonRef.current(summary);
+      setDownloadedLessonIds((current) => {
+        const next = new Set(current);
+        next.delete(summary.id);
+        return next;
+      });
+    } catch (cause) {
+      setDownloadError((cause as Error).message || "Could not remove this download.");
+    }
+  };
+
   const closeLesson = () => {
     setPlaying(false);
     setActiveLesson(null);
@@ -165,6 +205,10 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
   const listenToScene = async () => {
     if (!activeLesson || !scene || !authToken) {
       setVoiceError("Sign in again to play lesson narration.");
+      return;
+    }
+    if (activeLesson.offlineCached) {
+      setVoiceError("This lesson is available offline, but narration audio is not cached yet. Connect to the internet to listen.");
       return;
     }
     const key = `${activeLesson.id}:${safeIndex}`;
@@ -274,6 +318,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
             </View>
           ) : null}
           <Text style={[styles.narration, { color: palette.text }]}>{scene.narration}</Text>
+          {activeLesson.offlineCached ? <Text style={[styles.progressLabel, { color: palette.muted }]}>Offline lesson · narration requires an internet connection</Text> : null}
           <TouchableOpacity onPress={() => void listenToScene()} disabled={voiceLoading} accessibilityRole="button" accessibilityLabel={audioStatus.playing && voiceSceneKey === `${activeLesson.id}:${safeIndex}` ? "Pause narration" : "Listen to scene narration"} style={[styles.voiceButton, { borderColor: palette.border, backgroundColor: palette.surface }]}>
             <MaterialCommunityIcons name={voiceLoading || audioStatus.isBuffering ? "loading" : audioStatus.playing && voiceSceneKey === `${activeLesson.id}:${safeIndex}` ? "pause-circle" : "volume-high"} size={22} color={palette.primary} />
             <Text style={[styles.voiceButtonText, { color: palette.text }]}>{voiceLoading || audioStatus.isBuffering ? "Loading narration…" : audioStatus.playing && voiceSceneKey === `${activeLesson.id}:${safeIndex}` ? "Pause narration" : voiceSceneKey === `${activeLesson.id}:${safeIndex}` && audioStatus.didJustFinish ? "Replay narration" : "Listen to narration"}</Text>
@@ -337,7 +382,8 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
         </View>
         <TouchableOpacity onPress={() => void refresh()} disabled={loading} accessibilityRole="button" accessibilityLabel="Refresh published lessons"><MaterialCommunityIcons name="refresh" size={21} color={palette.primary} /></TouchableOpacity>
       </View>
-      {loading ? <ActivityIndicator color={palette.primary} style={{ marginVertical: 16 }} /> : error ? <Text style={[styles.emptyText, { color: palette.danger }]}>{error}</Text> : lessons.length === 0 ? <Text style={[styles.emptyText, { color: palette.muted }]}>No published animated lessons yet. New lessons appear here after an admin publishes them.</Text> : lessons.map((lesson) => <TouchableOpacity key={lesson.id} disabled={openingLessonId === lesson.id} onPress={() => void openLesson(lesson)} accessibilityRole="button" accessibilityLabel={openingLessonId === lesson.id ? "Loading lesson " + lesson.title : "Open lesson " + lesson.title} style={[styles.lessonRow, { borderColor: palette.border, opacity: openingLessonId === lesson.id ? 0.65 : 1 }]}><View style={{ flex: 1 }}><Text style={[styles.lessonTitle, { color: palette.text }]}>{lesson.title}</Text><Text style={[styles.lessonMeta, { color: palette.muted }]}>{lesson.subject} · {lesson.topic} · {lesson.package ? "Version " + lesson.package.version : "Legacy lesson"}</Text></View><MaterialCommunityIcons name="play-circle" size={28} color={palette.primary} /></TouchableOpacity>)}
+      {loading ? <ActivityIndicator color={palette.primary} style={{ marginVertical: 16 }} /> : error ? <Text style={[styles.emptyText, { color: palette.danger }]}>{error}</Text> : lessons.length === 0 ? <Text style={[styles.emptyText, { color: palette.muted }]}>No published animated lessons yet. New lessons appear here after an admin publishes them.</Text> : lessons.map((lesson) => <View key={lesson.id} style={[styles.lessonRow, { borderColor: palette.border }]}><TouchableOpacity disabled={openingLessonId === lesson.id} onPress={() => void openLesson(lesson)} accessibilityRole="button" accessibilityLabel={openingLessonId === lesson.id ? "Loading lesson " + lesson.title : "Open lesson " + lesson.title} style={styles.lessonOpen}><View style={{ flex: 1 }}><Text style={[styles.lessonTitle, { color: palette.text }]}>{lesson.title}</Text><Text style={[styles.lessonMeta, { color: palette.muted }]}>{lesson.subject} · {lesson.topic} · {lesson.package ? "Version " + lesson.package.version : "Published lesson"}</Text>{downloadedLessonIds.has(lesson.id) ? <Text style={[styles.lessonMeta, { color: palette.primary }]}>Available offline</Text> : null}</View><MaterialCommunityIcons name="play-circle" size={28} color={palette.primary} /></TouchableOpacity><TouchableOpacity disabled={downloadingLessonId === lesson.id} onPress={() => downloadedLessonIds.has(lesson.id) ? void removeOfflineDownload(lesson) : void downloadForOffline(lesson)} accessibilityRole="button" accessibilityLabel={downloadedLessonIds.has(lesson.id) ? "Remove offline download for " + lesson.title : "Download " + lesson.title + " for offline use"} style={styles.downloadButton}><MaterialCommunityIcons name={downloadingLessonId === lesson.id ? "loading" : downloadedLessonIds.has(lesson.id) ? "check-circle" : "download"} size={22} color={palette.primary} /></TouchableOpacity></View>)}
+      {downloadError ? <Text style={[styles.voiceError, { color: palette.danger }]}>{downloadError}</Text> : null}
     </View>
   );
 }
@@ -350,6 +396,8 @@ const styles = StyleSheet.create({
   librarySubtitle: { fontSize: typeScale.size.sm, marginTop: 3 },
   emptyText: { fontSize: typeScale.size.sm, lineHeight: 20 },
   lessonRow: { flexDirection: "row", alignItems: "center", gap: spacing["3"], paddingVertical: spacing["3"], borderTopWidth: 1 },
+  lessonOpen: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing["3"] },
+  downloadButton: { width: 42, height: 42, alignItems: "center", justifyContent: "center" },
   lessonTitle: { fontSize: typeScale.size.md, fontWeight: "800" },
   lessonMeta: { fontSize: typeScale.size.xs, marginTop: 4 },
   player: { marginTop: spacing["4"], borderWidth: 1, borderRadius: radius.xl, padding: spacing["4"], gap: spacing["3"] },

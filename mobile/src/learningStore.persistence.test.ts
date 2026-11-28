@@ -31,7 +31,7 @@ const sqlite = vi.hoisted(() => {
       },
       getAllAsync: async (sql: string) => {
         if (/FROM offline_lesson_package/i.test(sql)) {
-          return [...db.lessons.entries()].map(([lesson_id]) => ({ lesson_id }));
+          return [...db.lessons.entries()].map(([lesson_id, row]) => ({ lesson_id, payload_json: row.payload_json }));
         }
         return [];
       },
@@ -48,6 +48,7 @@ import {
   saveOfflineLearningPackage,
   getOfflinePublishedLesson,
   listOfflinePublishedLessonIds,
+  listOfflinePublishedLessons,
   removeOfflinePublishedLesson,
   saveOfflinePublishedLesson,
 } from "./learningStore";
@@ -99,6 +100,7 @@ describe("offline learning persistence", () => {
       versionId: null,
     });
     expect(await listOfflinePublishedLessonIds("lesson-student-1")).toContain(lesson.id);
+    expect(await listOfflinePublishedLessons("lesson-student-1")).toHaveLength(1);
   });
 
   it("isolates lesson downloads by account and removes selected downloads", async () => {

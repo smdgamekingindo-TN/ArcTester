@@ -18,9 +18,14 @@ export type LessonScene = {
 
 export type LessonTimelineAction = {
   atMs: number;
-  action: "reveal_item" | "highlight_item" | "reveal_step" | "emphasize_text";
+  action: "reveal_item" | "highlight_item" | "reveal_step" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item";
   targetIndex?: number;
   durationMs?: number;
+  x?: number;
+  y?: number;
+  scale?: number;
+  rotationDeg?: number;
+  opacity?: number;
 };
 
 export type LessonStoryboard = { scenes: LessonScene[] };
@@ -53,21 +58,49 @@ export function formatLessonTime(milliseconds: number): string {
   const minutes = Math.floor(seconds / 60);
   return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
 }
+export type ItemMotion = { x: number; y: number; scale: number; rotationDeg: number; opacity: number };
 export type SceneAnimationState = {
   visibleItems: Set<number>;
   highlightedItems: Set<number>;
   visibleSteps: Set<number>;
   emphasizeText: boolean;
+  itemMotion: ItemMotion[];
 };
+
+function keyframedValue(actions: LessonTimelineAction[], now: number, actionName: LessonTimelineAction["action"], key: "x" | "y" | "scale" | "rotationDeg" | "opacity", initial: number): number {
+  let value = initial;
+  const keyframes = actions.filter((action) => action.action === actionName && typeof action[key] === "number").sort((a, b) => a.atMs - b.atMs);
+  for (const action of keyframes) {
+    if (now < action.atMs) break;
+    const target = action[key] as number;
+    const duration = Math.max(1, action.durationMs ?? 600);
+    const progress = Math.max(0, Math.min(1, (now - action.atMs) / duration));
+    value += (target - value) * progress;
+    if (progress < 1) break;
+  }
+  return value;
+}
 
 export function getSceneAnimationState(scene: LessonScene, timeMs: number, reducedMotion = false): SceneAnimationState {
   const visibleItems = new Set(scene.visual.items.map((_, index) => index));
   const highlightedItems = new Set<number>();
   const visibleSteps = new Set(scene.visual.steps.map((_, index) => index));
   const timeline = scene.timeline ?? [];
-  if (reducedMotion || timeline.length === 0) return { visibleItems, highlightedItems, visibleSteps, emphasizeText: false };
+  const now = reducedMotion ? scene.durationMs : Math.max(0, Math.min(scene.durationMs, Number.isFinite(timeMs) ? timeMs : 0));
+  const itemMotion = scene.visual.items.map((_, index): ItemMotion => {
+    const actions = timeline.filter((action) => action.targetIndex === index);
+    return {
+      x: keyframedValue(actions, now, "move_item", "x", 0),
+      y: keyframedValue(actions, now, "move_item", "y", 0),
+      scale: keyframedValue(actions, now, "scale_item", "scale", 1),
+      rotationDeg: keyframedValue(actions, now, "rotate_item", "rotationDeg", 0),
+      opacity: keyframedValue(actions, now, "fade_item", "opacity", 1),
+    };
+  });
+  if (reducedMotion || timeline.length === 0) {
+    return { visibleItems, highlightedItems, visibleSteps, emphasizeText: false, itemMotion };
+  }
 
-  const now = Math.max(0, Math.min(scene.durationMs, Number.isFinite(timeMs) ? timeMs : 0));
   const revealItems = new Set(timeline.filter((action) => action.action === "reveal_item").map((action) => action.targetIndex));
   const revealSteps = new Set(timeline.filter((action) => action.action === "reveal_step").map((action) => action.targetIndex));
   for (const index of revealItems) if (index !== undefined) visibleItems.delete(index);
@@ -82,5 +115,5 @@ export function getSceneAnimationState(scene: LessonScene, timeMs: number, reduc
     if (action.action === "highlight_item" && active && action.targetIndex !== undefined) highlightedItems.add(action.targetIndex);
     if (action.action === "emphasize_text" && active) emphasizeText = true;
   }
-  return { visibleItems, highlightedItems, visibleSteps, emphasizeText };
+  return { visibleItems, highlightedItems, visibleSteps, emphasizeText, itemMotion };
 }

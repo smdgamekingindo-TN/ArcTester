@@ -104,7 +104,7 @@ export function adminDriveFilesRouter(db: PrismaClient): Router {
       const rootId = await workspaceRoot(accessToken);
       const id = req.params.id;
       const current = await driveJson<DriveFile>(accessToken, "/files/" + encodeURIComponent(id) + "?fields=id,name,mimeType,parents");
-      if (!current.parents?.[0]) throw new Error("File is not in the admin workspace.");
+      if (!current.parents?.[0]) throw new AppError(403, "File is not in the admin workspace.");
       await assertWorkspaceFolder(accessToken, rootId, current.parents[0]);
       await driveJson<DriveFile>(accessToken, "/files/" + encodeURIComponent(id) + "?fields=id,name,trashed", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ trashed: true }) });
       return res.json({ ok: true });

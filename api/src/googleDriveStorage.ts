@@ -100,7 +100,7 @@ export async function getGoogleDriveStorageReport(db:PrismaClient){
   }catch(error){
     const safe=error instanceof GoogleDriveStorageError&&error.statusCode===401?"Authorization expired or revoked. Reconnect Google Drive.":"Google Drive storage check failed. Check the API connection and quota.";
     await db.googleDriveConnection.update({where:{id:"primary"},data:{lastCheckedAt:new Date(),lastError:safe}}).catch(()=>undefined);
-    return {configured:hasOAuthEnv(),connected:!(error instanceof GoogleDriveStorageError&&error.statusCode===401),accountEmail:connection.accountEmail,folderName:APP_FOLDER_NAME,quotaBytes:null,usedBytes:null,availableBytes:null,folderUsedBytes:0,packageFileCount:0,lastCheckedAt:new Date().toISOString(),lastError:safe};
+    return {configured:hasOAuthEnv(),connected:hasOAuthEnv()&&!(error instanceof GoogleDriveStorageError&&error.statusCode===401),accountEmail:connection.accountEmail,folderName:APP_FOLDER_NAME,quotaBytes:null,usedBytes:null,availableBytes:null,folderUsedBytes:0,packageFileCount:0,lastCheckedAt:new Date().toISOString(),lastError:safe};
   }
 }
 function hasOAuthEnv():boolean{return Boolean(process.env.GOOGLE_DRIVE_OAUTH_CLIENT_ID?.trim()&&process.env.GOOGLE_DRIVE_OAUTH_CLIENT_SECRET?.trim()&&process.env.GOOGLE_DRIVE_REDIRECT_URI?.trim()&&/^[a-f0-9]{64}$/i.test(process.env.GOOGLE_DRIVE_TOKEN_ENCRYPTION_KEY??""));}

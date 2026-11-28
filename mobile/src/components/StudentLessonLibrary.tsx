@@ -246,7 +246,15 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     }
   };
 
-  const seekSceneBy = (deltaMs: number) => {\n    if (!scene) return;\n    const nextTime = clampSceneTime(timelineRef.current + deltaMs, scene.durationMs);\n    timelineRef.current = nextTime;\n    setTimelineMs(nextTime);\n    if (voiceSceneKey === audioSceneKey && audioStatus.isLoaded) audioPlayer.seekTo(nextTime / 1000);\n  };\n\n  const submitLessonInteraction = () => {
+  const seekSceneBy = (deltaMs: number) => {
+    if (!scene) return;
+    const nextTime = clampSceneTime(timelineRef.current + deltaMs, scene.durationMs);
+    timelineRef.current = nextTime;
+    setTimelineMs(nextTime);
+    if (voiceSceneKey === audioSceneKey && audioStatus.isLoaded) audioPlayer.seekTo(nextTime / 1000);
+  };
+
+  const submitLessonInteraction = () => {
     const interaction = scene?.interaction;
     if (!interaction || interactionFeedback?.correct) return;
     const attempt = interactionAttempts + 1;
@@ -385,7 +393,12 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
           <Text style={[styles.notesHeading, { color: palette.text }]}>Key takeaways</Text>
           {activeLesson.script.keyTakeaways.map((item, index) => <Text key={`${item}-${index}`} style={[styles.notesBody, { color: palette.text }]}>• {item}</Text>)}
         </View> : null}
-        <View style={styles.seekControls}>\n          <TouchableOpacity onPress={() => seekSceneBy(-10000)} disabled={timelineMs <= 0} accessibilityRole="button" accessibilityLabel="Rewind 10 seconds" style={[styles.seekButton, { borderColor: palette.border, opacity: timelineMs <= 0 ? 0.4 : 1 }]}><MaterialCommunityIcons name="rewind-10" size={20} color={palette.text} /><Text style={[styles.controlText, { color: palette.text }]}>10 sec</Text></TouchableOpacity>\n          <Text style={[styles.seekTime, { color: palette.muted }]}>{formatLessonTime(narrationTimelineMs)} / {formatLessonTime(scene.durationMs)}</Text>\n          <TouchableOpacity onPress={() => seekSceneBy(10000)} disabled={timelineMs >= scene.durationMs} accessibilityRole="button" accessibilityLabel="Forward 10 seconds" style={[styles.seekButton, { borderColor: palette.border, opacity: timelineMs >= scene.durationMs ? 0.4 : 1 }]}><Text style={[styles.controlText, { color: palette.text }]}>10 sec</Text><MaterialCommunityIcons name="fast-forward-10" size={20} color={palette.text} /></TouchableOpacity>\n        </View>\n        <View style={styles.playerControls}>
+        <View style={styles.seekControls}>
+          <TouchableOpacity onPress={() => seekSceneBy(-10000)} disabled={timelineMs <= 0} accessibilityRole="button" accessibilityLabel="Rewind 10 seconds" style={[styles.seekButton, { borderColor: palette.border, opacity: timelineMs <= 0 ? 0.4 : 1 }]}><MaterialCommunityIcons name="rewind-10" size={20} color={palette.text} /><Text style={[styles.controlText, { color: palette.text }]}>10 sec</Text></TouchableOpacity>
+          <Text style={[styles.seekTime, { color: palette.muted }]}>{formatLessonTime(narrationTimelineMs)} / {formatLessonTime(scene.durationMs)}</Text>
+          <TouchableOpacity onPress={() => seekSceneBy(10000)} disabled={timelineMs >= scene.durationMs} accessibilityRole="button" accessibilityLabel="Forward 10 seconds" style={[styles.seekButton, { borderColor: palette.border, opacity: timelineMs >= scene.durationMs ? 0.4 : 1 }]}><Text style={[styles.controlText, { color: palette.text }]}>10 sec</Text><MaterialCommunityIcons name="fast-forward-10" size={20} color={palette.text} /></TouchableOpacity>
+        </View>
+        <View style={styles.playerControls}>
           <TouchableOpacity onPress={previousScene} disabled={safeIndex === 0} accessibilityRole="button" accessibilityLabel="Previous scene" style={[styles.controlButton, { borderColor: palette.border, opacity: safeIndex === 0 ? 0.35 : 1 }]}><MaterialCommunityIcons name="chevron-left" size={25} color={palette.text} /><Text style={[styles.controlText, { color: palette.text }]}>Back</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => { if (completed && safeIndex === sceneCount - 1) { setCompleted(false); setSceneIndex(0); } setPlaying((value) => !value); }} accessibilityRole="button" accessibilityLabel={playing ? "Pause lesson" : "Play lesson"} style={[styles.playButton, { backgroundColor: palette.primary }]}><MaterialCommunityIcons name={playing ? "pause" : "play"} size={22} color={palette.onPrimary} /><Text style={[styles.playText, { color: palette.onPrimary }]}>{playing ? "Pause" : completed ? "Replay" : "Play"}</Text></TouchableOpacity>
           <TouchableOpacity onPress={nextScene} disabled={!canAdvanceLessonScene(!!scene.interaction, interactionFeedback)} accessibilityRole="button" accessibilityLabel={safeIndex === sceneCount - 1 ? "Finish lesson" : "Next scene"} style={[styles.controlButton, { borderColor: palette.border, opacity: scene.interaction && interactionFeedback?.correct !== true ? 0.4 : 1 }]}><Text style={[styles.controlText, { color: palette.text }]}>{safeIndex === sceneCount - 1 ? "Finish" : "Next"}</Text><MaterialCommunityIcons name="chevron-right" size={25} color={palette.text} /></TouchableOpacity>
@@ -460,7 +473,10 @@ const styles = StyleSheet.create({
   notesHeading: { fontSize: typeScale.size.md, fontWeight: "900" },
   notesBody: { fontSize: typeScale.size.sm, lineHeight: 21 },
   notesExample: { fontSize: typeScale.size.sm, lineHeight: 20, fontStyle: "italic" },
-  seekControls: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing["2"] },\n  seekButton: { minHeight: 40, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing["3"], flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing["1"] },\n  seekTime: { fontSize: typeScale.size.xs, fontWeight: "700", fontVariant: ["tabular-nums"] },\n  playerControls: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing["2"] },
+  seekControls: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing["2"] },
+  seekButton: { minHeight: 40, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing["3"], flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing["1"] },
+  seekTime: { fontSize: typeScale.size.xs, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  playerControls: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing["2"] },
   controlButton: { minHeight: 44, borderWidth: 1, borderRadius: radius.lg, paddingHorizontal: spacing["2"], flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 2 },
   controlText: { fontSize: typeScale.size.sm, fontWeight: "800" },
   playButton: { minHeight: 46, flex: 1, borderRadius: radius.lg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing["2"] },

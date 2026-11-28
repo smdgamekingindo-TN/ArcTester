@@ -42,6 +42,16 @@ describe("static lesson content contracts", () => {
     expect(LessonSceneSchema.safeParse({ ...base, timeline: [{ atMs: 500, action: "move_item", targetIndex: 1, x: 10, easing: "bounce" }] }).success).toBe(false);
   });
 
+  it("validates ordered timed captions and rejects overlaps or out-of-scene cues", () => {
+    const scene = { sceneType: "title_card", title: "Captions", narration: "Follow the timed words on screen.", onScreenText: "", durationMs: 5000, visual: {}, captions: [
+      { startMs: 0, endMs: 1800, text: "A pointer stores an address." },
+      { startMs: 1800, endMs: 4200, text: "Dereferencing reads the value." },
+    ] };
+    expect(LessonSceneSchema.safeParse(scene).success).toBe(true);
+    expect(LessonSceneSchema.safeParse({ ...scene, captions: [{ startMs: 0, endMs: 2500, text: "First" }, { startMs: 2000, endMs: 3000, text: "Overlap" }] }).success).toBe(false);
+    expect(LessonSceneSchema.safeParse({ ...scene, captions: [{ startMs: 4500, endMs: 5200, text: "Too late" }] }).success).toBe(false);
+  });
+
   it("accepts interactive checkpoints and rejects interactions on explanatory scenes", () => {
     const interaction = {
       type: "single_choice",

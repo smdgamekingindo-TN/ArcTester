@@ -77,9 +77,10 @@ export async function cacheLessonAudioAssets(
         throw new Error("Narration audio integrity check failed. The file was not saved.");
       }
 
-      const uri = directory + safeSegment(lesson.id) + "-" + safeSegment(asset.sceneId) + "-" + asset.sha256.toLowerCase() + ".audio";
-      await FileSystem.writeAsStringAsync(uri, toBase64(bytes), { encoding: FileSystem.EncodingType.Base64 });
+      const extension = asset.mimeType === "audio/mpeg" ? "mp3" : asset.mimeType === "audio/mp4" ? "m4a" : asset.mimeType === "audio/aac" ? "aac" : asset.mimeType === "audio/wav" ? "wav" : asset.mimeType === "audio/ogg" ? "ogg" : asset.mimeType === "audio/webm" ? "webm" : "bin";
+      const uri = directory + safeSegment(lesson.id) + "-" + safeSegment(asset.sceneId) + "-" + asset.sha256.toLowerCase() + "." + extension;
       savedUris.push(uri);
+      await FileSystem.writeAsStringAsync(uri, toBase64(bytes), { encoding: FileSystem.EncodingType.Base64 });
       cached.push({ ...asset, localUri: uri });
     }
     return cached;

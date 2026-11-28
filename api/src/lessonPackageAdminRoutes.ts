@@ -4,6 +4,7 @@ import { requireAdmin, requireAuth, type AuthedRequest } from "./auth.js";
 import { LessonStoryboardSchema } from "./lessonGeneration.js";
 import {
   canonicalLessonPackageJson,
+  lessonAssetObjectKey,
   lessonSceneObjectKey,
   LessonPackageManifestSchema,
   sha256Hex,
@@ -12,11 +13,39 @@ import {
 import { publishImmutableLessonPackage, type LessonPackageObjectStore } from "./lessonPackagePublisher.js";
 import { GoogleDriveObjectStorage, GoogleDriveStorageError, getDriveConnection } from "./googleDriveStorage.js";
 
+type LessonAudioForPackage = { sceneIndex: number; storagePath: string; mimeType: string; sizeBytes: number; narrationHash: string };
+type LessonAudioLoader = (lessonId: string) => Promise<LessonAudioForPackage[]>;
+
+async function loadLessonAudioAssets(db: PrismaClient, lessonId: string): Promise<LessonAudioForPackage[]> {
+  return db.lessonAudioAsset.findMany({ where: { lessonDraftId: lessonId }, select: { sceneIndex: true, storagePath: true, mimeType: true, sizeBytes: true, narrationHash: true }, orderBy: { sceneIndex: 'asc' } });
+}
+
+async function readStoredLessonAudio(storagePath: string, expectedSize: number): Promise<Uint8Array> {
+  const baseUrl = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
+  const bucket = process.env.SUPABASE_AUDIO_BUCKET?.trim() || 'arctester-lesson-audio';
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!baseUrl || !serviceKey) throw new Error('LESSON_AUDIO_STORAGE_NOT_CONFIGURED');
+  const encodedPath = storagePath.split('/').map(encodeURIComponent).join('/');
+  const url = baseUrl + '/storage/v1/object/' + encodeURIComponent(bucket) + '/' + encodedPath;
+  const response = await fetch(url, { headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey } });
+  if (!response.ok) throw new Error('LESSON_AUDIO_ASSET_UNAVAILABLE');
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.byteLength !== expectedSize || bytes.byteLength < 44 || bytes.byteLength > 12 * 1024 * 1024) throw new Error('LESSON_AUDIO_ASSET_INTEGRITY_FAILED');
+  return bytes;
+}
+
+function audioExtension(mimeType: string): 'mp3' | 'ogg' | 'wav' {
+  if (mimeType === 'audio/mpeg') return 'mp3';
+  if (mimeType === 'audio/ogg') return 'ogg';
+  if (mimeType === 'audio/wav') return 'wav';
+  throw new Error('LESSON_AUDIO_MIME_UNSUPPORTED');
+}
 export async function publishLessonDraftVersion(
   db: PrismaClient,
   lessonId: string,
   adminId: number,
   store: LessonPackageObjectStore,
+  audioLoader: LessonAudioLoader = (id) => loadLessonAudioAssets(db, id),
 ) {
   const draft = await db.lessonDraft.findUnique({
     where: { id: lessonId },
@@ -53,6 +82,18 @@ export async function publishLessonDraftVersion(
     scenes.push({ sceneId, position: index, objectKey, sizeBytes: bytes.byteLength, sha256: hash, durationMs: scene.durationMs });
     objects.push({ key: objectKey, bytes, contentType: "application/json" });
   });
+  const audioAssets: LessonPackageManifest['assets'] = [];
+  for (const audio of await audioLoader(lessonId)) {
+    const scene = storyboard.scenes[audio.sceneIndex];
+    if (!scene || audio.narrationHash !== sha256Hex(scene.narration.trim())) continue;
+    const mimeType = audio.mimeType as 'audio/mpeg' | 'audio/ogg' | 'audio/wav';
+    const bytes = await readStoredLessonAudio(audio.storagePath, audio.sizeBytes);
+    const digest = sha256Hex(bytes);
+    const assetId = 'audio_scene_' + (audio.sceneIndex + 1);
+    const objectKey = lessonAssetObjectKey(lessonId, version.id, assetId, digest, audioExtension(mimeType));
+    audioAssets.push({ assetId, sceneId: 'scene_' + (audio.sceneIndex + 1), role: 'AUDIO', objectKey, mimeType, sizeBytes: bytes.byteLength, sha256: digest, locale: 'en-IN', narrationHash: audio.narrationHash });
+    objects.push({ key: objectKey, bytes, contentType: mimeType });
+  }
   const manifest = LessonPackageManifestSchema.parse({
     packageSchemaVersion: 1,
     lessonId,
@@ -64,7 +105,7 @@ export async function publishLessonDraftVersion(
     locale: "en-IN",
     durationMs: storyboard.scenes.reduce((sum, scene) => sum + scene.durationMs, 0),
     scenes,
-    assets: [],
+    assets: audioAssets,
   });
   try {
     const published = await publishImmutableLessonPackage(store, manifest, objects);
@@ -77,7 +118,7 @@ export async function publishLessonDraftVersion(
           manifestKey: published.manifestKey,
           manifestSha256: published.manifestSha256,
           manifestSizeBytes: published.manifestSizeBytes,
-          validationJson: JSON.stringify({ sceneCount: scenes.length, uploadedObjectCount: published.uploadedObjectCount, reusedObjectCount: published.reusedObjectCount }),
+          validationJson: JSON.stringify({ sceneCount: scenes.length, audioAssetCount: audioAssets.length, uploadedObjectCount: published.uploadedObjectCount, reusedObjectCount: published.reusedObjectCount }),
           verifiedAt,
         },
       });
@@ -106,6 +147,7 @@ export async function publishLessonDraftVersion(
       manifestKey: published.manifestKey,
       manifestSha256: published.manifestSha256,
       sceneCount: scenes.length,
+      audioAssetCount: audioAssets.length,
       uploadedObjectCount: published.uploadedObjectCount,
       reusedObjectCount: published.reusedObjectCount,
     };
@@ -134,6 +176,8 @@ export function lessonPackageAdminRouter(db: PrismaClient): Router {
       if (error instanceof Error && error.message === "LESSON_DRAFT_NOT_FOUND") return res.status(404).json({ error: "Lesson draft was not found." });
       if (error instanceof Error && error.message === "LESSON_DRAFT_NOT_PUBLISHABLE") return res.status(409).json({ error: "This lesson draft cannot be published in its current state." });
       if (error instanceof Error && error.message === "LESSON_DRAFT_CHANGED_DURING_PUBLISH") return res.status(409).json({ error: "The lesson changed while publishing. Refresh and publish again." });
+      if (error instanceof Error && error.message === "LESSON_AUDIO_STORAGE_NOT_CONFIGURED") return res.status(503).json({ error: "Lesson audio storage is not configured." });
+      if (error instanceof Error && ["LESSON_AUDIO_ASSET_UNAVAILABLE", "LESSON_AUDIO_ASSET_INTEGRITY_FAILED", "LESSON_AUDIO_MIME_UNSUPPORTED"].includes(error.message)) return res.status(502).json({ error: "A lesson audio asset could not be verified. Re-upload the narration and retry." });
       if (error instanceof GoogleDriveStorageError) return res.status(error.statusCode === 401 ? 503 : error.statusCode).json({ error: error.statusCode === 401 ? "Google Drive authorization expired. Reconnect the account in Server monitor." : "Google Drive could not publish this lesson package. Check storage status and retry." });
       next(error);
     }

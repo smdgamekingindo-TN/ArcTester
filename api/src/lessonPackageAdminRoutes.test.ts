@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@prisma/client";
 import { publishLessonDraftVersion } from "./lessonPackageAdminRoutes.js";
 import { R2StorageError, type R2ObjectMetadata } from "./r2ObjectStorage.js";
@@ -34,6 +34,8 @@ const draft = {
 };
 
 describe("admin immutable lesson version publishing", () => {
+  afterEach(() => {
+  });
   it("uploads scene objects and manifest before atomically activating a READY version", async () => {
     const store = new MemoryStore();
     let createdVersion: { id: string; version: number } | null = null;
@@ -64,7 +66,7 @@ describe("admin immutable lesson version publishing", () => {
       $transaction: async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx),
     } as unknown as PrismaClient;
 
-    const result = await publishLessonDraftVersion(db, draft.id, 42, store);
+    const result = await publishLessonDraftVersion(db, draft.id, 42, store, async () => []);
 
     expect(result).toMatchObject({ versionId: "version_3", version: 3, sceneCount: 3, uploadedObjectCount: 4 });
     expect(createdVersion).toEqual({ id: "version_3", version: 3 });
@@ -74,6 +76,43 @@ describe("admin immutable lesson version publishing", () => {
     expect([...store.objects.keys()].some((key) => key.endsWith("/manifest.json"))).toBe(true);
   });
 
+  it("copies only narration matching the current scene into the immutable package manifest", async () => {
+    vi.stubEnv("SUPABASE_URL", "https://storage.example");
+    vi.stubEnv("SUPABASE_AUDIO_BUCKET", "lesson-audio");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-key");
+    const audioBytes = new Uint8Array(64);
+    audioBytes.set([82, 73, 70, 70], 0);
+    audioBytes.set([87, 65, 86, 69], 8);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(audioBytes, { status: 200 })));
+    const store = new MemoryStore();
+    let versionAssetRows: unknown[] = [];
+    const tx = {
+      lessonVersion: { update: async () => ({}) },
+      lessonVersionAsset: { createMany: async (args: { data: unknown[] }) => { versionAssetRows = args.data; return { count: args.data.length }; } },
+      lessonDraft: { updateMany: async () => ({ count: 1 }) },
+    };
+    const db = {
+      lessonDraft: { findUnique: async () => draft },
+      lessonVersion: { findFirst: async () => null, create: async () => ({ id: "version_audio" }), updateMany: async () => ({ count: 1 }) },
+      $transaction: async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx),
+    } as unknown as PrismaClient;
+    const currentNarrationHash = sha256Hex("Learn stack.");
+    const result = await publishLessonDraftVersion(db, draft.id, 42, store, async () => [
+      { sceneIndex: 0, storagePath: "lesson-audio/lesson_1/0-" + currentNarrationHash.slice(0, 20) + ".wav", mimeType: "audio/wav", sizeBytes: audioBytes.byteLength, narrationHash: currentNarrationHash, voice: "test-voice", model: "test-model" },
+      { sceneIndex: 1, storagePath: "lesson-audio/lesson_1/1-" + "f".repeat(20) + ".wav", mimeType: "audio/wav", sizeBytes: audioBytes.byteLength, narrationHash: "f".repeat(64), voice: "test-voice", model: "test-model" },
+    ]);
+    expect(result).toMatchObject({ audioAssetCount: 1, sceneCount: 3, uploadedObjectCount: 5 });
+    expect(versionAssetRows).toHaveLength(4);
+    expect(versionAssetRows).toEqual(expect.arrayContaining([expect.objectContaining({ role: "AUDIO", assetId: "audio_scene_1" })]));
+    const manifestEntry = [...store.objects.entries()].find(([key]) => key.endsWith("/manifest.json"));
+    expect(manifestEntry).toBeTruthy();
+    const manifest = JSON.parse(new TextDecoder().decode(manifestEntry![1].bytes)) as { assets: { role: string; sceneId: string; sha256: string }[] };
+    expect(manifest.assets).toHaveLength(1);
+    expect(manifest.assets[0]).toMatchObject({ role: "AUDIO", sceneId: "scene_1", sha256: sha256Hex(audioBytes) });
+    expect([...store.objects.keys()].some((key) => key.endsWith(".wav"))).toBe(true);
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
   it("does not activate a version when the draft changed during upload", async () => {
     const store = new MemoryStore();
     const tx = {
@@ -91,6 +130,6 @@ describe("admin immutable lesson version publishing", () => {
       $transaction: async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx),
     } as unknown as PrismaClient;
 
-    await expect(publishLessonDraftVersion(db, draft.id, 42, store)).rejects.toThrow(/LESSON_DRAFT_CHANGED_DURING_PUBLISH/i);
+    await expect(publishLessonDraftVersion(db, draft.id, 42, store, async () => [])).rejects.toThrow(/LESSON_DRAFT_CHANGED_DURING_PUBLISH/i);
   });
 });

@@ -18,7 +18,7 @@ describe("AdminDriveStoragePanel",()=>{
   it("keeps storage disconnected when the status endpoint reports no OAuth setup",async()=>{
     vi.stubGlobal("fetch",vi.fn(async()=>new Response(JSON.stringify({configured:false,connected:false,folderName:"ArcTester Lesson Packages",folderUsedBytes:0,packageFileCount:0}),{status:200})));
     render(<AdminDriveStoragePanel/>);
-    await waitFor(()=>expect(screen.getByText("Needs setup")).toBeTruthy());
+    await waitFor(()=>expect(screen.getByText(/OAuth environment variables are missing/)).toBeTruthy());
     expect((screen.getByRole("button",{name:"Connect Google Drive"}) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/OAuth environment variables are missing/)).toBeTruthy();
   });

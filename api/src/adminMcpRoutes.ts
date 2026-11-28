@@ -264,7 +264,7 @@ export function adminMcpRouter(db: PrismaClient): Router {
           });
           if (updated.count !== 1) return res.json(rpcError(id, -32009, "Lesson draft changed during animation update. Fetch it again before retrying."));
           const saved = await db.lessonDraft.findUnique({ where: { id: input.lessonId }, select: { id: true, updatedAt: true } });
-          output = { lessonId: input.lessonId, sceneIndex: input.sceneIndex, action, updatedAt: saved?.updatedAt, timelineActionCount: normalizedSceneActionCount(normalizedStoryboard.scenes[input.sceneIndex]) };
+          output = { lessonId: input.lessonId, sceneIndex: input.sceneIndex, action, updatedAt: saved?.updatedAt, timelineActionCount: normalizedStoryboard.scenes[input.sceneIndex].timeline.length };
           summary = "added animation action to lesson " + input.lessonId + " scene " + input.sceneIndex; break;
         }
         case "validate_lesson_draft": {

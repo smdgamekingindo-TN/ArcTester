@@ -1,0 +1,106 @@
+import { createHash, randomBytes } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildApp } from "../src/index.js";
+import { startTestServer, type TestServer } from "./server.js";
+
+let server: TestServer;
+let bearer = "";
+function digest(value: string) { return createHash("sha256").update(value).digest("hex"); }
+
+async function callTool(name: string, args: Record<string, unknown>) {
+  const response = await fetch(server.baseUrl + "/mcp/admin", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer " + bearer },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
+  });
+  const body = await response.json() as { result?: { content?: Array<{ text?: string }>; isError?: boolean }; error?: { message?: string } };
+  if (!response.ok || body.error) throw new Error("MCP request failed (" + response.status + "): " + JSON.stringify(body));
+  const text = body.result?.content?.[0]?.text ?? "";
+  if (body.result?.isError) throw new Error(text);
+  return JSON.parse(text) as Record<string, any>;
+}
+
+const script = {
+  title: "Stack operations",
+  learningObjectives: ["Explain last in, first out order", "Trace push and pop operations"],
+  sections: [
+    { heading: "Stack", explanation: "A stack is a linear data structure that follows last in, first out order.", example: "A stack of plates.", teacherCue: "" },
+    { heading: "Push and pop", explanation: "Push adds an item to the top and pop removes the item currently at the top.", example: "Push A, then B; pop removes B.", teacherCue: "" },
+  ],
+  keyTakeaways: ["A stack follows LIFO order", "Push and pop operate at the top"],
+  groundingNotes: ["Reviewed against the data structures syllabus."],
+};
+const storyboard = { scenes: [
+  { sceneType: "title_card", title: "Stack", narration: "Learn how a stack stores values.", onScreenText: "Stack · LIFO", durationMs: 3000, visual: {} },
+  { sceneType: "diagram", title: "Stack contents", narration: "Each item is placed above the previous item.", onScreenText: "Top of stack", durationMs: 6000, visual: { items: ["A", "B"], connections: [], label: "Stack" }, timeline: [] },
+  { sceneType: "checkpoint", title: "Recall", narration: "Which item is removed first from a stack?", onScreenText: "Which item pops first?", durationMs: 3000, visual: {} },
+] };
+
+describe("administrator MCP lesson and animation authoring", () => {
+  beforeAll(async () => {
+    server = await startTestServer(buildApp);
+    const admin = await server.db.user.create({ data: { email: "admin-mcp-lessons@arctester.test", passwordHash: "test-only", role: "ADMIN" } });
+    bearer = "arc_admin_" + randomBytes(32).toString("base64url");
+    await server.db.adminMcpKey.create({ data: {
+      userId: admin.id, name: "lesson-authoring-test", keyHash: digest(bearer),
+      scopes: ["lessons:read", "lessons:write", "animations:write"],
+    } });
+  });
+  afterAll(async () => { await server.close(); });
+
+  it("creates, reads, validates and edits lesson JSON and declarative animation actions", async () => {
+    const listed = await fetch(server.baseUrl + "/mcp/admin", {
+      method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + bearer },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
+    }).then(response => response.json()) as { result?: { tools?: Array<{ name: string }> } };
+    expect(listed.result?.tools?.map(tool => tool.name)).toEqual(expect.arrayContaining([
+      "list_lesson_drafts", "get_lesson_draft", "create_lesson_draft", "update_lesson_draft",
+      "add_lesson_animation_action", "validate_lesson_draft",
+    ]));
+
+    const validation = await callTool("validate_lesson_draft", { script, storyboard });
+    expect(validation).toMatchObject({ valid: true, title: script.title, sceneCount: 3, timelineActionCount: 0 });
+
+    const created = await callTool("create_lesson_draft", {
+      title: script.title, subject: "Computer Science", topic: "Stacks", script, storyboard,
+    });
+    expect(created).toMatchObject({ reviewRequired: true, draft: { title: script.title, status: "DRAFT" } });
+    const lessonId = created.draft.id as string;
+
+    const read = await callTool("get_lesson_draft", { lessonId });
+    expect(read.draft).toMatchObject({ id: lessonId, script, storyboard, status: "DRAFT" });
+    const initialUpdatedAt = read.draft.updatedAt as string;
+
+    const animation = await callTool("add_lesson_animation_action", {
+      lessonId, expectedUpdatedAt: initialUpdatedAt, sceneIndex: 1,
+      action: { atMs: 500, action: "move_item", targetIndex: 1, x: 120, y: -20, durationMs: 900 },
+    });
+    expect(animation).toMatchObject({ lessonId, sceneIndex: 1, timelineActionCount: 1, action: { action: "move_item", targetIndex: 1, x: 120, y: -20 } });
+
+    const afterAnimation = await callTool("get_lesson_draft", { lessonId });
+    expect(afterAnimation.draft.storyboard.scenes[1].timeline).toHaveLength(1);
+    expect(afterAnimation.draft.storyboard.scenes[1].timeline[0]).toMatchObject({ action: "move_item", x: 120, y: -20 });
+
+    await expect(callTool("add_lesson_animation_action", {
+      lessonId, expectedUpdatedAt: initialUpdatedAt, sceneIndex: 1,
+      action: { atMs: 1500, action: "scale_item", targetIndex: 1, scale: 1.4 },
+    })).rejects.toThrow(/changed since it was read/i);
+
+    const updatedScript = { ...script, keyTakeaways: ["Stack follows LIFO order", "Only the top item can be pushed or popped"] };
+    const updated = await callTool("update_lesson_draft", {
+      lessonId, expectedUpdatedAt: afterAnimation.draft.updatedAt,
+      title: script.title, script: updatedScript, storyboard: afterAnimation.draft.storyboard,
+    });
+    expect(updated.draft).toMatchObject({ id: lessonId, title: script.title, status: "DRAFT" });
+
+    const drafts = await callTool("list_lesson_drafts", { status: "DRAFT", subject: "Computer Science" });
+    expect(drafts.drafts).toEqual(expect.arrayContaining([expect.objectContaining({ id: lessonId, title: script.title })]));
+
+    const published = await server.db.lessonDraft.update({ where: { id: lessonId }, data: { status: "PUBLISHED" } });
+    await expect(callTool("update_lesson_draft", {
+      lessonId, expectedUpdatedAt: published.updatedAt.toISOString(),
+      title: script.title, script: updatedScript, storyboard: afterAnimation.draft.storyboard,
+    })).rejects.toThrow(/immutable/i);
+    await server.db.lessonDraft.delete({ where: { id: lessonId } });
+  });
+});

@@ -97,7 +97,7 @@ export async function getGoogleDriveStorageReport(db:PrismaClient){
   }catch(error){
     const safe=error instanceof GoogleDriveStorageError&&error.statusCode===401?"Authorization expired or revoked. Reconnect Google Drive.":"Google Drive storage check failed. Check the API connection and quota.";
     await db.googleDriveConnection.update({where:{id:"primary"},data:{lastCheckedAt:new Date(),lastError:safe}}).catch(()=>undefined);
-    return {configured:true,connected:true,accountEmail:connection.accountEmail,folderName:APP_FOLDER_NAME,quotaBytes:null,usedBytes:null,availableBytes:null,folderUsedBytes:0,packageFileCount:0,lastCheckedAt:new Date().toISOString(),lastError:safe};
+    return {configured:hasOAuthEnv(),connected:!(error instanceof GoogleDriveStorageError&&error.statusCode===401),accountEmail:connection.accountEmail,folderName:APP_FOLDER_NAME,quotaBytes:null,usedBytes:null,availableBytes:null,folderUsedBytes:0,packageFileCount:0,lastCheckedAt:new Date().toISOString(),lastError:safe};
   }
 }
 function hasOAuthEnv():boolean{return Boolean(process.env.GOOGLE_DRIVE_OAUTH_CLIENT_ID?.trim()&&process.env.GOOGLE_DRIVE_OAUTH_CLIENT_SECRET?.trim()&&process.env.GOOGLE_DRIVE_REDIRECT_URI?.trim()&&/^[a-f0-9]{64}$/i.test(process.env.GOOGLE_DRIVE_TOKEN_ENCRYPTION_KEY??""));}
@@ -109,6 +109,15 @@ export class GoogleDriveObjectStorage{
     const sha=hash(Buffer.from(bytes));
     if(existing){if(existing.sizeBytes!==bytes.byteLength||existing.sha256!==sha)throw new GoogleDriveStorageError("Immutable lesson package file already exists with mismatched content.",409,"put");return existing;}
     const {connection,accessToken}=await this.access(),keyHash=hash(key);
+    // Recover a completed Drive upload if the process stopped before indexing its file ID in PostgreSQL.
+    const query="'"+connection.folderId+"' in parents and appProperties has { key='arcKeyHash' and value='"+keyHash+"' } and trashed=false";
+    const recovered=await driveRequest<{files:DriveFile[]}>(accessToken,"/files?"+new URLSearchParams({q:query,pageSize:"10",fields:"files(id,name,size,mimeType,md5Checksum,appProperties)"}));
+    const orphan=recovered.files?.[0];
+    if(orphan?.id){
+      if(Number(orphan.size??0)!==bytes.byteLength||orphan.appProperties?.arcSha256!==sha)throw new GoogleDriveStorageError("An existing immutable Drive file has mismatched content.",409,"put");
+      await this.db.googleDriveObject.create({data:{objectKey:key,fileId:orphan.id,sha256:sha,sizeBytes:BigInt(bytes.byteLength),mimeType:contentType}});
+      return metadata({...orphan,size:String(bytes.byteLength),mimeType:contentType,appProperties:{arcSha256:sha}},key);
+    }
     const boundary="arcdrive_"+randomBytes(18).toString("hex");
     const fileName=keyHash.slice(0,40)+"_"+sha.slice(0,12);
     const metadataBody=JSON.stringify({name:fileName,mimeType:contentType,parents:[connection.folderId],appProperties:{arcKeyHash:keyHash,arcSha256:sha},description:"ArcTester immutable lesson package object"});

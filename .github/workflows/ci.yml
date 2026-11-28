@@ -3,7 +3,7 @@ name: ArcTester CI
 
 on:
   push:
-    branches: [main, 'chatgpt/**']
+    branches: [main, 'chatgpt/**', 'feat/**']
   pull_request:
     branches: [main, 'chatgpt/**']
   workflow_dispatch:

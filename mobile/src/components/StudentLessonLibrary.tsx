@@ -207,6 +207,10 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
       setVoiceError("Sign in again to play lesson narration.");
       return;
     }
+    if (activeLesson.offlineCached) {
+      setVoiceError("This lesson is available offline, but narration audio is not cached yet. Connect to the internet to listen.");
+      return;
+    }
     const key = `${activeLesson.id}:${safeIndex}`;
     setVoiceError("");
     if (voiceSceneKey === key && audioStatus.isLoaded) {
@@ -314,6 +318,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
             </View>
           ) : null}
           <Text style={[styles.narration, { color: palette.text }]}>{scene.narration}</Text>
+          {activeLesson.offlineCached ? <Text style={[styles.progressLabel, { color: palette.muted }]}>Offline lesson · narration requires an internet connection</Text> : null}
           <TouchableOpacity onPress={() => void listenToScene()} disabled={voiceLoading} accessibilityRole="button" accessibilityLabel={audioStatus.playing && voiceSceneKey === `${activeLesson.id}:${safeIndex}` ? "Pause narration" : "Listen to scene narration"} style={[styles.voiceButton, { borderColor: palette.border, backgroundColor: palette.surface }]}>
             <MaterialCommunityIcons name={voiceLoading || audioStatus.isBuffering ? "loading" : audioStatus.playing && voiceSceneKey === `${activeLesson.id}:${safeIndex}` ? "pause-circle" : "volume-high"} size={22} color={palette.primary} />
             <Text style={[styles.voiceButtonText, { color: palette.text }]}>{voiceLoading || audioStatus.isBuffering ? "Loading narration…" : audioStatus.playing && voiceSceneKey === `${activeLesson.id}:${safeIndex}` ? "Pause narration" : voiceSceneKey === `${activeLesson.id}:${safeIndex}` && audioStatus.didJustFinish ? "Replay narration" : "Listen to narration"}</Text>

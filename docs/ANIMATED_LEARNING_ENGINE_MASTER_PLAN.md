@@ -1,8 +1,8 @@
 # ArcTester Animated Learning Engine — Master Plan
 
-**Status:** Implementation in progress — declarative timeline milestone 1 is implemented in API validation and web/mobile playback; immutable R2 package delivery and the full authoring/publishing studio remain pending.  
+**Status:** Implementation in progress — declarative timeline milestone 1 is implemented in API validation and web/mobile playback; immutable Google Drive package delivery and the full authoring/publishing studio remain pending.  
 **Target:** AP ECET CSE first; reusable across subjects  
-**Production decision:** No LLM or TTS inference in ArcTester production. Lesson authoring and media generation run locally on the creator workstation. Reviewed static lesson packages are published to Cloudflare R2 and loaded by ArcTester.
+**Production decision:** No LLM or TTS inference in ArcTester production. Lesson authoring and media generation run locally on the creator workstation. Reviewed static lesson packages are published to Google Drive and loaded by ArcTester.
 
 > This is a plan, not a claim that the engine or listed features already exist. Validate decisions through a vertical-slice prototype and measurements.
 
@@ -32,18 +32,18 @@ The learner should understand, predict, practice, correct mistakes and recall. A
 ## 3. Architecture
 
 ### Local authoring workstation
-Local model tools (optional), local TTS, image/diagram preparation, scene composition, audio alignment, preview, QA, package build and R2 publishing. Local tools should be interchangeable and usable offline where practical.
+Local model tools (optional), local TTS, image/diagram preparation, scene composition, audio alignment, preview, QA, package build and Google Drive publishing. Local tools should be interchangeable and usable offline where practical.
 
 ### Production
 - Existing React + TypeScript web app: lesson player.
 - Existing Expo/React Native app: mobile player using the shared lesson schema and platform-specific renderer adapters.
 - Existing Express API + PostgreSQL: catalog, access, publication metadata, progress and analytics.
-- Cloudflare R2: versioned manifests, scene files, audio, images, animation files and optional downloadable packages.
+- Google Drive: versioned manifests, scene files, audio, images, animation files and optional downloadable packages.
 - Vercel: frontend hosting; Render: API/database hosting.
 - CDN caching and immutable versioned object keys.
 
 ### Content flow
-Syllabus/source material → local lesson draft → human review → scene plan → asset resolution → local TTS/audio processing → timeline alignment → automated validation → device preview → immutable R2 publish → catalog pointer update → student playback → progress events.
+Syllabus/source material → local lesson draft → human review → scene plan → asset resolution → local TTS/audio processing → timeline alignment → automated validation → device preview → immutable Google Drive publish → catalog pointer update → student playback → progress events.
 
 ### Runtime modules
 1. Lesson Catalog
@@ -69,8 +69,13 @@ Syllabus/source material → local lesson draft → human review → scene plan 
 | TTS | Local model/tool on creator laptop | Multiple engines behind one adapter |
 | API | Existing Express | No inference microservice |
 | Metadata | Existing PostgreSQL/Prisma | Add models only after schema review |
-| Media | Cloudflare R2 | Immutable keys, CDN cache |
+| Media | Google Drive | Immutable versioned files; authenticated API proxy; no CDN guarantee |
 | Package | JSON manifest + media | Optional offline ZIP |
+
+
+
+### Google Drive storage constraints
+The selected storage account has approximately 15 GB available. Drive storage is shared with Gmail and Google Photos and is subject to Drive API quotas, download limits and account storage. Treat it as a low-volume static package store, not a CDN. Keep files private and proxy student reads through the authenticated API; persist Drive file IDs, never public sharing links. Use server-side OAuth with a dedicated app-managed folder and a narrowly scoped Drive API permission. If delivery volume or quota becomes a bottleneck, replace the provider adapter later without changing lesson package schemas.
 
 ### Rust decision
 Rust is an optional performance and simulation module, not the main renderer. Potential use: graph/tree layout, algorithm tracing, geometry, large deterministic simulations or timeline calculations if profiling proves expensive. First implement and benchmark a TypeScript version. Keep a narrow, versioned WASM interface and a TypeScript fallback. Rust will not automatically accelerate browser SVG/CSS rendering.
@@ -141,7 +146,7 @@ Shared easing/duration/spacing/color/type tokens; consistent mascot/character se
 Original SVG diagrams; reusable technical objects (stack nodes, queue elements, tree nodes, graph edges, memory cells, CPU blocks, number tiles); mascot rigs; backgrounds; icons; reviewed AI-generated analogy art; licensed optional sound effects.
 
 ### Asset registry fields
-Asset ID/type/name/description; topic tags/search terms; source/creator/license/attribution/acquisition date; content hash/format/dimensions/duration/size; compatible renderer and actions; locale/alt text; version/review/deprecation state; R2 object key.
+Asset ID/type/name/description; topic tags/search terms; source/creator/license/attribution/acquisition date; content hash/format/dimensions/duration/size; compatible renderer and actions; locale/alt text; version/review/deprecation state; Google Drive file ID.
 
 ### Asset selection
 Scene planner searches the registry by concept, tags and supported actions. Prefer reuse. If no suitable asset exists, create an explicit asset request for admin review. Never fabricate license data. Use generated imagery for illustrative stories, not exact technical diagrams. Precise diagrams should be structured SVG/scene elements and verified.
@@ -174,7 +179,7 @@ Profile controls script/transliteration policy, glossary, number/formula reading
 - Provide transcript, captions and replay.
 
 ### Audio storage
-Audio in R2, never PostgreSQL. Prefer scene-level MP3 initially for broad compatibility; evaluate Opus only after device tests. Store duration, codec, sample rate, loudness, narration hash, voice/model/version and locale in metadata. Generate locally; production only serves finalized objects. Example immutable key pattern: lessons/{lessonId}/{version}/audio/{sceneId}-{hash}.mp3.
+Audio in Google Drive, never PostgreSQL. Prefer scene-level MP3 initially for broad compatibility; evaluate Opus only after device tests. Store duration, codec, sample rate, loudness, narration hash, voice/model/version and locale in metadata. Generate locally; production serves finalized private files through the authenticated API. Use a logical immutable package path such as lessons/{lessonId}/{version}/audio/{sceneId}-{hash}.mp3 and map it to a Drive file ID.
 
 ## 9. Local Lesson Studio
 
@@ -194,7 +199,7 @@ Features:
 - mobile/tablet/desktop viewport preview
 - version comparison
 - package export/import
-- publish to R2 and authenticated catalog update
+- publish to Google Drive and authenticated catalog update
 - rollback
 - storage usage and media report
 
@@ -206,7 +211,7 @@ Admin should support draft import, audio/assets upload, validation status, previ
 
 API responsibilities: authorize, validate manifest and object references, record immutable version, update catalog pointer, provide lesson access metadata and progress. No LLM/TTS/media inference.
 
-R2 responsibilities: static published media, immutable object keys, cache headers/CORS, protected draft uploads. Never expose storage secret keys to web/mobile clients.
+Google Drive responsibilities: private published media in an app-managed folder and resumable protected uploads. ArcTester API authorizes and proxies reads; do not rely on public sharing links, CDN cache headers or direct client credentials.
 
 ## 11. Learning interactions
 
@@ -262,7 +267,7 @@ Potential modules: graph/tree layout, algorithm trace, geometry/path generation,
 Schema, timeline constraints, action state, seek/pause determinism, asset resolution, glossary checks, answer evaluation, package hash/version.
 
 ### Integration
-Manifest/scene loading, audio-animation sync, checkpoint pause/resume, asset fallback, publish/rollback, R2 integrity, progress mapping.
+Manifest/scene loading, audio-animation sync, checkpoint pause/resume, asset fallback, publish/rollback, Google Drive integrity, progress mapping.
 
 ### Visual/audio
 Golden screenshots; timing regression captures; clipping/silence/loudness checks; Telugu-English pronunciation review; caption alignment; reduced-motion/accessibility.
@@ -276,10 +281,10 @@ Measure lesson start/completion, scene replay, checkpoint accuracy/retries, hint
 ## 17. Roadmap
 
 ### Phase 0 — Audit and design
-Audit existing lesson draft/static lesson/audio storage/study material/student flows; identify incomplete or overlapping work; finalize schema, asset conventions, R2 contract and renderer/license spike.
+Audit existing lesson draft/static lesson/audio storage/study material/student flows; identify incomplete or overlapping work; finalize schema, asset conventions, Google Drive API contract and renderer/license spike.
 
 ### Phase 1 — Vertical slice
-Player shell, scene runtime, 3–5 scene types, core primitives, static R2 package, scene audio/captions, one Stack or Queue lesson, one checkpoint, web + Android test.
+Player shell, scene runtime, 3–5 scene types, core primitives, static Google Drive package, scene audio/captions, one Stack or Queue lesson, one checkpoint, web + Android test.
 
 ### Phase 2 — Visual/audio quality
 Asset registry, reusable visual kit, local TTS workflow, timing/caption editor, polished motion, reduced motion, glossary and narration review.
@@ -303,7 +308,7 @@ Connect mastery/review/readiness; recommend next lesson from evidence; show rati
 A Stack or Queue lesson is ready when:
 - 5–8 coherent animated scenes
 - human-reviewed natural Telugu-English narration
-- audio stored in R2 and statically served
+- audio stored in Google Drive and statically served
 - synchronized animation with pause/seek/replay
 - captions and reduced-motion support
 - at least three functional checkpoints
@@ -322,4 +327,4 @@ A Stack or Queue lesson is ready when:
 5. Build the Stack vertical slice end-to-end.
 6. Benchmark before deciding whether Rust/WASM is justified.
 
-**Architecture summary:** local authoring and generation; static immutable lesson packages; R2 media; PostgreSQL metadata/progress; React/TypeScript player; SVG/CSS and Rive/Lottie visuals; optional profiled Rust/WASM; no production LLM/TTS inference.
+**Architecture summary:** local authoring and generation; static immutable lesson packages; Google Drive media; PostgreSQL metadata/progress; React/TypeScript player; SVG/CSS and Rive/Lottie visuals; optional profiled Rust/WASM; no production LLM/TTS inference.

@@ -92,6 +92,14 @@ describe("AdminLessonStudio", () => {
     expect(await screen.findByRole("heading", { name: "Review lesson draft" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "3 scenes" })).toBeInTheDocument();
     expect(screen.getByLabelText("Scene 3 on-screen text")).toHaveValue("Which pops first?");
+    expect(screen.getByLabelText("Scene 2 animation action")).toHaveValue("reveal_step");
+    fireEvent.change(screen.getByLabelText("Scene 2 cue start"), { target: { value: "700" } });
+    fireEvent.change(screen.getByLabelText("Scene 2 cue target"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add Scene 2 animation cue" }));
+    expect(screen.getByText("Cue 1 · reveal_step")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Scene 2 cue 1 start"), { target: { value: "900" } });
+    fireEvent.change(screen.getByLabelText("Scene 2 cue 1 duration"), { target: { value: "800" } });
+    fireEvent.change(screen.getByLabelText("Scene 2 cue 1 easing"), { target: { value: "ease_out" } });
 
     fireEvent.change(screen.getByLabelText("Lesson title"), { target: { value: "Stack operations" } });
     fireEvent.change(screen.getByLabelText("Lesson audience scope"), { target: { value: "BRANCH" } });
@@ -106,6 +114,7 @@ describe("AdminLessonStudio", () => {
     const saved = JSON.parse(String((patchCall?.[1] as RequestInit | undefined)?.body));
     expect(saved).toMatchObject({ title: "Stack operations", audienceScope: "BRANCH", targetBranchName: "Diploma in Computer Engineering" });
     expect(saved.storyboard.scenes[1].title).toBe("Push operation visual");
+    expect(saved.storyboard.scenes[1].timeline).toEqual([expect.objectContaining({ atMs: 900, durationMs: 800, action: "reveal_step", targetIndex: 1, easing: "ease_out" })]);
 
     vi.spyOn(window, "confirm").mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "Publish lesson" }));
@@ -115,5 +124,92 @@ describe("AdminLessonStudio", () => {
     ));
     expect(await screen.findByText("Published · Student visible")).toBeInTheDocument();
     expect(fetchMock.mock.calls.some((call) => String(call[0]).includes("/admin/lesson-drafts/generate"))).toBe(false);
+  });
+
+  it("copies an animation cue between scenes and clamps its target to the destination", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/admin/lesson-drafts" && (!init?.method || init.method === "GET")) return response({ drafts: [draft] });
+      if (url.pathname === "/admin/lesson-drafts/draft-1" && (!init?.method || init.method === "GET")) return response({ draft });
+      return response({ error: "Unexpected test request" }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<AdminLessonStudio />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open draft" }));
+    expect(await screen.findByRole("heading", { name: "Review lesson draft" })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Scene 2 cue start"), { target: { value: "700" } });
+    fireEvent.change(screen.getByLabelText("Scene 2 cue target"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add Scene 2 animation cue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy Scene 2 cue 1" }));
+    fireEvent.change(screen.getByLabelText("Scene 1 steps"), { target: { value: "Initialize" } });
+    fireEvent.click(screen.getByRole("button", { name: "Paste cue into Scene 1" }));
+
+    expect(screen.getAllByText("Cue 1 · reveal_step")).toHaveLength(2);
+    expect(screen.getByLabelText("Scene 1 cue 1 target")).toHaveValue(0);
+    expect(screen.getByLabelText("Scene 1 cue 1 start")).toHaveValue(700);
+  });
+
+
+  it("supports undo and redo across visual storyboard edits", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/admin/lesson-drafts" && (!init?.method || init.method === "GET")) return response({ drafts: [draft] });
+      if (url.pathname === "/admin/lesson-drafts/draft-1" && (!init?.method || init.method === "GET")) return response({ draft });
+      return response({ error: "Unexpected test request" }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<AdminLessonStudio />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open draft" }));
+    expect(await screen.findByRole("heading", { name: "Review lesson draft" })).toBeInTheDocument();
+
+    const titleInput = screen.getByLabelText("Scene 2 title");
+    expect(titleInput).toHaveValue("Push");
+    fireEvent.change(titleInput, { target: { value: "Push operation animation" } });
+    expect(titleInput).toHaveValue("Push operation animation");
+
+    const undo = screen.getByRole("button", { name: "Undo storyboard change" });
+    const redo = screen.getByRole("button", { name: "Redo storyboard change" });
+    expect(undo).toBeEnabled();
+    fireEvent.click(undo);
+    expect(titleInput).toHaveValue("Push");
+    expect(redo).toBeEnabled();
+
+    fireEvent.click(redo);
+    expect(titleInput).toHaveValue("Push operation animation");
+    expect(redo).toBeDisabled();
+  });
+
+  it("authors a checkpoint interaction through the visual editor and saves it in the storyboard", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/admin/lesson-drafts" && (!init?.method || init.method === "GET")) return response({ drafts: [draft] });
+      if (url.pathname === "/admin/lesson-drafts/draft-1" && (!init?.method || init.method === "GET")) return response({ draft });
+      if (url.pathname === "/admin/lesson-drafts/draft-1" && init?.method === "PATCH") return response({ ok: true, draft });
+      return response({ error: "Unexpected test request" }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<AdminLessonStudio />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open draft" }));
+    expect(await screen.findByRole("heading", { name: "Review lesson draft" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add checkpoint interaction" }));
+    fireEvent.change(screen.getByLabelText("Scene 3 interaction prompt"), { target: { value: "Which item is popped first?" } });
+    fireEvent.change(screen.getByLabelText("Scene 3 interaction options"), { target: { value: "A\nB\nC" } });
+    fireEvent.change(screen.getByLabelText("Scene 3 correct option indexes"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("Scene 3 interaction explanation"), { target: { value: "A stack follows last in, first out order." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/admin/lesson-drafts/draft-1"),
+      expect.objectContaining({ method: "PATCH", credentials: "include" }),
+    ));
+    const patchCall = fetchMock.mock.calls.find((call) => (call[1] as RequestInit | undefined)?.method === "PATCH");
+    const saved = JSON.parse(String((patchCall?.[1] as RequestInit | undefined)?.body));
+    expect(saved.storyboard.scenes[2].interaction).toMatchObject({
+      type: "single_choice", prompt: "Which item is popped first?", options: ["A", "B", "C"],
+      correctOptionIndices: [1], explanation: "A stack follows last in, first out order.",
+      allowRetry: true, maxAttempts: 3,
+    });
   });
 });

@@ -1,6 +1,8 @@
 import AdminStudentPicker from "./AdminStudentPicker";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AP_DIPLOMA_BRANCHES } from "./polytechnicCatalog";
+import { diagnoseSceneTimeline } from "./lessonTimelineDiagnostics";
+import LessonAnimationPreview from "./LessonAnimationPreview";
 
 const API = (import.meta.env.VITE_API_URL || "https://arctester.onrender.com").replace(/\/+$/, "");
 const MAX_IMPORT_FILE_BYTES = 256 * 1024;
@@ -13,10 +15,18 @@ type DraftSummary = {
 type DraftRecord = DraftSummary & {
   sourceTitle: string; sourceText: string; scriptJson: string; storyboardJson: string;
 };
+type TimelineAction = {
+  atMs: number; action: "reveal_item" | "highlight_item" | "reveal_step" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item";
+  targetIndex?: number; durationMs?: number; easing?: "linear" | "ease_in" | "ease_out" | "ease_in_out"; x?: number; y?: number; scale?: number; rotationDeg?: number; opacity?: number;
+};
+type LessonInteraction = { type: "single_choice" | "multiple_choice" | "true_false" | "ordering" | "predict_next_state"; prompt: string; options: string[]; correctOptionIndices: number[]; explanation: string; hint?: string; allowRetry?: boolean; maxAttempts?: number; };
 type Scene = {
   sceneType: string; title: string; narration: string; onScreenText: string;
-  durationMs: number; visual?: { label?: string; items?: string[]; connections?: {from:string;to:string;label?:string}[]; equation?:string; steps?:string[] };
+  durationMs: number; timeline?: TimelineAction[]; interaction?: LessonInteraction;
+  visual?: { label?: string; items?: string[]; connections?: {from:string;to:string;label?:string}[]; equation?:string; steps?:string[] };
 };
+type TimelineDraft = { action: TimelineAction["action"]; atMs: number; targetIndex: number; durationMs: number; easing: NonNullable<TimelineAction["easing"]>; value: number; secondary: number };
+const DEFAULT_TIMELINE_DRAFT: TimelineDraft = { action: "reveal_step", atMs: 500, targetIndex: 0, durationMs: 600, easing: "ease_in_out", value: 1.25, secondary: 0 };
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(API + path, {
     ...init,
@@ -42,9 +52,50 @@ export default function AdminLessonStudio() {
   const [targetBranchName, setTargetBranchName] = useState("");
   const [scriptText, setScriptText] = useState("");
   const [storyboardText, setStoryboardText] = useState("");
+  const [canUndoStoryboard, setCanUndoStoryboard] = useState(false);
+  const [canRedoStoryboard, setCanRedoStoryboard] = useState(false);
+  const storyboardUndoRef = useRef<string[]>([]);
+  const storyboardRedoRef = useRef<string[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [timelineDrafts, setTimelineDrafts] = useState<Record<number, TimelineDraft>>({});
+  const [copiedTimelineAction, setCopiedTimelineAction] = useState<TimelineAction | null>(null);
+
+  function commitStoryboardText(next: string) {
+    if (next === storyboardText) return;
+    storyboardUndoRef.current = [...storyboardUndoRef.current.slice(-79), storyboardText];
+    storyboardRedoRef.current = [];
+    setCanUndoStoryboard(true);
+    setCanRedoStoryboard(false);
+    setStoryboardText(next);
+  }
+
+  function resetStoryboardHistory(next: string) {
+    storyboardUndoRef.current = [];
+    storyboardRedoRef.current = [];
+    setCanUndoStoryboard(false);
+    setCanRedoStoryboard(false);
+    setStoryboardText(next);
+  }
+
+  function undoStoryboardChange() {
+    const previous = storyboardUndoRef.current.pop();
+    if (previous === undefined) return;
+    storyboardRedoRef.current = [...storyboardRedoRef.current.slice(-79), storyboardText];
+    setCanUndoStoryboard(storyboardUndoRef.current.length > 0);
+    setCanRedoStoryboard(true);
+    setStoryboardText(previous);
+  }
+
+  function redoStoryboardChange() {
+    const next = storyboardRedoRef.current.pop();
+    if (next === undefined) return;
+    storyboardUndoRef.current = [...storyboardUndoRef.current.slice(-79), storyboardText];
+    setCanUndoStoryboard(true);
+    setCanRedoStoryboard(storyboardRedoRef.current.length > 0);
+    setStoryboardText(next);
+  }
 
   async function refreshDrafts() {
     const result = await request<{drafts:DraftSummary[]}>("/admin/lesson-drafts");
@@ -62,7 +113,7 @@ export default function AdminLessonStudio() {
       setTargetBranchCode(draft.targetBranchCode ?? ""); setTargetBranchName(draft.targetBranchName ?? "");
       try { const ids = JSON.parse(draft.targetStudentIdsJson ?? "[]"); setTargetStudentIds(Array.isArray(ids) ? ids.join(", ") : ""); } catch { setTargetStudentIds(""); }
       setScriptText(JSON.stringify(JSON.parse(draft.scriptJson), null, 2));
-      setStoryboardText(JSON.stringify(JSON.parse(draft.storyboardJson), null, 2));
+      resetStoryboardHistory(JSON.stringify(JSON.parse(draft.storyboardJson), null, 2));
       setNotice(`Opened draft · ${draft.provider} / ${draft.model}`);
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
@@ -116,7 +167,7 @@ export default function AdminLessonStudio() {
       const scene = value.scenes[index];
       if (!scene) return;
       value.scenes[index] = { ...scene, ...patch };
-      setStoryboardText(JSON.stringify(value, null, 2));
+      commitStoryboardText(JSON.stringify(value, null, 2));
     } catch { /* Keep invalid JSON visible in the raw editor until corrected. */ }
   }
 
@@ -126,8 +177,121 @@ export default function AdminLessonStudio() {
       const scene = value.scenes[index];
       if (!scene) return;
       value.scenes[index] = { ...scene, visual: { ...scene.visual, ...patch } };
-      setStoryboardText(JSON.stringify(value, null, 2));
+      commitStoryboardText(JSON.stringify(value, null, 2));
     } catch { /* Keep invalid JSON visible in the raw editor until corrected. */ }
+  }
+
+  function updateSceneInteraction(index: number, patch: Partial<LessonInteraction>) {
+    try {
+      const value = JSON.parse(storyboardText) as { scenes: Scene[] };
+      const scene = value.scenes[index];
+      if (!scene || scene.sceneType !== "checkpoint") return;
+      const current: LessonInteraction = scene.interaction ?? { type: "single_choice", prompt: "", options: ["", ""], correctOptionIndices: [0], explanation: "", hint: "", allowRetry: true, maxAttempts: 3 };
+      value.scenes[index] = { ...scene, interaction: { ...current, ...patch } };
+      commitStoryboardText(JSON.stringify(value, null, 2)); setError("");
+    } catch { setError("Storyboard JSON must be valid before editing checkpoint interactions."); }
+  }
+  function addSceneInteraction(index: number) { updateSceneInteraction(index, {}); setNotice("Checkpoint interaction added. Complete its fields, then save the draft."); }
+  function removeSceneInteraction(index: number) {
+    try { const value = JSON.parse(storyboardText) as { scenes: Scene[] }; if (!value.scenes[index]) return; delete value.scenes[index].interaction; commitStoryboardText(JSON.stringify(value, null, 2)); setNotice("Checkpoint interaction removed. Save the draft to persist the change."); }
+    catch { setError("Storyboard JSON must be valid before editing checkpoint interactions."); }
+  }
+
+  function updateTimelineDraft(index: number, patch: Partial<TimelineDraft>) {
+    setTimelineDrafts(current => ({ ...current, [index]: { ...(current[index] ?? DEFAULT_TIMELINE_DRAFT), ...patch } }));
+  }
+
+  function addTimelineAction(sceneIndex: number) {
+    try {
+      const value = JSON.parse(storyboardText) as { scenes: Scene[] };
+      const scene = value.scenes[sceneIndex];
+      if (!scene) return;
+      const draft = timelineDrafts[sceneIndex] ?? DEFAULT_TIMELINE_DRAFT;
+      const action: TimelineAction = {
+        atMs: draft.atMs, action: draft.action, durationMs: draft.durationMs, easing: draft.easing,
+        ...(draft.action === "emphasize_text" ? {} : { targetIndex: draft.targetIndex }),
+        ...(draft.action === "move_item" ? { x: draft.value, y: draft.secondary } : {}),
+        ...(draft.action === "scale_item" ? { scale: draft.value } : {}),
+        ...(draft.action === "rotate_item" ? { rotationDeg: draft.value } : {}),
+        ...(draft.action === "fade_item" ? { opacity: draft.value } : {}),
+      };
+      const candidate = [...(scene.timeline ?? []), action].sort((a, b) => a.atMs - b.atMs);
+      scene.timeline = candidate;
+      commitStoryboardText(JSON.stringify(value, null, 2));
+      setNotice("Animation cue added to Scene " + (sceneIndex + 1) + ". Save the draft to persist it.");
+      setError("");
+    } catch {
+      setError("Storyboard JSON must be valid before adding an animation cue.");
+    }
+  }
+
+  function updateTimelineAction(sceneIndex: number, actionIndex: number, patch: Partial<TimelineAction>) {
+    try {
+      const value = JSON.parse(storyboardText) as { scenes: Scene[] };
+      const scene = value.scenes[sceneIndex];
+      const current = scene?.timeline?.[actionIndex];
+      if (!scene?.timeline || !current) return;
+      scene.timeline[actionIndex] = { ...current, ...patch };
+      commitStoryboardText(JSON.stringify(value, null, 2));
+      setNotice("Animation cue updated. Save the draft to persist the change.");
+      setError("");
+    } catch { setError("Storyboard JSON must be valid before editing animation cues."); }
+  }
+
+  function moveTimelineAction(sceneIndex: number, actionIndex: number, offset: -1 | 1) {
+    try {
+      const value = JSON.parse(storyboardText) as { scenes: Scene[] };
+      const timeline = value.scenes[sceneIndex]?.timeline;
+      const nextIndex = actionIndex + offset;
+      if (!timeline || nextIndex < 0 || nextIndex >= timeline.length) return;
+      [timeline[actionIndex], timeline[nextIndex]] = [timeline[nextIndex], timeline[actionIndex]];
+      commitStoryboardText(JSON.stringify(value, null, 2));
+      setNotice("Animation cue order updated. Save the draft to persist the change.");
+    } catch { setError("Storyboard JSON must be valid before reordering animation cues."); }
+  }
+  function copyTimelineAction(sceneIndex: number, actionIndex: number) {
+    const action = parsedStoryboard.scenes[sceneIndex]?.timeline?.[actionIndex];
+    if (!action) return;
+    setCopiedTimelineAction({ ...action });
+    setNotice("Animation cue copied. Choose Paste cue in any scene to reuse it.");
+  }
+
+  function pasteTimelineAction(sceneIndex: number) {
+    if (!copiedTimelineAction) return;
+    const scene = parsedStoryboard.scenes[sceneIndex];
+    if (!scene) return;
+    const targetCount = copiedTimelineAction.action === "reveal_step"
+      ? scene.visual?.steps?.length ?? 0
+      : scene.visual?.items?.length ?? 0;
+    if (copiedTimelineAction.targetIndex !== undefined && targetCount === 0) {
+      setError(copiedTimelineAction.action === "reveal_step"
+        ? "Add at least one step to this scene before pasting this cue."
+        : "Add at least one diagram item to this scene before pasting this cue.");
+      return;
+    }
+    const pasted: TimelineAction = {
+      ...copiedTimelineAction,
+      atMs: Math.min(Math.max(0, copiedTimelineAction.atMs), Math.max(0, (scene.durationMs || 1) - 1)),
+      ...(copiedTimelineAction.targetIndex !== undefined
+        ? { targetIndex: Math.min(copiedTimelineAction.targetIndex, targetCount - 1) }
+        : {}),
+    };
+    updateScene(sceneIndex, { timeline: [...(scene.timeline ?? []), pasted].sort((a, b) => a.atMs - b.atMs) });
+    setNotice("Animation cue pasted into Scene " + (sceneIndex + 1) + ". Review its target and timing, then save the draft.");
+    setError("");
+  }
+
+  function removeTimelineAction(sceneIndex: number, actionIndex: number) {
+    try {
+      const value = JSON.parse(storyboardText) as { scenes: Scene[] };
+      const scene = value.scenes[sceneIndex];
+      if (!scene?.timeline) return;
+      scene.timeline = scene.timeline.filter((_, index) => index !== actionIndex);
+      commitStoryboardText(JSON.stringify(value, null, 2));
+      setNotice("Animation cue removed. Save the draft to persist the change.");
+    } catch {
+      setError("Storyboard JSON must be valid before editing animation cues.");
+    }
   }
 
   async function saveDraft() {
@@ -169,20 +333,20 @@ export default function AdminLessonStudio() {
     try {
       await request(`/admin/lesson-drafts/${encodeURIComponent(selectedId)}`, { method: "DELETE" });
       setDrafts(old => old.filter(item => item.id !== selectedId));
-      setSelectedId(""); setSelectedStatus("DRAFT"); setTitle(""); setScriptText(""); setStoryboardText("");
+      setSelectedId(""); setSelectedStatus("DRAFT"); setTitle(""); setScriptText(""); resetStoryboardHistory("");
       setNotice("Draft deleted.");
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
 
   return <div className="stack admin-lesson-studio">
-    <div className="admin-page-title"><div><p className="eyebrow">LESSON CONTENT WORKSHOP</p><h1>Lesson Studio</h1><p>Import a prepared static lesson package, then review and preview it before publishing.</p></div><button className="ghost" disabled={busy} onClick={() => void refreshDrafts().catch(e => setError((e as Error).message))}>Refresh drafts</button></div>
+    <div className="admin-page-title"><div><p className="eyebrow">LESSON CONTENT WORKSHOP</p><h1>Lesson Studio</h1><p>Author and review JSON lessons with deterministic client-side animation timelines before publishing.</p></div><button className="ghost" disabled={busy} onClick={() => void refreshDrafts().catch(e => setError((e as Error).message))}>Refresh drafts</button></div>
     {error && <div className="admin-alert error" role="alert">{error}</div>}
     {notice && <div className="admin-alert success" role="status">{notice}</div>}
     <div className="admin-two-col lesson-studio-layout">
       <section className="admin-panel">
         <div className="admin-panel-head"><div><p className="eyebrow">STEP 1 · IMPORT</p><h2>Prepared lesson package</h2></div></div>
-        <p className="muted">Prepare lesson JSON on your authoring machine with the local static lesson generator or the documented package format. This admin flow imports and validates the finished package; it does not call a hosted lesson-writing model.</p>
+        <p className="muted">Import a prepared JSON package or edit its scenes and animation cues here. The student client renders the published JSON dynamically; lessons are not prerecorded videos.</p>
         <label>Import finished lesson package (.json)<input ref={importFileRef} aria-label="Import finished lesson package" type="file" accept=".json,application/json" disabled={busy} onChange={e => { const file = e.target.files?.[0]; if (file) void importLessonPackage(file); }}/></label>
         <p className="muted">The package is saved as an unpublished draft. Review the script and storyboard, then publish it explicitly. Max 256 KB.</p>
         <p className="muted">Format: docs/STATIC_LESSON_IMPORT_FORMAT.md · Generator: api/scripts/generate_static_lesson.py</p>
@@ -214,7 +378,7 @@ export default function AdminLessonStudio() {
       {audienceScope === "STUDENTS" && <label>Selected student accounts<AdminStudentPicker value={targetStudentIds} onChange={setTargetStudentIds}/></label>}
       <div className="admin-two-col lesson-editors">
         <label>Teaching script JSON<textarea className="import-editor lesson-json-editor" rows={22} spellCheck={false} value={scriptText} onChange={e => setScriptText(e.target.value)}/></label>
-        <label>Storyboard JSON<textarea className="import-editor lesson-json-editor" rows={22} spellCheck={false} value={storyboardText} onChange={e => setStoryboardText(e.target.value)}/></label>
+        <div className="lesson-storyboard-history" role="group" aria-label="Storyboard edit history"><span className="muted">Storyboard history</span><div><button type="button" className="button button-secondary" aria-label="Undo storyboard change" disabled={!canUndoStoryboard || busy || selectedStatus !== "DRAFT"} onClick={undoStoryboardChange}>Undo</button><button type="button" className="button button-secondary" aria-label="Redo storyboard change" disabled={!canRedoStoryboard || busy || selectedStatus !== "DRAFT"} onClick={redoStoryboardChange}>Redo</button></div></div><label>Storyboard JSON<textarea className="import-editor lesson-json-editor" rows={22} spellCheck={false} value={storyboardText} onChange={e => commitStoryboardText(e.target.value)}/></label>
       </div>
       <div className="lesson-preview">
         <div className="admin-panel-head"><div><p className="eyebrow">LIVE STORYBOARD PREVIEW</p><h3>{parsedStoryboard.scenes.length} scenes</h3></div><span className="muted">{Math.round(parsedStoryboard.scenes.reduce((sum, scene) => sum + (Number(scene.durationMs) || 0), 0) / 1000)} sec total</span></div>
@@ -227,6 +391,57 @@ export default function AdminLessonStudio() {
             <label>On-screen text<input aria-label={`Scene ${index + 1} on-screen text`} value={scene.onScreenText || ""} onChange={e => updateScene(index, { onScreenText: e.target.value })}/></label>
             <label>Narration<textarea aria-label={`Scene ${index + 1} narration`} rows={4} value={scene.narration || ""} onChange={e => updateScene(index, { narration: e.target.value })}/></label>
             <label>Duration (ms)<input aria-label={`Scene ${index + 1} duration`} type="number" min={2500} max={45000} step={500} value={scene.durationMs || 2500} onChange={e => updateScene(index, { durationMs: Number(e.target.value) })}/></label>
+            <LessonAnimationPreview scene={scene} sceneNumber={index + 1} onTimelineChange={timeline => updateScene(index, { timeline })}/>
+            {scene.sceneType === "checkpoint" && <section className="lesson-timeline-editor" aria-label={"Scene " + (index + 1) + " checkpoint interaction editor"}>
+              <div className="lesson-scene-top"><strong>Checkpoint interaction</strong><small>{scene.interaction ? "Configured" : "Not configured"}</small></div>
+              {!scene.interaction ? <button type="button" className="button button-secondary" disabled={busy || selectedStatus !== "DRAFT"} onClick={() => addSceneInteraction(index)}>Add checkpoint interaction</button> : <>
+                <label>Question type<select aria-label={"Scene " + (index + 1) + " interaction type"} value={scene.interaction.type} onChange={e => { const type = e.target.value as LessonInteraction["type"]; const options = type === "true_false" ? ["True", "False"] : scene.interaction!.options; updateSceneInteraction(index, { type, options, correctOptionIndices: type === "ordering" ? options.map((_, optionIndex) => optionIndex) : [0] }); }}><option value="single_choice">Single choice</option><option value="multiple_choice">Multiple choice</option><option value="true_false">True / false</option><option value="ordering">Order the steps</option><option value="predict_next_state">Predict the next state</option></select></label>
+                <label>Question / prompt<input aria-label={"Scene " + (index + 1) + " interaction prompt"} value={scene.interaction.prompt} onChange={e => updateSceneInteraction(index, { prompt: e.target.value })}/></label>
+                <label>Answer options (one per line)<textarea aria-label={"Scene " + (index + 1) + " interaction options"} rows={4} value={scene.interaction.options.join("\n")} onChange={e => { const options = e.target.value.split(/\r?\n/).map(option => option.trim()).filter(Boolean); const correctOptionIndices = scene.interaction!.type === "ordering" ? options.map((_, optionIndex) => optionIndex) : scene.interaction!.correctOptionIndices.filter(optionIndex => optionIndex < options.length); updateSceneInteraction(index, { options, correctOptionIndices }); }}/></label>
+                <label>Correct option indexes (0-based, comma-separated)<input aria-label={"Scene " + (index + 1) + " correct option indexes"} value={scene.interaction.correctOptionIndices.join(", ")} onChange={e => updateSceneInteraction(index, { correctOptionIndices: e.target.value.split(",").map(value => Number(value.trim())).filter(Number.isInteger) })}/></label>
+                <label>Explanation<textarea aria-label={"Scene " + (index + 1) + " interaction explanation"} rows={3} value={scene.interaction.explanation} onChange={e => updateSceneInteraction(index, { explanation: e.target.value })}/></label>
+                <label>Hint (optional)<input aria-label={"Scene " + (index + 1) + " interaction hint"} value={scene.interaction.hint ?? ""} onChange={e => updateSceneInteraction(index, { hint: e.target.value })}/></label>
+                <div className="admin-two-col"><label>Maximum attempts<input aria-label={"Scene " + (index + 1) + " maximum attempts"} type="number" min={1} max={10} value={scene.interaction.maxAttempts ?? 3} onChange={e => updateSceneInteraction(index, { maxAttempts: Number(e.target.value) })}/></label><label><input aria-label={"Scene " + (index + 1) + " allow retry"} type="checkbox" checked={scene.interaction.allowRetry !== false} onChange={e => updateSceneInteraction(index, { allowRetry: e.target.checked })}/> Allow retry</label></div>
+                <button type="button" className="button button-danger" disabled={busy || selectedStatus !== "DRAFT"} onClick={() => removeSceneInteraction(index)}>Remove checkpoint interaction</button>
+              </>}
+              <small className="muted">Answer indexes are zero-based. These answers are visible in the learning package; do not use this for secure graded exams.</small>
+            </section>}
+            <div className="lesson-timeline-editor">
+              <div className="lesson-scene-top"><strong>Animation timeline</strong><small>{scene.timeline?.length ?? 0} cues</small></div>
+              <div className="admin-two-col">
+                <label>Animation action<select aria-label={`Scene ${index + 1} animation action`} value={(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).action} onChange={e => updateTimelineDraft(index, { action: e.target.value as TimelineAction["action"] })}>
+                  <option value="reveal_item">Reveal diagram item</option><option value="highlight_item">Highlight diagram item</option><option value="reveal_step">Reveal step</option><option value="emphasize_text">Emphasize on-screen text</option><option value="move_item">Move diagram item</option><option value="scale_item">Scale diagram item</option><option value="rotate_item">Rotate diagram item</option><option value="fade_item">Fade diagram item</option>
+                </select></label>
+                <label>Start time (ms)<input aria-label={`Scene ${index + 1} cue start`} type="number" min={0} max={Math.max(0, (scene.durationMs || 2500) - 1)} value={(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).atMs} onChange={e => updateTimelineDraft(index, { atMs: Number(e.target.value) })}/></label>
+                {(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).action !== "emphasize_text" && <label>Target index (0-based)<input aria-label={`Scene ${index + 1} cue target`} type="number" min={0} max={11} value={(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).targetIndex} onChange={e => updateTimelineDraft(index, { targetIndex: Number(e.target.value) })}/></label>}
+                <label>Duration (ms)<input aria-label={`Scene ${index + 1} cue duration`} type="number" min={100} max={10000} step={100} value={(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).durationMs} onChange={e => updateTimelineDraft(index, { durationMs: Number(e.target.value) })}/></label>
+                <label>Motion easing<select aria-label={`Scene ${index + 1} cue easing`} value={(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).easing} onChange={e => updateTimelineDraft(index, { easing: e.target.value as TimelineDraft["easing"] })}><option value="linear">Linear</option><option value="ease_in">Ease in</option><option value="ease_out">Ease out</option><option value="ease_in_out">Ease in and out</option></select></label>
+                {["move_item","scale_item","rotate_item","fade_item"].includes((timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).action) && <label>{(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).action === "move_item" ? "X offset (px)" : (timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).action === "scale_item" ? "Scale" : (timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).action === "rotate_item" ? "Rotation (degrees)" : "Opacity (0–1)"}<input aria-label={`Scene ${index + 1} cue value`} type="number" step="0.1" value={(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).value} onChange={e => updateTimelineDraft(index, { value: Number(e.target.value) })}/></label>}
+                {(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).action === "move_item" && <label>Y offset (px)<input aria-label={`Scene ${index + 1} cue secondary value`} type="number" step="1" value={(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).secondary} onChange={e => updateTimelineDraft(index, { secondary: Number(e.target.value) })}/></label>}
+              </div>
+              <button type="button" className="button button-secondary" aria-label={`Add Scene ${index + 1} animation cue`} disabled={busy || selectedStatus !== "DRAFT"} onClick={() => addTimelineAction(index)}>Add animation cue</button>
+              <button type="button" className="button button-secondary" aria-label={`Paste cue into Scene ${index + 1}`} disabled={busy || selectedStatus !== "DRAFT" || !copiedTimelineAction || (copiedTimelineAction.targetIndex !== undefined && (copiedTimelineAction.action === "reveal_step" ? !(scene.visual?.steps?.length) : !(scene.visual?.items?.length)))} onClick={() => pasteTimelineAction(index)}>Paste cue</button>
+              {scene.timeline?.length ? <ol className="lesson-timeline-list">{scene.timeline.map((action, actionIndex) => <li key={actionIndex} className="lesson-timeline-cue">
+                <strong>Cue {actionIndex + 1} · {action.action}</strong>
+                <div className="lesson-timeline-cue-fields">
+                  <label>Start (ms)<input aria-label={"Scene " + (index + 1) + " cue " + (actionIndex + 1) + " start"} type="number" min={0} max={Math.max(0, scene.durationMs - 1)} value={action.atMs} onChange={e => updateTimelineAction(index, actionIndex, { atMs: Number(e.target.value) })}/></label>
+                  <label>Duration (ms)<input aria-label={"Scene " + (index + 1) + " cue " + (actionIndex + 1) + " duration"} type="number" min={100} max={10000} step={100} value={action.durationMs ?? 600} onChange={e => updateTimelineAction(index, actionIndex, { durationMs: Number(e.target.value) })}/></label>
+                  <label>Easing<select aria-label={"Scene " + (index + 1) + " cue " + (actionIndex + 1) + " easing"} value={action.easing ?? "linear"} onChange={e => updateTimelineAction(index, actionIndex, { easing: e.target.value as TimelineAction["easing"] })}><option value="linear">Linear</option><option value="ease_in">Ease in</option><option value="ease_out">Ease out</option><option value="ease_in_out">Ease in and out</option></select></label>
+                  {action.targetIndex !== undefined && <label>Target<input aria-label={"Scene " + (index + 1) + " cue " + (actionIndex + 1) + " target"} type="number" min={0} max={11} value={action.targetIndex} onChange={e => updateTimelineAction(index, actionIndex, { targetIndex: Number(e.target.value) })}/></label>}
+                  {action.action === "move_item" && <><label>X offset<input type="number" value={action.x ?? 0} onChange={e => updateTimelineAction(index, actionIndex, { x: Number(e.target.value) })}/></label><label>Y offset<input type="number" value={action.y ?? 0} onChange={e => updateTimelineAction(index, actionIndex, { y: Number(e.target.value) })}/></label></>}
+                  {action.action === "scale_item" && <label>Scale<input type="number" min={0.1} max={4} step={0.1} value={action.scale ?? 1} onChange={e => updateTimelineAction(index, actionIndex, { scale: Number(e.target.value) })}/></label>}
+                  {action.action === "rotate_item" && <label>Rotation<input type="number" min={-360} max={360} value={action.rotationDeg ?? 0} onChange={e => updateTimelineAction(index, actionIndex, { rotationDeg: Number(e.target.value) })}/></label>}
+                  {action.action === "fade_item" && <label>Opacity<input type="number" min={0} max={1} step={0.1} value={action.opacity ?? 1} onChange={e => updateTimelineAction(index, actionIndex, { opacity: Number(e.target.value) })}/></label>}
+                </div>
+                <div className="lesson-timeline-cue-actions">
+                  <button type="button" className="button button-secondary" aria-label={"Copy Scene " + (index + 1) + " cue " + (actionIndex + 1)} disabled={busy || selectedStatus !== "DRAFT"} onClick={() => copyTimelineAction(index, actionIndex)}>Copy cue</button>
+                  <button type="button" className="button button-secondary" aria-label={"Move Scene " + (index + 1) + " cue " + (actionIndex + 1) + " earlier"} disabled={busy || selectedStatus !== "DRAFT" || actionIndex === 0} onClick={() => moveTimelineAction(index, actionIndex, -1)}>Move earlier</button>
+                  <button type="button" className="button button-secondary" aria-label={"Move Scene " + (index + 1) + " cue " + (actionIndex + 1) + " later"} disabled={busy || selectedStatus !== "DRAFT" || actionIndex === (scene.timeline?.length ?? 0) - 1} onClick={() => moveTimelineAction(index, actionIndex, 1)}>Move later</button>
+                  <button type="button" className="button button-danger" aria-label={"Remove Scene " + (index + 1) + " cue " + (actionIndex + 1)} disabled={busy || selectedStatus !== "DRAFT"} onClick={() => removeTimelineAction(index, actionIndex)}>Remove</button>
+                </div>
+              </li>)}</ol> : <p className="muted">No animation cues yet. Add cues to make this scene animate from its JSON timeline.</p>}
+              {diagnoseSceneTimeline(scene).map((issue, issueIndex) => <p className="error" role="status" key={issueIndex}>{issue}</p>)}
+            </div>
             <label>Diagram items (separate with |)<input aria-label={`Scene ${index + 1} diagram items`} value={scene.visual?.items?.join(" | ") || ""} onChange={e => updateSceneVisual(index, { items: e.target.value.split("|").map(x => x.trim()).filter(Boolean) })}/></label>
             <label>Equation<input aria-label={`Scene ${index + 1} equation`} value={scene.visual?.equation || ""} onChange={e => updateSceneVisual(index, { equation: e.target.value })}/></label>
             <label>Steps (one per line)<textarea aria-label={`Scene ${index + 1} steps`} rows={3} value={scene.visual?.steps?.join("\n") || ""} onChange={e => updateSceneVisual(index, { steps: e.target.value.split(/\r?\n/).map(x => x.trim()).filter(Boolean) })}/></label>

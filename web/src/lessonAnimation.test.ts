@@ -35,9 +35,38 @@ describe("deterministic lesson scene timeline", () => {
     expect(state.emphasizeText).toBe(false);
   });
 
+  it("applies easing curves and chains successive keyframes from the prior target", () => {
+    const eased: AnimatedScene = {
+      durationMs: 6000,
+      visual: { items: ["A"], steps: [] },
+      timeline: [
+        { atMs: 0, action: "move_item", targetIndex: 0, x: 100, durationMs: 1000, easing: "ease_in" },
+        { atMs: 1000, action: "move_item", targetIndex: 0, x: 200, durationMs: 1000, easing: "ease_out" },
+      ],
+    };
+    expect(getSceneAnimationState(eased, 500).itemMotion[0].x).toBe(25);
+    expect(getSceneAnimationState(eased, 1500).itemMotion[0].x).toBe(175);
+    expect(getSceneAnimationState(eased, 2500).itemMotion[0].x).toBe(200);
+  });
+
   it("preserves legacy scenes without a timeline", () => {
     const state = getSceneAnimationState({ ...scene, timeline: [] }, 0);
     expect(state.visibleItems.size).toBe(2);
     expect(state.visibleSteps.size).toBe(2);
   });
+  it("interpolates diagram motion and applies final state with reduced motion", () => {
+    const motionScene: AnimatedScene = {
+      durationMs: 5000,
+      visual: { items: ["A", "B"], steps: [] },
+      timeline: [
+        { atMs: 1000, action: "move_item", targetIndex: 1, x: 80, y: 20, durationMs: 800 },
+        { atMs: 1000, action: "scale_item", targetIndex: 1, scale: 1.6, durationMs: 800 },
+        { atMs: 1000, action: "rotate_item", targetIndex: 1, rotationDeg: 60, durationMs: 800 },
+        { atMs: 1000, action: "fade_item", targetIndex: 1, opacity: 0.2, durationMs: 800 },
+      ],
+    };
+    expect(getSceneAnimationState(motionScene, 1400).itemMotion[1]).toEqual({ x: 40, y: 10, scale: 1.3, rotationDeg: 30, opacity: 0.6 });
+    expect(getSceneAnimationState(motionScene, 0, true).itemMotion[1]).toEqual({ x: 80, y: 20, scale: 1.6, rotationDeg: 60, opacity: 1 });
+  });
+
 });

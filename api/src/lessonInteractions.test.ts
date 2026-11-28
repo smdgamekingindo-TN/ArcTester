@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { evaluateLessonInteraction, LessonInteractionSchema } from "./lessonInteractions.js";
+
+const base = {
+  type: "single_choice" as const,
+  prompt: "Which item is at the top of the stack?",
+  options: ["A", "B", "C"],
+  correctOptionIndices: [1],
+  explanation: "A stack follows last in, first out order.",
+  hint: "Think about the most recently pushed item.",
+  allowRetry: true,
+  maxAttempts: 3,
+};
+
+describe("declarative lesson interactions", () => {
+  it("validates supported checkpoint interaction types and defaults retry settings", () => {
+    const parsed = LessonInteractionSchema.parse({ ...base, type: "true_false", options: ["True", "False"] });
+    expect(parsed.maxAttempts).toBe(3);
+    expect(parsed.allowRetry).toBe(true);
+    expect(LessonInteractionSchema.safeParse({ ...base, type: "true_false" }).success).toBe(false);
+  });
+
+  it("rejects duplicate, missing and out-of-range answer keys", () => {
+    expect(LessonInteractionSchema.safeParse({ ...base, correctOptionIndices: [1, 1] }).success).toBe(false);
+    expect(LessonInteractionSchema.safeParse({ ...base, correctOptionIndices: [8] }).success).toBe(false);
+    expect(LessonInteractionSchema.safeParse({ ...base, type: "ordering", correctOptionIndices: [1] }).success).toBe(false);
+  });
+
+  it("evaluates single and multiple choice independently of selection order", () => {
+    const multiple = LessonInteractionSchema.parse({ ...base, type: "multiple_choice", correctOptionIndices: [0, 2] });
+    expect(evaluateLessonInteraction(multiple, [2, 0], 1).correct).toBe(true);
+    expect(evaluateLessonInteraction(multiple, [0], 1).correct).toBe(false);
+  });
+
+  it("preserves authored order for ordering tasks and enforces retry limits", () => {
+    const ordering = LessonInteractionSchema.parse({ ...base, type: "ordering", correctOptionIndices: [2, 0, 1] });
+    expect(evaluateLessonInteraction(ordering, [2, 0, 1], 1).correct).toBe(true);
+    expect(evaluateLessonInteraction(ordering, [0, 1, 2], 2)).toEqual({ correct: false, canRetry: true, attemptsRemaining: 1 });
+    expect(evaluateLessonInteraction(ordering, [0, 1, 2], 3)).toEqual({ correct: false, canRetry: false, attemptsRemaining: 0 });
+  });
+
+  it("supports a no-retry checkpoint policy", () => {
+    const noRetry = LessonInteractionSchema.parse({ ...base, allowRetry: false, maxAttempts: 1 });
+    expect(evaluateLessonInteraction(noRetry, [0], 1).canRetry).toBe(false);
+  });
+});

@@ -13,57 +13,32 @@ Use a UTF-8 JSON file, up to 256 KB, with this shape:
   "topic": "Stacks",
   "script": {
     "title": "Stack operations",
-    "learningObjectives": [
-      "Explain last in, first out order",
-      "Trace push and pop operations"
-    ],
+    "learningObjectives": ["Explain last in, first out order", "Trace push and pop operations"],
     "sections": [
-      {
-        "heading": "What is a stack?",
-        "explanation": "A stack is a linear data structure that follows last in, first out order.",
-        "example": "A stack of plates: the last plate placed on top is the first one removed.",
-        "teacherCue": ""
-      },
-      {
-        "heading": "Push and pop",
-        "explanation": "Push adds an element to the top of the stack. Pop removes the element currently at the top.",
-        "example": "Push A, then push B. A pop removes B first.",
-        "teacherCue": ""
-      }
+      { "heading": "What is a stack?", "explanation": "A stack is a linear data structure that follows last in, first out order.", "example": "A stack of plates: the last plate placed on top is the first one removed.", "teacherCue": "" },
+      { "heading": "Push and pop", "explanation": "Push adds an element to the top of the stack. Pop removes the element currently at the top.", "example": "Push A, then push B. A pop removes B first.", "teacherCue": "" }
     ],
-    "keyTakeaways": [
-      "A stack follows LIFO order",
-      "Push adds and pop removes at the top"
-    ],
+    "keyTakeaways": ["A stack follows LIFO order", "Push adds and pop removes at the top"],
     "groundingNotes": []
   },
   "storyboard": {
     "scenes": [
+      { "sceneType": "title_card", "title": "Stacks", "narration": "Learn how a stack stores and removes values.", "onScreenText": "Stack · LIFO", "durationMs": 3000, "visual": {} },
+      { "sceneType": "step_sequence", "title": "Push and pop", "narration": "Push adds to the top. Pop removes from the top.", "onScreenText": "Last in, first out", "durationMs": 6000, "visual": { "steps": ["Push A", "Push B", "Pop B"] } },
       {
-        "sceneType": "title_card",
-        "title": "Stacks",
-        "narration": "Learn how a stack stores and removes values.",
-        "onScreenText": "Stack · LIFO",
-        "durationMs": 3000,
-        "visual": {}
-      },
-      {
-        "sceneType": "step_sequence",
-        "title": "Push and pop",
-        "narration": "Push adds to the top. Pop removes from the top.",
-        "onScreenText": "Last in, first out",
-        "durationMs": 6000,
-        "visual": {
-          "steps": ["Push A", "Push B", "Pop B"]
+        "sceneType": "checkpoint", "title": "Quick recall",
+        "narration": "Answer this question to check your understanding.",
+        "onScreenText": "Which value pops first?", "durationMs": 5000, "visual": {},
+        "interaction": {
+          "type": "single_choice",
+          "prompt": "If A is pushed and then B is pushed, which value is popped first?",
+          "options": ["A", "B", "Both together"],
+          "correctOptionIndices": [1],
+          "explanation": "A stack follows last in, first out order, so B is removed first.",
+          "hint": "Think about the most recently pushed value.",
+          "allowRetry": true,
+          "maxAttempts": 3
         }
-      },
-      {
-        "sceneType": "checkpoint",
-        "title": "Quick recall",
-        "narration": "If A is pushed and then B is pushed, which value is popped first?",
-        "onScreenText": "Which value pops first?",
-        "durationMs": 4000,
-        "visual": {}
       }
     ]
   }
@@ -87,11 +62,21 @@ A scene may include `timeline`; older packages without it remain valid and rende
 - `reveal_item` and `highlight_item` target a zero-based index in `visual.items`.
 - `reveal_step` targets a zero-based index in `visual.steps`.
 - `emphasize_text` emphasizes the scene's on-screen text and must not include `targetIndex`.
+- `move_item` targets a diagram item and animates `x`/`y` offsets in logical pixels (−500 to 500); provide at least one.
+- `scale_item` targets a diagram item and animates `scale` (0.1 to 4; 1 is original size).
+- `rotate_item` targets a diagram item and animates `rotationDeg` (−360 to 360).
+- `fade_item` targets a diagram item and animates `opacity` (0 to 1).
+- Item motion actions are valid only in `diagram` scenes. Values are absolute targets relative to the item's base layout; the player interpolates them deterministically from cue start to end.
 - `durationMs` controls transient highlight/emphasis time; it defaults to 600 ms and must be 100–10000 ms.
+- `easing` supports `linear`, `ease_in`, `ease_out`, and `ease_in_out`.
 - A timeline may contain at most 48 actions. Every cue must start before `durationMs` for the scene.
-- If reduced motion is enabled, all items and steps remain visible and transient motion/highlights are suppressed. Timeline actions must never hide essential information permanently.
+- If reduced motion is enabled, all items and steps remain visible and transient motion/highlights are suppressed.
 
-The local generator validates these cues before writing the JSON package. The API validates them again during import and publish.
+## Checkpoint interactions
+
+Interactions are optional and valid only on `checkpoint` scenes. Supported types are `single_choice`, `multiple_choice`, `true_false`, `ordering`, and `predict_next_state`. Each interaction defines a prompt, 2–8 options, correct option indexes, an explanation, an optional hint, and retry settings. For ordering tasks, `correctOptionIndices` is the complete expected sequence; for other types it is a set of correct indexes.
+
+**Important:** these are learning checkpoints, not secure assessments. The answer key is included in the client lesson package so a learner can inspect it. Do not use this client-side interaction contract for graded exams, certificates, or any high-stakes scoring; those must be evaluated by the server.
 
 ## Validation rules
 
@@ -101,6 +86,6 @@ The local generator validates these cues before writing the JSON package. The AP
 - Diagram connections must reference visible diagram items; equation scenes need an equation; step sequences need at least two steps.
 - Total scene duration cannot exceed eight minutes.
 - Import creates a **DRAFT** only. Admin must review, save if needed, and explicitly publish it.
-- Do not include answer keys, executable markup, scripts, external URLs, or private student data in lesson content.
+- Never include executable markup, scripts, external URLs, or private student data in lesson content.
 
 The file is imported into the database. Do not rely on Render's local filesystem for persistent uploaded lessons.

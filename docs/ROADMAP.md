@@ -85,3 +85,37 @@ Phase 8 parts must not expose answer keys before submission, calculate official 
 - Report: `docs/PHASE_9_RELEASE_VERIFICATION_REPORT.md`.
 
 Phase 9 implementation is merged and its exact-head CI/Android artifact passed. Phase acceptance remains incomplete until hosted smoke passes against configured deployment URLs and physical-device accessibility/performance checks are recorded. Do not claim TalkBack, device startup, cold-start, memory, or frame-rate results from browser CI.
+
+
+## Animated Learning Engine — eight implementation orders
+
+**Product invariant:** ArcTester lessons are not prerecorded videos. A published lesson is a versioned, validated JSON package (manifest, script metadata, scene definitions, animation timelines, interactions and asset references). The web and mobile clients fetch the active package and dynamically render it locally with the shared deterministic lesson/animation runtime. Audio and visual assets are optional package resources; they do not turn the lesson into a video.
+
+**Architecture invariant:** Admin visual editors and Admin MCP are two authoring interfaces over the same domain services, schemas, validators, draft storage, preview runtime and publication pipeline. MCP must be able to create and edit animations, lessons, scenes, timeline actions, interactions and asset references; all MCP-created drafts must be editable in the visual workspace. No parallel AI-only renderer or lesson format.
+
+1. **Finish existing editor and foundation fixes:** verify the current Google Drive admin file manager, dark/light theme behavior, responsive layout, upload/read/save/rename/move/trash flows and auth boundaries. Audit existing Lesson Studio, lesson draft APIs, package schema, asset storage and PR #249 work before adding duplicate abstractions. Establish shared versioned animation/lesson document contracts and migration policy.
+2. **Animations Engine core:** evolve the current deterministic timeline into a reusable runtime with scene clock, seek/pause/resume, keyframes, tracks/layers, easing, sequencing, supported transforms/effects, reduced-motion behavior and deterministic replay. Keep declarative JSON only; no executable scripts. Add typed Admin MCP tools for creating, editing, validating and saving the same animation documents.
+3. **Visual Animation Editor:** build timeline/scene/layer authoring, keyframe and cue editing, object/property inspector, reusable components, preview controls and autosave/undo-redo/revision history. Editor and MCP must round-trip the same document without data loss.
+4. **Lessons Engine:** define and validate the versioned lesson JSON package (objectives, sections, scenes, script/narration metadata, visual composition, timeline, transitions, captions, interactions and asset references). Build scene composition, ordering, templates, draft editing, validation, preview, versioning and publishing. Add MCP tools for lesson and scene creation/editing/duplication/reordering using the same APIs.
+5. **Interactive lesson components:** reusable checkpoints, MCQ/multi-select, true/false, fill-in, matching, ordering, prediction/trace and feedback/hints/retry. Keep answer evaluation, progress and mastery server-authoritative. MCP can author these components but cannot bypass validation or approval.
+6. **Asset and audio pipeline:** shared asset registry and picker; source/license/attribution/alt metadata; uploads and reusable SVG/diagram/media assets; scene-level narration/audio and caption alignment; local authoring/generation workflow. Add MCP asset search/attach and validation tools. Production playback consumes finalized assets only; no student-time LLM/TTS inference.
+7. **Web/mobile runtime and offline integration:** dynamically load JSON packages and render them client-side on web and Expo using shared schemas and equivalent behavior; synchronize scene clock, audio, captions, accessibility and reduced motion; lazy-load/cache assets; offline package download and progress sync; low-end Android profiling. No conversion to prerecorded lesson videos.
+8. **Testing, optimization, MCP completion and production release:** exact-head CI, schema/property/integration/visual tests, security and permission tests for MCP, package integrity and rollback tests, real-account publish/playback checks, accessibility and physical-device performance. Verify Vercel frontend and Render API production deployments separately. Report verified results and remaining manual checks; never claim deployment or device acceptance without evidence.
+
+### Admin MCP capability checklist (delivered incrementally with the eight orders)
+
+- Animation: create, inspect, edit, duplicate, add/reorder scenes and layers, author timeline tracks/keyframes/actions, validate and preview.
+- Lessons: create, inspect, edit, duplicate, set objectives/sections, add/reorder scenes, attach animations and assets, author checkpoints/interactions and validate.
+- Assets: search, inspect metadata/licenses, upload/attach/replace references within authorization boundaries.
+- Workflow: save drafts, inspect validation errors, request review, publish only through authorized approval, inspect immutable versions and request rollback.
+- Diagnostics: inspect package/schema errors, missing assets, timeline conflicts and playback compatibility.
+- Safety: typed tools only; shared server-side validation/auth/audit; no arbitrary code execution; destructive actions and publication follow confirmation/approval rules. AI-generated content remains draft until reviewed.
+
+### Delivery rules
+
+- Continue from the existing PR #249 implementation; audit its exact head and tests before extending it. Do not replace working package-first playback or create a parallel player.
+- Keep PR-based delivery, exact-head green CI before merge, and report the exact commit tested.
+- Keep Vercel as frontend and Render as API hosting; do not introduce Railway-hosted editors.
+- Published packages and their referenced objects are immutable. Editing creates a new draft/version; rollback changes the catalog pointer.
+- Keep Google Drive private and accessed through authenticated API routes; never expose public Drive links or credentials.
+- Every milestone reports implementation evidence, CI status, NOT VERIFIED items and user-only manual checks.

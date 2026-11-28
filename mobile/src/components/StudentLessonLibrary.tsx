@@ -3,28 +3,37 @@ import { ActivityIndicator, Animated, Easing, StyleSheet, Text, TouchableOpacity
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { getLocalValue, setLocalValue } from "../localSettings";
-import { clampSceneIndex, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getSceneAnimationState, type PublishedLesson } from "../lessonPlayer";
+import { canAdvanceLessonScene, clampSceneIndex, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getSceneAnimationState, type PublishedLesson } from "../lessonPlayer";
 import { mobilePalette, radius, spacing, typeScale } from "../design/tokens";
 
+export type PublishedLessonSummary = {
+  id: string; title: string; subject: string; topic: string; updatedAt: string;
+  package: { versionId: string; version: number; schemaVersion: number; manifestSha256: string } | null;
+};
 type Props = {
   darkMode: boolean;
   reduceMotion: boolean;
   userId: number;
   apiBaseUrl: string;
   authToken: string | null;
-  loadLessons: () => Promise<PublishedLesson[]>;
+  loadLessons: () => Promise<PublishedLessonSummary[]>;
+  loadLesson: (summary: PublishedLessonSummary) => Promise<PublishedLesson>;
 };
 
 const progressKey = (userId: number, lessonId: string) => `arctester-generated-lesson-progress:${userId}:${lessonId}`;
 
-export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, apiBaseUrl, authToken, loadLessons }: Props) {
-  const [lessons, setLessons] = useState<PublishedLesson[]>([]);
+export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, apiBaseUrl, authToken, loadLessons, loadLesson }: Props) {
+  const [lessons, setLessons] = useState<PublishedLessonSummary[]>([]);
   const [activeLesson, setActiveLesson] = useState<PublishedLesson | null>(null);
   const [sceneIndex, setSceneIndex] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [openingLessonId, setOpeningLessonId] = useState("");
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState("");
   const [completed, setCompleted] = useState(false);
+  const [interactionSelection, setInteractionSelection] = useState<number[]>([]);
+  const [interactionAttempts, setInteractionAttempts] = useState(0);
+  const [interactionFeedback, setInteractionFeedback] = useState<{ correct: boolean; canRetry: boolean; hint: string; explanation: string } | null>(null);
   const [showNotes, setShowNotes] = useState(false);
   const [voiceLoading, setVoiceLoading] = useState(false);
   const [voiceSceneKey, setVoiceSceneKey] = useState("");
@@ -34,7 +43,9 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
   const audioPlayer = useAudioPlayer(null, { downloadFirst: true });
   const audioStatus = useAudioPlayerStatus(audioPlayer);
   const loadLessonsRef = useRef(loadLessons);
+  const loadLessonRef = useRef(loadLesson);
   loadLessonsRef.current = loadLessons;
+  loadLessonRef.current = loadLesson;
   const palette = darkMode ? mobilePalette.dark : mobilePalette.light;
   const sceneProgress = useRef(new Animated.Value(0)).current;
   const sceneCount = activeLesson?.storyboard.scenes.length ?? 0;
@@ -72,6 +83,9 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     setVoiceError("");
     timelineRef.current = 0;
     setTimelineMs(0);
+    setInteractionSelection([]);
+    setInteractionAttempts(0);
+    setInteractionFeedback(null);
   }, [activeLesson?.id, safeIndex, audioPlayer]);
 
   useEffect(() => {
@@ -97,12 +111,13 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
       if (nextTime >= scene.durationMs) {
         clearInterval(timer);
         setPlaying(false);
+        if (!canAdvanceLessonScene(!!scene.interaction, interactionFeedback)) return;
         if (safeIndex >= sceneCount - 1) setCompleted(true);
         else setSceneIndex((current) => clampSceneIndex(current + 1, sceneCount));
       }
     }, 40);
     return () => clearInterval(timer);
-  }, [playing, activeLesson?.id, safeIndex, scene?.durationMs, sceneCount, voiceSceneKey, audioStatus.isLoaded, audioStatus.playing, audioSceneKey]);
+  }, [playing, activeLesson?.id, safeIndex, scene?.durationMs, sceneCount, scene?.interaction, interactionFeedback, voiceSceneKey, audioStatus.isLoaded, audioStatus.playing, audioSceneKey]);
 
   useEffect(() => {
     if (voiceSceneKey !== audioSceneKey || !audioStatus.isLoaded || !Number.isFinite(audioStatus.currentTime)) return;
@@ -116,21 +131,29 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     void setLocalValue(progressKey(userId, activeLesson.id), JSON.stringify({ sceneIndex: safeIndex, completed }));
   }, [activeLesson?.id, safeIndex, completed, userId]);
 
-  const openLesson = async (lesson: PublishedLesson) => {
+  const openLesson = async (summary: PublishedLessonSummary) => {
     setError("");
     setCompleted(false);
-    let savedIndex = 0;
+    setOpeningLessonId(summary.id);
     try {
-      const raw = await getLocalValue(progressKey(userId, lesson.id));
-      if (raw) {
-        const saved = JSON.parse(raw) as { sceneIndex?: unknown; completed?: unknown };
-        if (typeof saved.sceneIndex === "number") savedIndex = clampSceneIndex(saved.sceneIndex, lesson.storyboard.scenes.length);
-        setCompleted(saved.completed === true);
-      }
-    } catch { /* A bad local progress record should not block the lesson. */ }
-    setActiveLesson(lesson);
-    setSceneIndex(savedIndex);
-    setPlaying(false);
+      const lesson = await loadLessonRef.current(summary);
+      let savedIndex = 0;
+      try {
+        const raw = await getLocalValue(progressKey(userId, lesson.id));
+        if (raw) {
+          const saved = JSON.parse(raw) as { sceneIndex?: unknown; completed?: unknown };
+          if (typeof saved.sceneIndex === "number") savedIndex = clampSceneIndex(saved.sceneIndex, lesson.storyboard.scenes.length);
+          setCompleted(saved.completed === true);
+        }
+      } catch { /* A bad local progress record should not block the lesson. */ }
+      setActiveLesson(lesson);
+      setSceneIndex(savedIndex);
+      setPlaying(false);
+    } catch (cause) {
+      setError((cause as Error).message || "Could not open this lesson.");
+    } finally {
+      setOpeningLessonId("");
+    }
   };
 
   const closeLesson = () => {
@@ -167,7 +190,20 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     }
   };
 
+  const submitLessonInteraction = () => {
+    const interaction = scene?.interaction;
+    if (!interaction || interactionFeedback?.correct) return;
+    const attempt = interactionAttempts + 1;
+    const selected = interaction.type === "ordering" ? interactionSelection : [...interactionSelection].sort((a, b) => a - b);
+    const expected = interaction.type === "ordering" ? interaction.correctOptionIndices : [...interaction.correctOptionIndices].sort((a, b) => a - b);
+    const correct = selected.length === expected.length && selected.every((value, index) => value === expected[index]);
+    const remaining = Math.max(0, (interaction.maxAttempts ?? 3) - attempt);
+    setInteractionAttempts(attempt);
+    setInteractionFeedback({ correct, canRetry: !correct && interaction.allowRetry !== false && remaining > 0, hint: !correct ? interaction.hint ?? "" : "", explanation: interaction.explanation });
+  };
+
   const nextScene = () => {
+    if (!canAdvanceLessonScene(!!scene?.interaction, interactionFeedback)) return;
     if (safeIndex >= sceneCount - 1) {
       setPlaying(false);
       setCompleted(true);
@@ -216,8 +252,10 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
                 {scene.visual.items.map((item, index) => {
                   const visible = animationState?.visibleItems.has(index) ?? true;
                   const highlighted = animationState?.highlightedItems.has(index) ?? false;
+                  const motion = animationState?.itemMotion[index];
+                  const visualOpacity = (visible ? 1 : 0) * (motion?.opacity ?? 1);
                   return (
-                    <Animated.View key={`${item}-${index}`} accessibilityElementsHidden={!visible} importantForAccessibility={visible ? "auto" : "no-hide-descendants"} style={[styles.diagramNode, { opacity: visible ? 1 : 0, backgroundColor: highlighted ? palette.primarySoft : palette.surface, borderColor: highlighted ? palette.primary : palette.border }]}>
+                    <Animated.View key={`${item}-${index}`} accessibilityElementsHidden={!visible || visualOpacity < 0.05} importantForAccessibility={visible && visualOpacity >= 0.05 ? "auto" : "no-hide-descendants"} style={[styles.diagramNode, { opacity: visualOpacity, transform: [{ translateX: motion?.x ?? 0 }, { translateY: motion?.y ?? 0 }, { scale: motion?.scale ?? 1 }, { rotate: `${motion?.rotationDeg ?? 0}deg` }], backgroundColor: highlighted ? palette.primarySoft : palette.surface, borderColor: highlighted ? palette.primary : palette.border }]}>
                       <Text style={[styles.diagramNodeText, { color: palette.text }]}>{item}</Text>
                     </Animated.View>
                   );
@@ -241,7 +279,31 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
             <Text style={[styles.voiceButtonText, { color: palette.text }]}>{voiceLoading || audioStatus.isBuffering ? "Loading narration…" : audioStatus.playing && voiceSceneKey === `${activeLesson.id}:${safeIndex}` ? "Pause narration" : voiceSceneKey === `${activeLesson.id}:${safeIndex}` && audioStatus.didJustFinish ? "Replay narration" : "Listen to narration"}</Text>
           </TouchableOpacity>
           {voiceError ? <Text style={[styles.voiceError, { color: palette.danger }]}>{voiceError}</Text> : null}
-          {scene.sceneType === "checkpoint" ? <View style={[styles.checkpoint, { backgroundColor: palette.successSoft }]}><MaterialCommunityIcons name="check-circle" size={20} color={palette.success} /><Text style={[styles.checkpointText, { color: palette.text }]}>{completed ? "Lesson completed. You can replay or return to the library." : "Pause and recall the key idea before finishing."}</Text></View> : null}
+          {scene.sceneType === "checkpoint" ? <View style={[styles.checkpoint, { backgroundColor: palette.successSoft }]}>
+            {scene.interaction ? <View style={{ flex: 1, gap: spacing["2"] }}>
+              <Text style={[styles.checkpointText, { color: palette.text }]}>{scene.interaction.prompt}</Text>
+              <Text style={[styles.progressLabel, { color: palette.muted }]}>Attempt {Math.min(interactionAttempts + (interactionFeedback ? 0 : 1), scene.interaction.maxAttempts ?? 3)} of {scene.interaction.maxAttempts ?? 3}</Text>
+              {scene.interaction.options.map((option, index) => {
+                const selected = interactionSelection.includes(index);
+                return <TouchableOpacity key={index} accessibilityRole="button" accessibilityState={{ selected }} disabled={!!interactionFeedback && !interactionFeedback.canRetry} onPress={() => {
+                  setInteractionFeedback(null);
+                  setInteractionSelection(current => {
+                    if (scene.interaction?.type === "ordering" || scene.interaction?.type === "multiple_choice") return current.includes(index) ? current.filter(value => value !== index) : [...current, index];
+                    return [index];
+                  });
+                }} style={{ borderWidth: 1, borderColor: selected ? palette.primary : palette.border, backgroundColor: selected ? palette.primarySoft : palette.surface, padding: spacing["3"], borderRadius: radius.md }}>
+                  <Text style={[styles.checkpointText, { color: selected ? palette.primary : palette.text }]}>{scene.interaction?.type === "ordering" && selected ? (interactionSelection.indexOf(index) + 1) + ". " : ""}{option}</Text>
+                </TouchableOpacity>;
+              })}
+              {scene.interaction.type === "ordering" ? <Text style={[styles.progressLabel, { color: palette.muted }]}>Tap in the correct order. Tap again to remove.</Text> : null}
+              {!interactionFeedback ? <TouchableOpacity disabled={interactionSelection.length === 0} onPress={submitLessonInteraction} style={[styles.voiceButton, { backgroundColor: palette.primary, borderColor: palette.primary, opacity: interactionSelection.length === 0 ? 0.5 : 1 }]}><Text style={[styles.voiceButtonText, { color: palette.onPrimary }]}>Check answer</Text></TouchableOpacity> : <View style={{ gap: spacing["2"] }}>
+                <Text style={[styles.checkpointText, { color: interactionFeedback.correct ? palette.success : palette.danger }]}>{interactionFeedback.correct ? "Correct!" : "Not quite."}</Text>
+                {interactionFeedback.hint ? <Text style={[styles.checkpointText, { color: palette.text }]}>Hint: {interactionFeedback.hint}</Text> : null}
+                <Text style={[styles.checkpointText, { color: palette.text }]}>{interactionFeedback.explanation}</Text>
+                {interactionFeedback.canRetry ? <TouchableOpacity onPress={() => { setInteractionSelection([]); setInteractionFeedback(null); }} style={[styles.voiceButton, { borderColor: palette.border }]}><Text style={[styles.voiceButtonText, { color: palette.text }]}>Try again</Text></TouchableOpacity> : null}
+              </View>}
+            </View> : <><MaterialCommunityIcons name="check-circle" size={20} color={palette.success} /><Text style={[styles.checkpointText, { color: palette.text }]}>{completed ? "Lesson completed. You can replay or return to the library." : "Pause and recall the key idea before finishing."}</Text></>}
+          </View> : null}
         </Animated.View>
         <TouchableOpacity onPress={() => setShowNotes((value) => !value)} accessibilityRole="button" accessibilityState={{ expanded: showNotes }} style={[styles.notesToggle, { borderColor: palette.border }]}>
           <Text style={[styles.controlText, { color: palette.text }]}>{showNotes ? "Hide lesson notes" : "Read lesson notes"}</Text>
@@ -259,7 +321,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
         <View style={styles.playerControls}>
           <TouchableOpacity onPress={previousScene} disabled={safeIndex === 0} accessibilityRole="button" accessibilityLabel="Previous scene" style={[styles.controlButton, { borderColor: palette.border, opacity: safeIndex === 0 ? 0.35 : 1 }]}><MaterialCommunityIcons name="chevron-left" size={25} color={palette.text} /><Text style={[styles.controlText, { color: palette.text }]}>Back</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => { if (completed && safeIndex === sceneCount - 1) { setCompleted(false); setSceneIndex(0); } setPlaying((value) => !value); }} accessibilityRole="button" accessibilityLabel={playing ? "Pause lesson" : "Play lesson"} style={[styles.playButton, { backgroundColor: palette.primary }]}><MaterialCommunityIcons name={playing ? "pause" : "play"} size={22} color={palette.onPrimary} /><Text style={[styles.playText, { color: palette.onPrimary }]}>{playing ? "Pause" : completed ? "Replay" : "Play"}</Text></TouchableOpacity>
-          <TouchableOpacity onPress={nextScene} accessibilityRole="button" accessibilityLabel={safeIndex === sceneCount - 1 ? "Finish lesson" : "Next scene"} style={[styles.controlButton, { borderColor: palette.border }]}><Text style={[styles.controlText, { color: palette.text }]}>{safeIndex === sceneCount - 1 ? "Finish" : "Next"}</Text><MaterialCommunityIcons name="chevron-right" size={25} color={palette.text} /></TouchableOpacity>
+          <TouchableOpacity onPress={nextScene} disabled={!canAdvanceLessonScene(!!scene.interaction, interactionFeedback)} accessibilityRole="button" accessibilityLabel={safeIndex === sceneCount - 1 ? "Finish lesson" : "Next scene"} style={[styles.controlButton, { borderColor: palette.border, opacity: scene.interaction && interactionFeedback?.correct !== true ? 0.4 : 1 }]}><Text style={[styles.controlText, { color: palette.text }]}>{safeIndex === sceneCount - 1 ? "Finish" : "Next"}</Text><MaterialCommunityIcons name="chevron-right" size={25} color={palette.text} /></TouchableOpacity>
         </View>
       </View>
     );
@@ -275,7 +337,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
         </View>
         <TouchableOpacity onPress={() => void refresh()} disabled={loading} accessibilityRole="button" accessibilityLabel="Refresh published lessons"><MaterialCommunityIcons name="refresh" size={21} color={palette.primary} /></TouchableOpacity>
       </View>
-      {loading ? <ActivityIndicator color={palette.primary} style={{ marginVertical: 16 }} /> : error ? <Text style={[styles.emptyText, { color: palette.danger }]}>{error}</Text> : lessons.length === 0 ? <Text style={[styles.emptyText, { color: palette.muted }]}>No published animated lessons yet. New lessons appear here after an admin publishes them.</Text> : lessons.map((lesson) => <TouchableOpacity key={lesson.id} onPress={() => void openLesson(lesson)} accessibilityRole="button" style={[styles.lessonRow, { borderColor: palette.border }]}><View style={{ flex: 1 }}><Text style={[styles.lessonTitle, { color: palette.text }]}>{lesson.title}</Text><Text style={[styles.lessonMeta, { color: palette.muted }]}>{lesson.subject} · {lesson.topic} · {lesson.storyboard.scenes.length} scenes</Text></View><MaterialCommunityIcons name="play-circle" size={28} color={palette.primary} /></TouchableOpacity>)}
+      {loading ? <ActivityIndicator color={palette.primary} style={{ marginVertical: 16 }} /> : error ? <Text style={[styles.emptyText, { color: palette.danger }]}>{error}</Text> : lessons.length === 0 ? <Text style={[styles.emptyText, { color: palette.muted }]}>No published animated lessons yet. New lessons appear here after an admin publishes them.</Text> : lessons.map((lesson) => <TouchableOpacity key={lesson.id} disabled={openingLessonId === lesson.id} onPress={() => void openLesson(lesson)} accessibilityRole="button" accessibilityLabel={openingLessonId === lesson.id ? "Loading lesson " + lesson.title : "Open lesson " + lesson.title} style={[styles.lessonRow, { borderColor: palette.border, opacity: openingLessonId === lesson.id ? 0.65 : 1 }]}><View style={{ flex: 1 }}><Text style={[styles.lessonTitle, { color: palette.text }]}>{lesson.title}</Text><Text style={[styles.lessonMeta, { color: palette.muted }]}>{lesson.subject} · {lesson.topic} · {lesson.package ? "Version " + lesson.package.version : "Legacy lesson"}</Text></View><MaterialCommunityIcons name="play-circle" size={28} color={palette.primary} /></TouchableOpacity>)}
     </View>
   );
 }

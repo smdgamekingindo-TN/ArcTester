@@ -8,6 +8,7 @@ import {
   sha256Hex,
 } from "./lessonPackage.js";
 import { GoogleDriveObjectStorage, GoogleDriveStorageError, getDriveConnection } from "./googleDriveStorage.js";
+import { LessonSceneSchema } from "./lessonGeneration.js";
 import { isContentAudienceVisible, type ContentAudience } from "./contentAudience.js";
 
 const Identifier = /^[A-Za-z0-9_-]{1,64}$/;
@@ -80,8 +81,64 @@ export async function loadVerifiedManifest(
   return { version, manifest, bytes: object.bytes };
 }
 
+export async function loadVerifiedLessonScenes(
+  db: PrismaClient,
+  lessonId: string,
+  versionId: string,
+  storage: LessonPackageReadStorage,
+) {
+  const loaded = await loadVerifiedManifest(db, lessonId, versionId, storage);
+  if (!loaded) return null;
+  const scenes = await Promise.all(loaded.manifest.scenes.map(async (descriptor) => {
+    const record = await db.lessonVersionAsset.findUnique({
+      where: { lessonVersionId_assetId: { lessonVersionId: loaded.version.id, assetId: descriptor.sceneId } },
+      select: { objectKey: true, mimeType: true, sizeBytes: true, sha256: true },
+    });
+    if (!record || record.objectKey !== descriptor.objectKey || record.mimeType !== "application/json" ||
+      record.sizeBytes !== descriptor.sizeBytes || record.sha256 !== descriptor.sha256) {
+      throw new Error("Published lesson scene is missing from its active version.");
+    }
+    assertLessonPackageObjectKey(lessonId, versionId, descriptor.objectKey);
+    const object = await storage.getObject(descriptor.objectKey);
+    if (object.bytes.byteLength !== descriptor.sizeBytes || sha256Hex(object.bytes) !== descriptor.sha256) {
+      throw new Error("Published lesson scene failed its integrity check.");
+    }
+    const scene = LessonSceneSchema.parse(JSON.parse(new TextDecoder().decode(object.bytes)) as unknown);
+    if (scene.durationMs !== descriptor.durationMs) throw new Error("Published lesson scene duration does not match its manifest.");
+    return { sceneId: descriptor.sceneId, position: descriptor.position, scene };
+  }));
+  return { manifest: loaded.manifest, scenes };
+}
+
 export function lessonCatalogRouter(db: PrismaClient): Router {
   const router = Router();
+
+  router.get("/lessons/:id/versions/:versionId/package", requireAuth, async (req: AuthedRequest, res, next) => {
+    try {
+      const account = await db.user.findUnique({ where: { id: req.user!.id }, select: { id: true, role: true, collegeCode: true, collegeName: true, branchCode: true, branchName: true } });
+      if (account?.role !== "STUDENT") return res.status(403).json({ error: "Published lessons are available to student accounts." });
+      const { id: lessonId, versionId } = req.params;
+      if (!lessonId || !Identifier.test(lessonId) || !versionId || !Identifier.test(versionId)) {
+        return res.status(400).json({ error: "Lesson or version ID is invalid." });
+      }
+      const lesson = await getActiveLessonVersion(db, lessonId, versionId);
+      if (!lesson || !isContentAudienceVisible(lesson as ContentAudience, account)) return res.status(404).json({ error: "Published lesson package was not found." });
+      if (!(await getDriveConnection(db))) return res.status(503).json({ error: "Versioned lesson package delivery is not connected to Google Drive." });
+      const storage = new GoogleDriveObjectStorage(db);
+      const result = await loadVerifiedLessonScenes(db, lessonId, versionId, storage);
+      if (!result) return res.status(404).json({ error: "Published lesson package was not found." });
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.setHeader("Cache-Control", "private, max-age=300");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      return res.json(result);
+    } catch (error) {
+      if (error instanceof GoogleDriveStorageError) return res.status(error.statusCode === 404 ? 502 : 503).json({ error: "Published lesson package is temporarily unavailable." });
+      if (error instanceof Error && /integrity|missing from its active version|duration does not match/i.test(error.message)) {
+        return res.status(502).json({ error: "Published lesson package failed integrity validation." });
+      }
+      return next(error);
+    }
+  });
 
   router.get("/lessons/:id/versions/:versionId/manifest", requireAuth, async (req: AuthedRequest, res, next) => {
     try {

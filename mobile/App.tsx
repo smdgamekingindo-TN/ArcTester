@@ -27,6 +27,8 @@ import StudentAiPracticeTests from "./src/StudentAiPracticeTests";
 import StudentPracticeSetCreator from "./src/StudentPracticeSetCreator";
 import StudentSecurityCenter from "./src/StudentSecurityCenter";
 import StudentConceptLibrary from "./src/StudentConceptLibrary";
+import StudentLessonLibrary from "./src/components/StudentLessonLibrary";
+import type { LessonScene, PublishedLesson } from "./src/lessonPlayer";
 import { clearOfflineLearningPackage, getOfflineLearningPackage, saveOfflineLearningPackage, type OfflineLearningPackage } from "./src/learningStore";
 import OfflinePracticeLibrary from "./src/OfflinePracticeLibrary";
 import { mobilePalette, radius, spacing, typeScale } from "./src/design/tokens";
@@ -50,6 +52,18 @@ const API_URL = (() => {
 type User = { id: number; email: string; role: "ADMIN" | "STUDENT"; fullName?: string | null; collegeName?: string | null; collegeCode?: string | null; postalPin?: string | null; branchName?: string | null; branchCode?: string | null; registrationNumber?: string | null };
 type GamificationSnapshot = { totalXp: number; xpBalance: number; currentStreak: number; longestStreak: number; dailyGoalXp: number; streakFreezeInventory: number; level: number; xpIntoLevel: number; xpToNextLevel: number; today: { xpEarned: number; goalReachedAt: string | null } | null; week: { date: string; xpEarned: number; goalReached: boolean; freezeUsed: boolean }[]; dailyChallengeCompleted: boolean };
 type Bank = { total: number; practiceTotal?: number; subjects: { subject: string; count: number; practiceCount?: number; topics?: { topic: string; count: number; practiceCount?: number }[] }[] };
+type LessonSummary = {
+  id: string; title: string; subject: string; topic: string; updatedAt: string;
+  package: { versionId: string; version: number; schemaVersion: number; manifestSha256: string } | null;
+};
+type LessonPackageManifest = {
+  packageSchemaVersion: number; lessonId: string; versionId: string;
+  scenes: { sceneId: string; position: number; durationMs: number }[];
+};
+type LessonPackagePayload = {
+  manifest: LessonPackageManifest;
+  scenes: { sceneId: string; position: number; scene: LessonScene }[];
+};
 type Announcement = {
   id: string;
   title: string;
@@ -362,6 +376,37 @@ export default function App() {
     if (!response.ok) throw new ApiRequestError(response.status >= 500 ? "ArcTester couldn\u0027t complete this request right now. Please try again." : (typeof body.error === "string" ? body.error : "The server request failed."), response.status);
     return body as T;
   }
+
+  async function loadLessonCatalog(): Promise<LessonSummary[]> {
+    const catalog = await api<{ ok: boolean; lessons: LessonSummary[] }>("/lessons");
+    return catalog.lessons ?? [];
+  }
+
+  async function loadPublishedLesson(summary: LessonSummary): Promise<PublishedLesson> {
+    const packageInfo = summary.package;
+    if (!packageInfo) {
+      const legacy = await api<{ ok: boolean; lesson: PublishedLesson }>("/lessons/" + encodeURIComponent(summary.id));
+      return legacy.lesson;
+    }
+    const scriptPath = "/lessons/" + encodeURIComponent(summary.id) + "/script";
+    const packagePath = "/lessons/" + encodeURIComponent(summary.id) + "/versions/" + encodeURIComponent(packageInfo.versionId) + "/package";
+    const [scriptResult, packageResult] = await Promise.all([
+      api<{ ok: boolean; script: PublishedLesson["script"] }>(scriptPath),
+      api<LessonPackagePayload>(packagePath),
+    ]);
+    const manifest = packageResult.manifest;
+    if (manifest.lessonId !== summary.id || manifest.versionId !== packageInfo.versionId || manifest.packageSchemaVersion !== packageInfo.schemaVersion || !Array.isArray(manifest.scenes) || manifest.scenes.length === 0 || !Array.isArray(packageResult.scenes) || packageResult.scenes.length !== manifest.scenes.length) {
+      throw new Error("Published lesson package metadata is invalid.");
+    }
+    const orderedScenes = [...packageResult.scenes].sort((a, b) => a.position - b.position);
+    const scenes = orderedScenes.map((entry) => {
+      const descriptor = manifest.scenes.find((item) => item.sceneId === entry.sceneId && item.position === entry.position);
+      if (!descriptor || entry.scene.durationMs !== descriptor.durationMs) throw new Error("A published lesson scene failed validation.");
+      return entry.scene;
+    });
+    return { id: summary.id, title: summary.title, subject: summary.subject, topic: summary.topic, script: scriptResult.script, storyboard: { scenes } };
+  }
+
   async function refreshGamification() {
     if (!user || !token) return;
     try {
@@ -1526,7 +1571,7 @@ export default function App() {
               <StudentAiPracticeTests key={savedPracticeRefresh} api={api} darkMode={darkMode} disabled={busy || checkingPracticeRecovery || hasSavedPracticeAttempt} />
             </>
  ) : activeTab === "learn" ? (
-          <Animated.View style={animatedEntrance(entrance)}><StudentConceptLibrary api={api} darkMode={darkMode} /></Animated.View>
+          <Animated.View style={[animatedEntrance(entrance), { gap: spacing["4"] }]}><StudentConceptLibrary api={api} darkMode={darkMode} /><StudentLessonLibrary darkMode={darkMode} reduceMotion={reduceMotion} userId={user?.id ?? 0} apiBaseUrl={API_URL} authToken={token} loadLessons={loadLessonCatalog} loadLesson={loadPublishedLesson} /></Animated.View>
  ) : activeTab === "settings" ? (
           <Animated.View style={[styles.card, animatedEntrance(entrance), darkMode && { backgroundColor: "#172235", borderColor: "#26364d" }]}>
             <Text style={[styles.heading, darkMode && { color: "#f1f5f9" }]}>Settings</Text>

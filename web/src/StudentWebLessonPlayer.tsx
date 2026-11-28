@@ -4,9 +4,15 @@ import { getSceneAnimationState } from "./lessonAnimation";
 
 type TimelineAction = {
   atMs: number;
-  action: "reveal_item" | "highlight_item" | "reveal_step" | "emphasize_text";
+  action: "reveal_item" | "highlight_item" | "reveal_step" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item";
   targetIndex?: number;
   durationMs?: number;
+  easing?: "linear" | "ease_in" | "ease_out" | "ease_in_out";
+  x?: number;
+  y?: number;
+  scale?: number;
+  rotationDeg?: number;
+  opacity?: number;
 };
 type Scene = {
   sceneType: "title_card" | "text_reveal" | "diagram" | "equation" | "step_sequence" | "checkpoint";
@@ -16,21 +22,36 @@ type Scene = {
   durationMs: number;
   visual: { label: string; items: string[]; connections: { from: string; to: string; label: string }[]; equation: string; steps: string[] };
   timeline?: TimelineAction[];
+  interaction?: { type: "single_choice" | "multiple_choice" | "true_false" | "ordering" | "predict_next_state"; prompt: string; options: string[]; correctOptionIndices: number[]; explanation: string; hint?: string; allowRetry?: boolean; maxAttempts?: number };
 };
+type LessonScript = { title: string; learningObjectives: string[]; sections: { heading: string; explanation: string; example: string; teacherCue: string }[]; keyTakeaways: string[]; groundingNotes: string[] };
 type Lesson = {
   id: string;
   title: string;
   subject: string;
   topic: string;
-  script: { title: string; learningObjectives: string[]; sections: { heading: string; explanation: string; example: string; teacherCue: string }[]; keyTakeaways: string[]; groundingNotes: string[] };
+  script: LessonScript;
   storyboard: { scenes: Scene[] };
+};
+type LessonSummary = {
+  id: string; title: string; subject: string; topic: string; updatedAt: string;
+  package: { versionId: string; version: number; schemaVersion: number; manifestSha256: string } | null;
+};
+type LessonManifest = {
+  packageSchemaVersion: number; lessonId: string; versionId: string;
+  scenes: { sceneId: string; position: number; durationMs: number }[];
+};
+type LessonPackagePayload = {
+  manifest: LessonManifest;
+  scenes: { sceneId: string; position: number; scene: Scene }[];
 };
 
 export default function StudentWebLessonPlayer() {
-  const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [lessons, setLessons] = useState<LessonSummary[]>([]);
   const [active, setActive] = useState<Lesson | null>(null);
   const [sceneIndex, setSceneIndex] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [openingLessonId, setOpeningLessonId] = useState("");
   const [error, setError] = useState("");
   const [showNotes, setShowNotes] = useState(false);
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
@@ -39,6 +60,9 @@ export default function StudentWebLessonPlayer() {
   const [timelineMs, setTimelineMs] = useState(0);
   const [animationPlaying, setAnimationPlaying] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [interactionSelection, setInteractionSelection] = useState<number[]>([]);
+  const [interactionAttempts, setInteractionAttempts] = useState(0);
+  const [interactionFeedback, setInteractionFeedback] = useState<{ correct: boolean; canRetry: boolean; hint: string; explanation: string } | null>(null);
   const animationBaseRef = useRef(0);
   const [subjectFilter, setSubjectFilter] = useState("all");
   const [query, setQuery] = useState("");
@@ -48,7 +72,7 @@ export default function StudentWebLessonPlayer() {
     setLoading(true);
     setError("");
     try {
-      const result = await request<{ ok: boolean; lessons: Lesson[] }>("/lessons");
+      const result = await request<{ ok: boolean; lessons: LessonSummary[] }>("/lessons");
       setLessons(Array.isArray(result.lessons) ? result.lessons : []);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load published lessons.");
@@ -76,6 +100,9 @@ export default function StudentWebLessonPlayer() {
     setTimelineMs(0);
     animationBaseRef.current = 0;
     setAnimationPlaying(false);
+    setInteractionSelection([]);
+    setInteractionAttempts(0);
+    setInteractionFeedback(null);
   }, [active?.id, sceneIndex]);
 
   useEffect(() => {
@@ -106,11 +133,45 @@ export default function StudentWebLessonPlayer() {
   const scene = active?.storyboard.scenes[sceneIndex] ?? null;
   const duration = active ? active.storyboard.scenes.reduce((sum, item) => sum + Math.max(0, item.durationMs), 0) : 0;
   const elapsed = active ? active.storyboard.scenes.slice(0, sceneIndex).reduce((sum, item) => sum + Math.max(0, item.durationMs), 0) : 0;
-  const progress = duration > 0 ? Math.round((elapsed + (scene?.durationMs ?? 0)) / duration * 100) : 0;
+  const progress = duration > 0 ? Math.round((elapsed + timelineMs) / duration * 100) : 0;
   const animationState = scene ? getSceneAnimationState(scene, timelineMs, reducedMotion) : null;
 
   const close = () => { audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); setActive(null); setSceneIndex(0); setShowNotes(false); setAudioError(""); };
-  const chooseLesson = (lesson: Lesson) => { audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); setActive(lesson); setSceneIndex(0); setShowNotes(false); setAudioError(""); };
+  const chooseLesson = async (summary: LessonSummary) => {
+    setOpeningLessonId(summary.id);
+    setError("");
+    audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); animationBaseRef.current = 0; setShowNotes(false); setAudioError("");
+    try {
+      let lesson: Lesson;
+      if (summary.package) {
+        const packagePath = `/lessons/${encodeURIComponent(summary.id)}/versions/${encodeURIComponent(summary.package.versionId)}/package`;
+        const [scriptResult, packageResult] = await Promise.all([
+          request<{ ok: boolean; script: LessonScript }>(`/lessons/${encodeURIComponent(summary.id)}/script`),
+          request<LessonPackagePayload>(packagePath),
+        ]);
+        const manifest = packageResult.manifest;
+        if (manifest.lessonId !== summary.id || manifest.versionId !== summary.package.versionId || manifest.packageSchemaVersion !== summary.package.schemaVersion || !Array.isArray(manifest.scenes) || manifest.scenes.length === 0 || !Array.isArray(packageResult.scenes) || packageResult.scenes.length !== manifest.scenes.length) {
+          throw new Error("Published lesson package metadata is invalid.");
+        }
+        const orderedScenes = [...packageResult.scenes].sort((a, b) => a.position - b.position);
+        const scenes = orderedScenes.map((entry) => {
+          const descriptor = manifest.scenes.find((item) => item.sceneId === entry.sceneId && item.position === entry.position);
+          if (!descriptor || entry.scene.durationMs !== descriptor.durationMs || entry.sceneId !== descriptor.sceneId) throw new Error("A published lesson scene failed validation.");
+          return entry.scene;
+        });
+        lesson = { id: summary.id, title: summary.title, subject: summary.subject, topic: summary.topic, script: scriptResult.script, storyboard: { scenes } };
+      } else {
+        const result = await request<{ ok: boolean; lesson: Lesson }>(`/lessons/${encodeURIComponent(summary.id)}`);
+        lesson = result.lesson;
+      }
+      setActive(lesson);
+      setSceneIndex(0);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not open this lesson.");
+    } finally {
+      setOpeningLessonId("");
+    }
+  };
   const move = (next: number) => {
     if (!active) return;
     audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); animationBaseRef.current = 0; setAudioError("");
@@ -163,6 +224,18 @@ export default function StudentWebLessonPlayer() {
     setAnimationPlaying(true);
   };
 
+  const submitLessonInteraction = () => {
+    const interaction = scene?.interaction;
+    if (!interaction || interactionFeedback?.correct) return;
+    const attempt = interactionAttempts + 1;
+    const selected = interaction.type === "ordering" ? interactionSelection : [...interactionSelection].sort((a, b) => a - b);
+    const expected = interaction.type === "ordering" ? interaction.correctOptionIndices : [...interaction.correctOptionIndices].sort((a, b) => a - b);
+    const correct = selected.length === expected.length && selected.every((value, index) => value === expected[index]);
+    const remaining = Math.max(0, (interaction.maxAttempts ?? 3) - attempt);
+    setInteractionAttempts(attempt);
+    setInteractionFeedback({ correct, canRetry: !correct && interaction.allowRetry !== false && remaining > 0, hint: !correct ? interaction.hint ?? "" : "", explanation: interaction.explanation });
+  };
+
   if (active && scene) {
     return <main className="web-lesson-player stack" aria-label="Lesson player">
       <header className="web-lesson-player-header">
@@ -179,7 +252,10 @@ export default function StudentWebLessonPlayer() {
           {scene.visual.items.map((item, index) => {
             const visible = animationState?.visibleItems.has(index) ?? true;
             const highlighted = animationState?.highlightedItems.has(index) ?? false;
-            return <div className={`web-lesson-diagram-item${visible ? "" : " is-hidden"}${highlighted ? " is-highlighted" : ""}`} key={item} aria-hidden={!visible}><span>{index + 1}</span><strong>{item}</strong></div>;
+            const motion = animationState?.itemMotion[index];
+            const visualOpacity = (visible ? 1 : 0) * (motion?.opacity ?? 1);
+            const transform = `translate(${motion?.x ?? 0}px, ${motion?.y ?? 0}px) scale(${motion?.scale ?? 1}) rotate(${motion?.rotationDeg ?? 0}deg)`;
+            return <div className={`web-lesson-diagram-item${visible ? "" : " is-hidden"}${highlighted ? " is-highlighted" : ""}`} key={item} aria-hidden={!visible || visualOpacity < 0.05} style={{ opacity: visualOpacity, transform }}><span>{index + 1}</span><strong>{item}</strong></div>;
           })}
           {scene.visual.connections.length ? <ul>{scene.visual.connections.map((connection, index) => <li key={index}>{connection.from} <span aria-hidden="true">→</span> {connection.to}{connection.label ? <small> · {connection.label}</small> : null}</li>)}</ul> : null}
         </div> : null}
@@ -188,7 +264,29 @@ export default function StudentWebLessonPlayer() {
           const visible = animationState?.visibleSteps.has(index) ?? true;
           return <li className={visible ? "" : "is-hidden"} key={index} aria-hidden={!visible}><span>{index + 1}</span>{step}</li>;
         })}</ol> : null}
-        {scene.sceneType === "checkpoint" ? <div className="notice web-lesson-checkpoint">Pause and recall the key idea before finishing this lesson.</div> : null}
+        {scene.sceneType === "checkpoint" ? <div className="notice web-lesson-checkpoint">
+          {scene.interaction ? <div className="stack" aria-label="Lesson checkpoint">
+            <strong>{scene.interaction.prompt}</strong>
+            <p className="muted">{scene.interaction.type.replace(/_/g, " ")} · Attempt {Math.min(interactionAttempts + (interactionFeedback ? 0 : 1), scene.interaction.maxAttempts ?? 3)} of {scene.interaction.maxAttempts ?? 3}</p>
+            {scene.interaction.options.map((option, index) => {
+              const selected = interactionSelection.includes(index);
+              return <button key={index} type="button" className={selected ? "primary" : "ghost"} disabled={!!interactionFeedback && !interactionFeedback.canRetry} aria-pressed={selected} onClick={() => {
+                setInteractionFeedback(null);
+                setInteractionSelection(current => {
+                  if (scene.interaction?.type === "ordering" || scene.interaction?.type === "multiple_choice") return current.includes(index) ? current.filter(value => value !== index) : [...current, index];
+                  return [index];
+                });
+              }}>{scene.interaction?.type === "ordering" && selected ? (interactionSelection.indexOf(index) + 1) + ". " : ""}{option}</button>;
+            })}
+            {scene.interaction.type === "ordering" ? <p className="muted">Tap options in the order they should appear. Tap again to remove an option.</p> : null}
+            {!interactionFeedback ? <button type="button" className="primary" disabled={interactionSelection.length === 0} onClick={submitLessonInteraction}>Check answer</button> : <div role="status" className={interactionFeedback.correct ? "success" : "error"}>
+              <strong>{interactionFeedback.correct ? "Correct!" : "Not quite."}</strong>
+              {interactionFeedback.hint ? <p>Hint: {interactionFeedback.hint}</p> : null}
+              <p>{interactionFeedback.explanation}</p>
+              {interactionFeedback.canRetry ? <button type="button" className="ghost" onClick={() => { setInteractionSelection([]); setInteractionFeedback(null); }}>Try again</button> : null}
+            </div>}
+          </div> : <p>Pause and recall the key idea before finishing this lesson.</p>}
+        </div> : null}
         <p className="web-lesson-narration">{scene.narration}</p>
         <div className="row web-lesson-audio">
           <button type="button" className="ghost" disabled={audioBusy} onClick={() => void playNarration()}>{audioBusy ? "Loading narration…" : "▶ Play narration"}</button>
@@ -211,7 +309,7 @@ export default function StudentWebLessonPlayer() {
       <footer className="web-lesson-controls">
         <button type="button" className="ghost" disabled={sceneIndex === 0} onClick={() => move(sceneIndex - 1)}>← Previous scene</button>
         <span className="muted">{Math.floor(elapsed / 60000)}:{String(Math.floor(elapsed / 1000) % 60).padStart(2, "0")} elapsed</span>
-        <button type="button" className="primary" onClick={() => move(sceneIndex + 1)}>{sceneIndex === active.storyboard.scenes.length - 1 ? "Finish lesson" : "Next scene →"}</button>
+        <button type="button" className="primary" disabled={!!scene.interaction && interactionFeedback?.correct !== true && interactionFeedback?.canRetry !== false} onClick={() => move(sceneIndex + 1)}>{sceneIndex === active.storyboard.scenes.length - 1 ? "Finish lesson" : "Next scene →"}</button>
       </footer>
     </main>;
   }
@@ -225,6 +323,6 @@ export default function StudentWebLessonPlayer() {
       {!loading && !error && lessons.length === 0 ? <div className="notice">No published lessons are available yet. Check back after a lesson has been reviewed and published.</div> : null}
       {!loading && !error && lessons.length > 0 && filtered.length === 0 ? <p className="muted">No lessons match these filters.</p> : null}
     </section>
-    <div className="web-lesson-card-grid">{filtered.map((lesson) => <article className="panel web-lesson-card" key={lesson.id}><div><p className="eyebrow">{lesson.subject} · {lesson.topic}</p><h2>{lesson.title}</h2><p className="muted">{lesson.script.learningObjectives.length} objectives · {lesson.storyboard.scenes.length} scenes</p></div><button type="button" className="primary" aria-label="Start lesson" onClick={() => chooseLesson(lesson)}>Start lesson →</button></article>)}</div>
+    <div className="web-lesson-card-grid">{filtered.map((lesson) => <article className="panel web-lesson-card" key={lesson.id}><div><p className="eyebrow">{lesson.subject} · {lesson.topic}</p><h2>{lesson.title}</h2><p className="muted">{lesson.package ? `Published package · Version ${lesson.package.version}` : "Published lesson"}</p></div><button type="button" className="primary" aria-label="Start lesson" disabled={openingLessonId === lesson.id} onClick={() => void chooseLesson(lesson)}>{openingLessonId === lesson.id ? "Loading lesson…" : "Start lesson →"}</button></article>)}</div>
   </main>;
 }

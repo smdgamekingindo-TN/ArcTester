@@ -2,7 +2,7 @@ name: ArcTester Android Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feat/**']
     paths:
       - "mobile/**"
       - "package.json"

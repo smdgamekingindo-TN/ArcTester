@@ -20,20 +20,41 @@ const lesson = {
   ] },
 };
 
+const summary = {
+  id: "lesson-1", title: "Arrays made simple", subject: "Data Structures", topic: "Arrays", updatedAt: "2026-11-28T00:00:00.000Z",
+  package: { versionId: "version-1", version: 1, schemaVersion: 1, manifestSha256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+};
+const manifest = {
+  packageSchemaVersion: 1, lessonId: "lesson-1", versionId: "version-1",
+  scenes: lesson.storyboard.scenes.map((scene, index) => ({ sceneId: "scene_" + (index + 1), position: index, durationMs: scene.durationMs })),
+};
+const packagePayload = {
+  manifest,
+  scenes: lesson.storyboard.scenes.map((scene, index) => ({ sceneId: "scene_" + (index + 1), position: index, scene })),
+};
+
 describe("StudentWebLessonPlayer", () => {
   beforeEach(() => {
     mockedRequest.mockReset();
-    mockedRequest.mockResolvedValue({ ok: true, lessons: [lesson] } as never);
+    mockedRequest.mockResolvedValue({ ok: true, lessons: [summary] } as never);
   });
 
   it("loads published lessons and navigates through scene content and notes", async () => {
+    mockedRequest.mockReset();
+    mockedRequest
+      .mockResolvedValueOnce({ ok: true, lessons: [summary] } as never)
+      .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
+      .mockResolvedValueOnce(packagePayload as never);
     render(<StudentWebLessonPlayer />);
     expect(await screen.findByRole("heading", { name: "Lesson library" })).toBeTruthy();
     expect(await screen.findByRole("heading", { name: "Arrays made simple" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Start lesson" }));
     expect(await screen.findByRole("heading", { name: "Welcome" })).toBeTruthy();
+    expect(screen.getByRole("progressbar", { name: "Lesson timeline progress" }).getAttribute("aria-valuenow")).toBe("0");
+    expect(mockedRequest).toHaveBeenCalledWith("/lessons/lesson-1/versions/version-1/package");
     fireEvent.click(screen.getByRole("button", { name: /Next scene/ }));
     expect(await screen.findByRole("heading", { name: "Array slots" })).toBeTruthy();
+    expect(screen.getByRole("progressbar", { name: "Lesson timeline progress" }).getAttribute("aria-valuenow")).toBe("29");
     expect(screen.getByText("A[0]")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Read lesson notes" }));
     expect(screen.getByRole("heading", { name: "Indexing" })).toBeTruthy();
@@ -43,9 +64,96 @@ describe("StudentWebLessonPlayer", () => {
     expect(await screen.findByRole("heading", { name: "Lesson library" })).toBeTruthy();
   });
 
+  it("requires a correct answer for an interactive checkpoint before finishing", async () => {
+    const interactivePayload = {
+      ...packagePayload,
+      scenes: packagePayload.scenes.map((entry, index) => index === 2 ? {
+        ...entry,
+        scene: {
+          ...entry.scene,
+          interaction: {
+            type: "single_choice",
+            prompt: "Which index is the first array element?",
+            options: ["1", "0", "2"],
+            correctOptionIndices: [1],
+            explanation: "Array indexes start at zero.",
+            hint: "Think about zero-based indexing.",
+            allowRetry: true,
+            maxAttempts: 2,
+          },
+        },
+      } : entry),
+    };
+    mockedRequest.mockReset();
+    mockedRequest
+      .mockResolvedValueOnce({ ok: true, lessons: [summary] } as never)
+      .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
+      .mockResolvedValueOnce(interactivePayload as never);
+    render(<StudentWebLessonPlayer />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Next scene/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Next scene/ }));
+    expect(await screen.findByText("Which index is the first array element?")).toBeTruthy();
+    const finish = screen.getByRole("button", { name: "Finish lesson" }) as HTMLButtonElement;
+    expect(finish.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
+    expect(await screen.findByText("Not quite.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "0" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
+    expect(await screen.findByText("Correct!")).toBeTruthy();
+    expect(finish.disabled).toBe(false);
+  });
+
+  it("keeps legacy published lessons playable when no immutable package is attached", async () => {
+    const legacySummary = { ...summary, package: null };
+    mockedRequest.mockReset();
+    mockedRequest
+      .mockResolvedValueOnce({ ok: true, lessons: [legacySummary] } as never)
+      .mockResolvedValueOnce({ ok: true, lesson } as never);
+    render(<StudentWebLessonPlayer />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));
+    expect(await screen.findByRole("heading", { name: "Welcome" })).toBeTruthy();
+    expect(mockedRequest).toHaveBeenCalledWith("/lessons/lesson-1");
+  });
+
   it("shows an empty state when no published lessons exist", async () => {
     mockedRequest.mockResolvedValue({ ok: true, lessons: [] } as never);
     render(<StudentWebLessonPlayer />);
     expect(await screen.findByText(/No published lessons are available yet/)).toBeTruthy();
+  });
+
+  it("allows continuing after an incorrect answer when retries are disabled", async () => {
+    const noRetryPayload = {
+      ...packagePayload,
+      scenes: packagePayload.scenes.map((entry, index) => index === 2 ? {
+        ...entry,
+        scene: {
+          ...entry.scene,
+          interaction: {
+            type: "single_choice", prompt: "Which index is first?", options: ["1", "0"],
+            correctOptionIndices: [1], explanation: "The first index is zero.",
+            allowRetry: false, maxAttempts: 1,
+          },
+        },
+      } : entry),
+    };
+    mockedRequest.mockReset();
+    mockedRequest
+      .mockResolvedValueOnce({ ok: true, lessons: [summary] } as never)
+      .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
+      .mockResolvedValueOnce(noRetryPayload as never);
+    render(<StudentWebLessonPlayer />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Next scene/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Next scene/ }));
+    fireEvent.click(screen.getByRole("button", { name: "1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
+    expect(await screen.findByText("Not quite.")).toBeTruthy();
+    const finish = screen.getByRole("button", { name: "Finish lesson" }) as HTMLButtonElement;
+    expect(finish.disabled).toBe(false);
+    fireEvent.click(finish);
+    expect(await screen.findByRole("heading", { name: "Lesson library" })).toBeTruthy();
   });
 });

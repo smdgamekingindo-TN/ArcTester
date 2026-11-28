@@ -61,6 +61,10 @@ export function parseImportedLessonPackage(value: unknown) {
   return ImportLessonPackageSchema.parse(value);
 }
 
+export function parsePublishedLessonScript(scriptJson: string) {
+  return LessonScriptSchema.parse(JSON.parse(scriptJson) as unknown);
+}
+
 export function validateLessonDraftForPublish(scriptJson: string, storyboardJson: string) {
   const script = LessonScriptSchema.parse(JSON.parse(scriptJson) as unknown);
   const storyboard = LessonStoryboardSchema.parse(JSON.parse(storyboardJson) as unknown);
@@ -83,6 +87,24 @@ function lessonAudioObjectUrl(config: LessonAudioStorageConfig, storagePath: str
 
 export function lessonGenerationRouter(db: PrismaClient): Router {
   const router = Router();
+  router.get("/lessons/:id/script", requireAuth, async (req: AuthedRequest, res, next) => {
+    try {
+      const account = await db.user.findUnique({ where: { id: req.user!.id }, select: { id: true, role: true, collegeCode: true, collegeName: true, branchCode: true, branchName: true } });
+      if (account?.role !== "STUDENT") return res.status(403).json({ error: "Published lessons are available to student accounts." });
+      const id = z.string().trim().min(1).max(64).parse(req.params.id);
+      const draft = await db.lessonDraft.findFirst({
+        where: { id, status: "PUBLISHED" },
+        select: { scriptJson: true, audienceScope: true, targetCollegeCode: true, targetCollegeName: true, targetBranchCode: true, targetBranchName: true, targetStudentIdsJson: true },
+      });
+      if (!draft || !isContentAudienceVisible(draft as ContentAudience, account)) return next(notFound("Published lesson was not found."));
+      const script = parsePublishedLessonScript(draft.scriptJson);
+      return res.json({ ok: true, script });
+    } catch (error) {
+      if (error instanceof z.ZodError) return next(badRequest("Lesson ID or script is invalid."));
+      next(error);
+    }
+  });
+
   router.get("/lessons/:id", requireAuth, async (req: AuthedRequest, res, next) => {
     try {
       const account = await db.user.findUnique({ where: { id: req.user!.id }, select: { id: true, role: true, collegeCode: true, collegeName: true, branchCode: true, branchName: true } });

@@ -80,7 +80,7 @@ export function googleDriveStorageRouter(db:PrismaClient):Router{
   });
   router.delete("/admin/storage/google-drive",requireAuth,requireAdmin(db),async(_req,res,next)=>{
     try{
-      await db.googleDriveConnection.deleteMany({where:{id:"primary"}});
+      await db.googleDriveConnection.updateMany({where:{id:"primary"},data:{refreshTokenEncrypted:null,lastCheckedAt:new Date(),lastError:"Disconnected by administrator."}});
       return res.json({ok:true,connected:false,filesPreserved:true});
     }catch(error){next(error);}
   });

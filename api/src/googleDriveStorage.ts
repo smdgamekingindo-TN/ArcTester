@@ -57,7 +57,7 @@ async function exchangeRefreshToken(db:PrismaClient,connection:DriveConnection):
   tokenCache.set(connection.id,{token:payload.access_token,expiresAt:Date.now()+Math.max(60,payload.expires_in??3600)*1000});
   return payload.access_token;
 }
-async function ensureAppFolder(accessToken:string):Promise<string>{
+export async function ensureGoogleDriveAppFolder(accessToken:string):Promise<string>{
   const q="name='"+APP_FOLDER_NAME.replace(/'/g,"\\'")+"' and mimeType='application/vnd.google-apps.folder' and 'root' in parents and trashed=false";
   const found=await driveRequest<{files:DriveFile[]}>(accessToken,"/files?"+new URLSearchParams({q,spaces:"drive",pageSize:"20",fields:"files(id,name,mimeType,parents)"}));
   if(found.files?.[0]?.id)return found.files[0].id;

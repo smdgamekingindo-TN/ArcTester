@@ -28,6 +28,7 @@ import StudentMcpAssistant from "./StudentMcpAssistant";
 import StudentPracticeHistory from "./StudentPracticeHistory";
 import StudentSavedPracticeExams from "./StudentSavedPracticeExams";
 import StudentMaterials from "./StudentMaterials";
+import StudentComingSoon from "./StudentComingSoon";
 import StudentAccountSettings from "./StudentAccountSettings";
 import StudentAbout from "./StudentAbout";
 import AppSplash from "./components/AppSplash";
@@ -973,6 +974,8 @@ export default function App() {
           <StudentMastery />
         ) : activePage === "materials" ? (
           <StudentMaterials setActivePage={(page: string) => setActivePage(page as StudentPage)} />
+        ) : activePage === "coming-soon" ? (
+          <StudentComingSoon />
         ) : (
           <>
             <StudentDashboardWelcome visible={activePage === "dashboard"} onNavigate={setActivePage} questionCount={bank?.total ?? 0} subjectCount={bank?.subjects.length ?? 0} />

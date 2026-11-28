@@ -147,6 +147,7 @@ export function adminMcpRouter(db: PrismaClient): Router {
         { name: "create_lesson_draft", description: "Create an unpublished lesson from supplied JSON. The storyboard may include declarative scene timelines and animation actions. Content remains DRAFT and requires human review before publishing. Requires lessons:write.", inputSchema: { type: "object", required: ["title","subject","topic","script","storyboard"], properties: { title: { type: "string", minLength: 3, maxLength: 160 }, subject: { type: "string", minLength: 2, maxLength: 100 }, topic: { type: "string", minLength: 2, maxLength: 160 }, script: { type: "object" }, storyboard: { type: "object" }, audienceScope: { type: "string", enum: ["ALL","COLLEGE","BRANCH","STUDENTS"] }, targetCollegeCode: { type: "string", maxLength: 40 }, targetCollegeName: { type: "string", maxLength: 160 }, targetBranchCode: { type: "string", maxLength: 40 }, targetBranchName: { type: "string", maxLength: 160 }, targetStudentIds: { type: "array", maxItems: 500, items: { type: "integer", minimum: 1 } } } } },
         { name: "update_lesson_draft", description: "Update an unpublished lesson draft with a complete validated script and storyboard. Requires expectedUpdatedAt from get_lesson_draft to prevent overwriting newer edits. Requires lessons:write.", inputSchema: { type: "object", required: ["lessonId","expectedUpdatedAt","title","script","storyboard"], properties: { lessonId: { type: "string", minLength: 1, maxLength: 64 }, expectedUpdatedAt: { type: "string", format: "date-time" }, title: { type: "string", minLength: 3, maxLength: 160 }, script: { type: "object" }, storyboard: { type: "object" }, audienceScope: { type: "string", enum: ["ALL","COLLEGE","BRANCH","STUDENTS"] }, targetCollegeCode: { type: "string", maxLength: 40 }, targetCollegeName: { type: "string", maxLength: 160 }, targetBranchCode: { type: "string", maxLength: 40 }, targetBranchName: { type: "string", maxLength: 160 }, targetStudentIds: { type: "array", maxItems: 500, items: { type: "integer", minimum: 1 } } } } },
         { name: "add_lesson_animation_actions", description: "Append 1-48 declarative animation actions to one scene in a single atomic update. The entire resulting timeline is validated before saving. Requires expectedUpdatedAt and animations:write.", inputSchema: { type: "object", required: ["lessonId","expectedUpdatedAt","sceneIndex","actions"], properties: { lessonId: { type: "string", minLength: 1, maxLength: 64 }, expectedUpdatedAt: { type: "string", format: "date-time" }, sceneIndex: { type: "integer", minimum: 0, maximum: 23 }, actions: { type: "array", minItems: 1, maxItems: 48, items: { type: "object" } } } } },
+        { name: "set_lesson_animation_track", description: "Create or replace one property-specific keyframe track for a diagram item. Supports x, y, scale, rotationDeg and opacity; compiles to the existing deterministic timeline format and preserves other property tracks. Requires expectedUpdatedAt and animations:write.", inputSchema: { type: "object", required: ["lessonId","expectedUpdatedAt","sceneIndex","targetIndex","property","keyframes"], properties: { lessonId: { type: "string", minLength: 1, maxLength: 64 }, expectedUpdatedAt: { type: "string", format: "date-time" }, sceneIndex: { type: "integer", minimum: 0, maximum: 23 }, targetIndex: { type: "integer", minimum: 0, maximum: 11 }, property: { type: "string", enum: ["x","y","scale","rotationDeg","opacity"] }, keyframes: { type: "array", minItems: 1, maxItems: 24, items: { type: "object", required: ["atMs","value"], properties: { atMs: { type: "integer", minimum: 0, maximum: 45000 }, value: { type: "number" }, durationMs: { type: "integer", minimum: 100, maximum: 10000 }, easing: { type: "string", enum: ["linear","ease_in","ease_out","ease_in_out"] } } } } } } },
         { name: "replace_lesson_scene_timeline", description: "Replace every animation action in a scene with a complete validated timeline. Useful for retiming or rebuilding an animation. Requires expectedUpdatedAt and animations:write.", inputSchema: { type: "object", required: ["lessonId","expectedUpdatedAt","sceneIndex","timeline"], properties: { lessonId: { type: "string", minLength: 1, maxLength: 64 }, expectedUpdatedAt: { type: "string", format: "date-time" }, sceneIndex: { type: "integer", minimum: 0, maximum: 23 }, timeline: { type: "array", maxItems: 48, items: { type: "object" } } } } },
         { name: "duplicate_lesson_scene", description: "Duplicate an existing scene and insert the copy at a chosen position in an unpublished lesson. Validates the complete storyboard and uses optimistic concurrency. Requires lessons:write.", inputSchema: { type: "object", required: ["lessonId","expectedUpdatedAt","sceneIndex"], properties: { lessonId: { type: "string", minLength: 1, maxLength: 64 }, expectedUpdatedAt: { type: "string", format: "date-time" }, sceneIndex: { type: "integer", minimum: 0, maximum: 23 }, insertAt: { type: "integer", minimum: 0, maximum: 24 } } } },
         { name: "get_lesson_scene_templates", description: "Return reusable, schema-compatible scene patterns for title cards, progressive diagrams, step sequences, worked equations and interactive checkpoints. Requires lessons:read.", inputSchema: { type: "object", properties: {} } },
@@ -265,6 +266,69 @@ export function adminMcpRouter(db: PrismaClient): Router {
           const saved = await db.lessonDraft.findUnique({ where: { id: input.lessonId }, select: { updatedAt: true } });
           output = { lessonId: input.lessonId, sceneIndex: input.sceneIndex, addedActionCount: input.actions.length, timelineActionCount: normalized.scenes[input.sceneIndex].timeline.length, updatedAt: saved?.updatedAt };
           summary = "added " + input.actions.length + " animation actions to lesson " + input.lessonId + " scene " + input.sceneIndex; break;
+        }
+        case "set_lesson_animation_track": {
+          if (!scope(key, "animations:write")) return res.json(rpcError(id, -32003, "Missing animations:write scope."));
+          const input = z.object({
+            lessonId: z.string().trim().min(1).max(64),
+            expectedUpdatedAt: z.string().datetime(),
+            sceneIndex: z.number().int().min(0).max(23),
+            targetIndex: z.number().int().min(0).max(11),
+            property: z.enum(["x","y","scale","rotationDeg","opacity"]),
+            keyframes: z.array(z.object({
+              atMs: z.number().int().min(0).max(45000),
+              value: z.number(),
+              durationMs: z.number().int().min(100).max(10000).default(600),
+              easing: z.enum(["linear","ease_in","ease_out","ease_in_out"]).default("linear"),
+            }).strict()).min(1).max(24),
+          }).strict().superRefine((value, ctx) => {
+            for (let index = 1; index < value.keyframes.length; index += 1) {
+              if (value.keyframes[index].atMs <= value.keyframes[index - 1].atMs) {
+                ctx.addIssue({ code: "custom", message: "Keyframes must be ordered by strictly increasing atMs values.", path: ["keyframes", index, "atMs"] });
+              }
+            }
+            value.keyframes.forEach((frame, index) => {
+              const valid = value.property === "scale" ? frame.value >= 0.1 && frame.value <= 4
+                : value.property === "rotationDeg" ? frame.value >= -360 && frame.value <= 360
+                : value.property === "opacity" ? frame.value >= 0 && frame.value <= 1
+                : frame.value >= -500 && frame.value <= 500;
+              if (!valid) ctx.addIssue({ code: "custom", message: "Keyframe value is outside the supported range for " + value.property + ".", path: ["keyframes", index, "value"] });
+            });
+          }).parse(args);
+          const draft = await db.lessonDraft.findUnique({ where: { id: input.lessonId }, select: { id: true, status: true, updatedAt: true, storyboardJson: true } });
+          if (!draft) return res.json(rpcError(id, -32004, "Lesson draft not found."));
+          if (draft.status !== "DRAFT") return res.json(rpcError(id, -32002, "Published lessons are immutable."));
+          if (draft.updatedAt.toISOString() !== new Date(input.expectedUpdatedAt).toISOString()) return res.json(rpcError(id, -32009, "Lesson draft changed since it was read. Fetch it again before setting an animation track."));
+          const storyboard = LessonStoryboardSchema.parse(JSON.parse(draft.storyboardJson) as unknown);
+          const scene = storyboard.scenes[input.sceneIndex];
+          if (!scene) return res.json(rpcError(id, -32602, "Scene index does not exist."));
+          if (scene.sceneType !== "diagram" || input.targetIndex >= scene.visual.items.length) return res.json(rpcError(id, -32602, "Animation tracks require an existing diagram item target."));
+          if (input.keyframes.some((frame) => frame.atMs >= scene.durationMs)) return res.json(rpcError(id, -32602, "Every keyframe must start before the scene ends."));
+          const actionName = input.property === "x" || input.property === "y" ? "move_item"
+            : input.property === "scale" ? "scale_item"
+            : input.property === "rotationDeg" ? "rotate_item" : "fade_item";
+          const timeline = scene.timeline.flatMap((action) => {
+            if (action.targetIndex !== input.targetIndex || action.action !== actionName || typeof action[input.property] !== "number") return [action];
+            const remaining = { ...action };
+            delete remaining[input.property];
+            if (actionName === "move_item" && (typeof remaining.x === "number" || typeof remaining.y === "number")) return [remaining];
+            return [];
+          });
+          const compiled = input.keyframes.map((frame) => ({
+            atMs: frame.atMs, action: actionName, targetIndex: input.targetIndex,
+            durationMs: frame.durationMs, easing: frame.easing, [input.property]: frame.value,
+          }));
+          const validatedScene = LessonSceneSchema.parse({ ...scene, timeline: [...timeline, ...compiled].sort((left, right) => left.atMs - right.atMs) });
+          storyboard.scenes[input.sceneIndex] = validatedScene;
+          const normalized = LessonStoryboardSchema.parse(storyboard);
+          const updated = await db.lessonDraft.updateMany({
+            where: { id: input.lessonId, status: "DRAFT", updatedAt: draft.updatedAt },
+            data: { storyboardJson: JSON.stringify(normalized) },
+          });
+          if (updated.count !== 1) return res.json(rpcError(id, -32009, "Lesson draft changed during animation track update. Fetch it again before retrying."));
+          const saved = await db.lessonDraft.findUnique({ where: { id: input.lessonId }, select: { updatedAt: true } });
+          output = { lessonId: input.lessonId, sceneIndex: input.sceneIndex, targetIndex: input.targetIndex, property: input.property, keyframeCount: input.keyframes.length, timelineActionCount: normalized.scenes[input.sceneIndex].timeline.length, updatedAt: saved?.updatedAt };
+          summary = "set " + input.property + " animation track for lesson " + input.lessonId + " scene " + input.sceneIndex; break;
         }
         case "replace_lesson_scene_timeline": {
           if (!scope(key, "animations:write")) return res.json(rpcError(id, -32003, "Missing animations:write scope."));

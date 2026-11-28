@@ -58,7 +58,7 @@ describe("administrator MCP lesson and animation authoring", () => {
     expect(listed.result?.tools?.map(tool => tool.name)).toEqual(expect.arrayContaining([
       "list_lesson_drafts", "get_lesson_draft", "create_lesson_draft", "update_lesson_draft",
       "add_lesson_animation_action", "add_lesson_animation_actions", "replace_lesson_scene_timeline",
-      "duplicate_lesson_scene", "get_lesson_scene_templates", "apply_lesson_scene_template", "validate_lesson_draft", "add_lesson_scene",
+      "duplicate_lesson_scene", "get_lesson_scene_templates", "apply_lesson_scene_template", "set_lesson_animation_track", "validate_lesson_draft", "add_lesson_scene",
       "update_lesson_scene", "reorder_lesson_scenes", "analyze_lesson_quality", "get_lesson_authoring_guide",
     ]));
 
@@ -164,14 +164,37 @@ describe("administrator MCP lesson and animation authoring", () => {
     expect(applied).toMatchObject({ lessonId, templateId: "progressive_diagram", insertedAt: 4, sceneCount: 6, scene: { sceneType: "diagram", title: "Queue front and rear" } });
     const afterTemplate = await callTool("get_lesson_draft", { lessonId });
     expect(afterTemplate.draft.storyboard.scenes[4].title).toBe("Queue front and rear");
-    await expect(callTool("apply_lesson_scene_template", {
-      lessonId, expectedUpdatedAt: afterTimelineReplace.draft.updatedAt, templateId: "concept_reveal",
+    const xTrack = await callTool("set_lesson_animation_track", {
+      lessonId, expectedUpdatedAt: afterTemplate.draft.updatedAt, sceneIndex: 4, targetIndex: 1, property: "x",
+      keyframes: [{ atMs: 700, value: 30, durationMs: 500, easing: "ease_in" }, { atMs: 1800, value: 90, durationMs: 700, easing: "ease_out" }],
+    });
+    expect(xTrack).toMatchObject({ lessonId, sceneIndex: 4, targetIndex: 1, property: "x", keyframeCount: 2 });
+    const yTrack = await callTool("set_lesson_animation_track", {
+      lessonId, expectedUpdatedAt: xTrack.updatedAt, sceneIndex: 4, targetIndex: 1, property: "y",
+      keyframes: [{ atMs: 1000, value: -15 }, { atMs: 2400, value: 25 }],
+    });
+    expect(yTrack).toMatchObject({ property: "y", keyframeCount: 2 });
+    const afterTracks = await callTool("get_lesson_draft", { lessonId });
+    const trackActions = afterTracks.draft.storyboard.scenes[4].timeline.filter((action: { action: string; targetIndex?: number }) => action.targetIndex === 1 && action.action === "move_item");
+    expect(trackActions).toEqual([
+      expect.objectContaining({ atMs: 700, x: 30 }),
+      expect.objectContaining({ atMs: 1000, y: -15 }),
+      expect.objectContaining({ atMs: 1800, x: 90 }),
+      expect.objectContaining({ atMs: 2400, y: 25 }),
+    ]);
+    await expect(callTool("set_lesson_animation_track", {
+      lessonId, expectedUpdatedAt: xTrack.updatedAt, sceneIndex: 4, targetIndex: 1, property: "scale",
+      keyframes: [{ atMs: 500, value: 1.2 }],
     })).rejects.toThrow(/changed since it was read/i);
+    await expect(callTool("set_lesson_animation_track", {
+      lessonId, expectedUpdatedAt: afterTracks.draft.updatedAt, sceneIndex: 4, targetIndex: 1, property: "scale",
+      keyframes: [{ atMs: 1000, value: 9 }],
+    })).rejects.toThrow();
 
     const updatedScript = { ...script, keyTakeaways: ["Stack follows LIFO order", "Only the top item can be pushed or popped"] };
     const updated = await callTool("update_lesson_draft", {
-      lessonId, expectedUpdatedAt: afterTemplate.draft.updatedAt,
-      title: script.title, script: updatedScript, storyboard: afterTemplate.draft.storyboard,
+      lessonId, expectedUpdatedAt: afterTracks.draft.updatedAt,
+      title: script.title, script: updatedScript, storyboard: afterTracks.draft.storyboard,
     });
     expect(updated.draft).toMatchObject({ id: lessonId, title: script.title, status: "DRAFT" });
 

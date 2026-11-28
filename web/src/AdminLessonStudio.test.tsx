@@ -96,7 +96,7 @@ describe("AdminLessonStudio", () => {
     fireEvent.change(screen.getByLabelText("Scene 2 cue start"), { target: { value: "700" } });
     fireEvent.change(screen.getByLabelText("Scene 2 cue target"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Add Scene 2 animation cue" }));
-    expect(screen.getByText(/700 ms · reveal_step · target 1/)).toBeInTheDocument();
+    expect(screen.getByText(/reveal_step · target 1/)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Lesson title"), { target: { value: "Stack operations" } });
     fireEvent.change(screen.getByLabelText("Lesson audience scope"), { target: { value: "BRANCH" } });

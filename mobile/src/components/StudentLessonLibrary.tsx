@@ -111,12 +111,13 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
       if (nextTime >= scene.durationMs) {
         clearInterval(timer);
         setPlaying(false);
+        if (!canAdvanceLessonScene(!!scene.interaction, interactionFeedback)) return;
         if (safeIndex >= sceneCount - 1) setCompleted(true);
         else setSceneIndex((current) => clampSceneIndex(current + 1, sceneCount));
       }
     }, 40);
     return () => clearInterval(timer);
-  }, [playing, activeLesson?.id, safeIndex, scene?.durationMs, sceneCount, voiceSceneKey, audioStatus.isLoaded, audioStatus.playing, audioSceneKey]);
+  }, [playing, activeLesson?.id, safeIndex, scene?.durationMs, sceneCount, scene?.interaction, interactionFeedback, voiceSceneKey, audioStatus.isLoaded, audioStatus.playing, audioSceneKey]);
 
   useEffect(() => {
     if (voiceSceneKey !== audioSceneKey || !audioStatus.isLoaded || !Number.isFinite(audioStatus.currentTime)) return;

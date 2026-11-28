@@ -29,7 +29,7 @@ import StudentSecurityCenter from "./src/StudentSecurityCenter";
 import StudentConceptLibrary from "./src/StudentConceptLibrary";
 import StudentLessonLibrary from "./src/components/StudentLessonLibrary";
 import type { LessonScene, PublishedLesson } from "./src/lessonPlayer";
-import { clearOfflineLearningPackage, getOfflineLearningPackage, saveOfflineLearningPackage, getOfflinePublishedLesson, listOfflinePublishedLessonIds, removeOfflinePublishedLesson, saveOfflinePublishedLesson, type OfflineLearningPackage } from "./src/learningStore";
+import { clearOfflineLearningPackage, getOfflineLearningPackage, saveOfflineLearningPackage, getOfflinePublishedLesson, listOfflinePublishedLessonIds, listOfflinePublishedLessons, removeOfflinePublishedLesson, saveOfflinePublishedLesson, type OfflineLearningPackage } from "./src/learningStore";
 import OfflinePracticeLibrary from "./src/OfflinePracticeLibrary";
 import { mobilePalette, radius, spacing, typeScale } from "./src/design/tokens";
 import ArcTesterMascot from "./src/components/ArcTesterMascot";
@@ -379,8 +379,22 @@ export default function App() {
   }
 
   async function loadLessonCatalog(): Promise<LessonSummary[]> {
-    const catalog = await api<{ ok: boolean; lessons: LessonSummary[] }>("/lessons");
-    return catalog.lessons ?? [];
+    try {
+      const catalog = await api<{ ok: boolean; lessons: LessonSummary[] }>("/lessons");
+      return catalog.lessons ?? [];
+    } catch (networkError) {
+      if (!user) throw networkError;
+      const cached = await listOfflinePublishedLessons(String(user.id));
+      if (cached.length === 0) throw networkError;
+      return cached.map(({ lesson, versionId, downloadedAt }) => ({
+        id: lesson.id,
+        title: lesson.title,
+        subject: lesson.subject,
+        topic: lesson.topic,
+        updatedAt: downloadedAt,
+        package: versionId ? { versionId, version: 1, schemaVersion: 1, manifestSha256: "" } : null,
+      }));
+    }
   }
 
   async function loadPublishedLessonFromNetwork(summary: LessonSummary): Promise<PublishedLesson> {

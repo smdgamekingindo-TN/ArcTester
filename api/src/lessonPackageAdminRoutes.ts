@@ -10,7 +10,7 @@ import {
   type LessonPackageManifest,
 } from "./lessonPackage.js";
 import { publishImmutableLessonPackage, type LessonPackageObjectStore } from "./lessonPackagePublisher.js";
-import { getR2StorageConfig, R2ObjectStorage } from "./r2ObjectStorage.js";
+import { GoogleDriveObjectStorage } from "./googleDriveStorage.js";
 
 export async function publishLessonDraftVersion(
   db: PrismaClient,
@@ -121,11 +121,11 @@ export function lessonPackageAdminRouter(db: PrismaClient): Router {
     try {
       const lessonId = req.params.id;
       if (!lessonId || !/^[A-Za-z0-9_-]{1,64}$/.test(lessonId)) return res.status(400).json({ error: "Lesson ID is invalid." });
-      let storage: R2ObjectStorage;
+      let storage: GoogleDriveObjectStorage;
       try {
-        storage = new R2ObjectStorage(getR2StorageConfig());
+        storage = new GoogleDriveObjectStorage(db);
       } catch {
-        return res.status(503).json({ error: "Lesson package storage is not configured. Set the R2 server environment variables before publishing." });
+        return res.status(503).json({ error: "Google Drive lesson storage is not connected. Connect Google Drive in Admin → Server monitor before publishing." });
       }
       const result = await publishLessonDraftVersion(db, lessonId, req.user!.id, storage);
       return res.status(201).json({ ok: true, version: result });

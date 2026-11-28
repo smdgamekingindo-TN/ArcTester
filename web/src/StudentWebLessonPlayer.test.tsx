@@ -121,4 +121,37 @@ describe("StudentWebLessonPlayer", () => {
     render(<StudentWebLessonPlayer />);
     expect(await screen.findByText(/No published lessons are available yet/)).toBeTruthy();
   });
+
+  it("allows continuing after an incorrect answer when retries are disabled", async () => {
+    const noRetryPayload = {
+      ...packagePayload,
+      scenes: packagePayload.scenes.map((entry, index) => index === 2 ? {
+        ...entry,
+        scene: {
+          ...entry.scene,
+          interaction: {
+            type: "single_choice", prompt: "Which index is first?", options: ["1", "0"],
+            correctOptionIndices: [1], explanation: "The first index is zero.",
+            allowRetry: false, maxAttempts: 1,
+          },
+        },
+      } : entry),
+    };
+    mockedRequest.mockReset();
+    mockedRequest
+      .mockResolvedValueOnce({ ok: true, lessons: [summary] } as never)
+      .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
+      .mockResolvedValueOnce(noRetryPayload as never);
+    render(<StudentWebLessonPlayer />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Next scene/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Next scene/ }));
+    fireEvent.click(screen.getByRole("button", { name: "1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
+    expect(await screen.findByText("Not quite.")).toBeTruthy();
+    const finish = screen.getByRole("button", { name: "Finish lesson" }) as HTMLButtonElement;
+    expect(finish.disabled).toBe(false);
+    fireEvent.click(finish);
+    expect(await screen.findByRole("heading", { name: "Lesson library" })).toBeTruthy();
+  });
 });

@@ -309,7 +309,7 @@ export default function StudentWebLessonPlayer() {
       <footer className="web-lesson-controls">
         <button type="button" className="ghost" disabled={sceneIndex === 0} onClick={() => move(sceneIndex - 1)}>← Previous scene</button>
         <span className="muted">{Math.floor(elapsed / 60000)}:{String(Math.floor(elapsed / 1000) % 60).padStart(2, "0")} elapsed</span>
-        <button type="button" className="primary" disabled={!!scene.interaction && interactionFeedback?.correct !== true} onClick={() => move(sceneIndex + 1)}>{sceneIndex === active.storyboard.scenes.length - 1 ? "Finish lesson" : "Next scene →"}</button>
+        <button type="button" className="primary" disabled={!!scene.interaction && interactionFeedback?.correct !== true && interactionFeedback?.canRetry !== false} onClick={() => move(sceneIndex + 1)}>{sceneIndex === active.storyboard.scenes.length - 1 ? "Finish lesson" : "Next scene →"}</button>
       </footer>
     </main>;
   }

@@ -202,7 +202,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
   };
 
   const nextScene = () => {
-    if (scene?.interaction && interactionFeedback?.correct !== true) return;
+    if (scene?.interaction && interactionFeedback?.correct !== true && interactionFeedback?.canRetry !== false) return;
     if (safeIndex >= sceneCount - 1) {
       setPlaying(false);
       setCompleted(true);

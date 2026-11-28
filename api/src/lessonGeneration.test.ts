@@ -42,4 +42,23 @@ describe("static lesson content contracts", () => {
     expect(LessonSceneSchema.safeParse({ ...base, timeline: [{ atMs: 500, action: "move_item", targetIndex: 1, x: 10, easing: "bounce" }] }).success).toBe(false);
   });
 
+  it("accepts interactive checkpoints and rejects interactions on explanatory scenes", () => {
+    const interaction = {
+      type: "single_choice",
+      prompt: "Which item leaves a stack first?",
+      options: ["First inserted", "Last inserted", "Smallest item"],
+      correctOptionIndices: [1],
+      explanation: "A stack follows last in, first out order.",
+      hint: "Think about the most recent push.",
+    };
+    const checkpoint = {
+      sceneType: "checkpoint", title: "Quick recall",
+      narration: "Answer the question before continuing.",
+      onScreenText: "Check your understanding", durationMs: 5000,
+      visual: {}, interaction,
+    };
+    expect(LessonSceneSchema.safeParse(checkpoint).success).toBe(true);
+    expect(LessonSceneSchema.safeParse({ ...checkpoint, sceneType: "text_reveal" }).success).toBe(false);
+    expect(LessonSceneSchema.safeParse({ ...checkpoint, interaction: { ...interaction, correctOptionIndices: [9] } }).success).toBe(false);
+  });
 });

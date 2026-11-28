@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LessonInteractionSchema } from "./lessonInteractions.js";
 
 export const LessonScriptSchema = z.object({
   title: z.string().trim().min(3).max(160),
@@ -66,6 +67,7 @@ export const LessonSceneSchema = z.object({
   durationMs: z.number().int().min(2500).max(45000),
   visual: VisualSchema.default({ label: "", items: [], connections: [], equation: "", steps: [] }),
   timeline: z.array(SceneTimelineActionSchema).max(48).default([]),
+  interaction: LessonInteractionSchema.optional(),
 }).strict().superRefine((scene, ctx) => {
   scene.timeline.forEach((action, actionIndex) => {
     if (action.atMs >= scene.durationMs) {
@@ -81,6 +83,9 @@ export const LessonSceneSchema = z.object({
       ctx.addIssue({ code: "custom", message: "Timeline step actions must target an existing step.", path: ["timeline", actionIndex, "targetIndex"] });
     }
   });
+  if (scene.interaction && scene.sceneType !== "checkpoint") {
+    ctx.addIssue({ code: "custom", message: "Interactive questions are supported only in checkpoint scenes.", path: ["interaction"] });
+  }
   if (scene.sceneType === "diagram" && scene.visual.items.length < 2) {
     ctx.addIssue({ code: "custom", message: "Diagram scenes need at least two visual items.", path: ["visual", "items"] });
   }

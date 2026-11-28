@@ -3,7 +3,7 @@ import { ActivityIndicator, Animated, Easing, StyleSheet, Text, TouchableOpacity
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { getLocalValue, setLocalValue } from "../localSettings";
-import { canAdvanceLessonScene, clampSceneIndex, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getSceneAnimationState, type PublishedLesson } from "../lessonPlayer";
+import { canAdvanceLessonScene, clampSceneIndex, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getSceneAnimationState, type PublishedLesson } from "../lessonPlayer";
 import { mobilePalette, radius, spacing, typeScale } from "../design/tokens";
 
 export type PublishedLessonSummary = {
@@ -179,7 +179,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     }
     setVoiceLoading(true);
     try {
-      const audioUrl = `${apiBaseUrl}/lessons/${encodeURIComponent(activeLesson.id)}/scenes/${safeIndex}/audio`;
+      const audioUrl = `${apiBaseUrl}${getLessonNarrationPath(activeLesson, safeIndex)}`;
       audioPlayer.replace({ uri: audioUrl, headers: { authorization: `Bearer ${authToken}` } });
       setVoiceSceneKey(key);
       audioPlayer.play();

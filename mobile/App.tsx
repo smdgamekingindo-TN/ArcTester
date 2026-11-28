@@ -59,6 +59,7 @@ type LessonSummary = {
 type LessonPackageManifest = {
   packageSchemaVersion: number; lessonId: string; versionId: string;
   scenes: { sceneId: string; position: number; durationMs: number }[];
+  assets?: { assetId: string; sceneId?: string; role: string; mimeType: string; sha256: string }[];
 };
 type LessonPackagePayload = {
   manifest: LessonPackageManifest;
@@ -404,7 +405,16 @@ export default function App() {
       if (!descriptor || entry.scene.durationMs !== descriptor.durationMs) throw new Error("A published lesson scene failed validation.");
       return entry.scene;
     });
-    return { id: summary.id, title: summary.title, subject: summary.subject, topic: summary.topic, script: scriptResult.script, storyboard: { scenes } };
+    return {
+      id: summary.id, title: summary.title, subject: summary.subject, topic: summary.topic,
+      script: scriptResult.script, storyboard: { scenes },
+      package: {
+        versionId: packageInfo.versionId,
+        audioAssets: Array.isArray(manifest.assets)
+          ? manifest.assets.filter((asset) => asset.role === "AUDIO" && typeof asset.sceneId === "string").map((asset) => ({ assetId: asset.assetId, sceneId: asset.sceneId!, mimeType: asset.mimeType, sha256: asset.sha256 }))
+          : [],
+      },
+    };
   }
 
   async function refreshGamification() {

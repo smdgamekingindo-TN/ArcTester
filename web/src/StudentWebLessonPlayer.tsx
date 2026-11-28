@@ -41,6 +41,7 @@ type LessonSummary = {
 type LessonManifest = {
   packageSchemaVersion: number; lessonId: string; versionId: string;
   scenes: { sceneId: string; position: number; durationMs: number }[];
+  assets?: { assetId: string; sceneId?: string; role: string; mimeType: string; sha256: string }[];
 };
 type LessonPackagePayload = {
   manifest: LessonManifest;
@@ -58,6 +59,7 @@ export default function StudentWebLessonPlayer() {
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
   const [audioBusy, setAudioBusy] = useState(false);
   const [audioError, setAudioError] = useState("");
+  const [activePackage, setActivePackage] = useState<{ versionId: string; audioAssets: NonNullable<LessonManifest["assets"]> } | null>(null);
   const [timelineMs, setTimelineMs] = useState(0);
   const [animationPlaying, setAnimationPlaying] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -138,13 +140,14 @@ export default function StudentWebLessonPlayer() {
   const animationState = scene ? getSceneAnimationState(scene, timelineMs, reducedMotion) : null;
   const activeCaption = scene?.captions?.find((caption) => timelineMs >= caption.startMs && timelineMs < caption.endMs)?.text ?? "";
 
-  const close = () => { audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); setActive(null); setSceneIndex(0); setShowNotes(false); setAudioError(""); };
+  const close = () => { audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); setActive(null); setActivePackage(null); setSceneIndex(0); setShowNotes(false); setAudioError(""); };
   const chooseLesson = async (summary: LessonSummary) => {
     setOpeningLessonId(summary.id);
     setError("");
     audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); animationBaseRef.current = 0; setShowNotes(false); setAudioError("");
     try {
       let lesson: Lesson;
+      let packagePlayback: { versionId: string; audioAssets: NonNullable<LessonManifest["assets"]> } | null = null;
       if (summary.package) {
         const packagePath = `/lessons/${encodeURIComponent(summary.id)}/versions/${encodeURIComponent(summary.package.versionId)}/package`;
         const [scriptResult, packageResult] = await Promise.all([
@@ -162,11 +165,13 @@ export default function StudentWebLessonPlayer() {
           return entry.scene;
         });
         lesson = { id: summary.id, title: summary.title, subject: summary.subject, topic: summary.topic, script: scriptResult.script, storyboard: { scenes } };
+        packagePlayback = { versionId: summary.package.versionId, audioAssets: Array.isArray(manifest.assets) ? manifest.assets.filter((asset) => asset.role === "AUDIO" && typeof asset.sceneId === "string") : [] };
       } else {
         const result = await request<{ ok: boolean; lesson: Lesson }>(`/lessons/${encodeURIComponent(summary.id)}`);
         lesson = result.lesson;
       }
       setActive(lesson);
+      setActivePackage(packagePlayback);
       setSceneIndex(0);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not open this lesson.");
@@ -186,7 +191,11 @@ export default function StudentWebLessonPlayer() {
     setAnimationPlaying(false); setTimelineMs(0); animationBaseRef.current = 0;
     try {
       audio?.pause();
-      const response = await fetch(API + "/lessons/" + encodeURIComponent(active.id) + "/scenes/" + sceneIndex + "/audio", { credentials: "include" });
+      const packagedAsset = activePackage?.audioAssets.find((asset) => asset.sceneId === `scene_${sceneIndex + 1}`);
+      const audioPath = packagedAsset && activePackage
+        ? `/lessons/${encodeURIComponent(active.id)}/versions/${encodeURIComponent(activePackage.versionId)}/objects/${encodeURIComponent(packagedAsset.assetId)}`
+        : `/lessons/${encodeURIComponent(active.id)}/scenes/${sceneIndex}/audio`;
+      const response = await fetch(API + audioPath, { credentials: "include" });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
         throw new Error(typeof body.error === "string" ? body.error : "Narration is unavailable.");

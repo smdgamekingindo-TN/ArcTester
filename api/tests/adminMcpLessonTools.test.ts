@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../src/index.js";
+import { LessonSceneSchema } from "../src/lessonGeneration.js";
 import { startTestServer, type TestServer } from "./server.js";
 
 let server: TestServer;
@@ -56,7 +57,8 @@ describe("administrator MCP lesson and animation authoring", () => {
     }).then(response => response.json()) as { result?: { tools?: Array<{ name: string }> } };
     expect(listed.result?.tools?.map(tool => tool.name)).toEqual(expect.arrayContaining([
       "list_lesson_drafts", "get_lesson_draft", "create_lesson_draft", "update_lesson_draft",
-      "add_lesson_animation_action", "validate_lesson_draft", "add_lesson_scene",
+      "add_lesson_animation_action", "add_lesson_animation_actions", "replace_lesson_scene_timeline",
+      "duplicate_lesson_scene", "get_lesson_scene_templates", "validate_lesson_draft", "add_lesson_scene",
       "update_lesson_scene", "reorder_lesson_scenes", "analyze_lesson_quality", "get_lesson_authoring_guide",
     ]));
 
@@ -85,6 +87,15 @@ describe("administrator MCP lesson and animation authoring", () => {
       action: { atMs: 500, action: "move_item", targetIndex: 1, x: 120, y: -20, durationMs: 900 },
     });
     expect(animation).toMatchObject({ lessonId, sceneIndex: 1, timelineActionCount: 1, action: { action: "move_item", targetIndex: 1, x: 120, y: -20 } });
+
+    const batch = await callTool("add_lesson_animation_actions", {
+      lessonId, expectedUpdatedAt: animation.updatedAt, sceneIndex: 1,
+      actions: [
+        { atMs: 1800, action: "highlight_item", targetIndex: 1, durationMs: 650, easing: "ease_out" },
+        { atMs: 3000, action: "fade_item", targetIndex: 1, opacity: 0.35, durationMs: 500 },
+      ],
+    });
+    expect(batch).toMatchObject({ lessonId, sceneIndex: 1, addedActionCount: 2, timelineActionCount: 3 });
 
     const afterAnimation = await callTool("get_lesson_draft", { lessonId });
     const insertedScene = {
@@ -116,7 +127,7 @@ describe("administrator MCP lesson and animation authoring", () => {
       lessonId, expectedUpdatedAt: afterSceneUpdate.draft.updatedAt, sceneOrder: [0, 0, 2, 3],
     })).rejects.toThrow(/complete permutation/i);
 
-    expect(afterAnimation.draft.storyboard.scenes[1].timeline).toHaveLength(1);
+    expect(afterAnimation.draft.storyboard.scenes[1].timeline).toHaveLength(3);
     expect(afterAnimation.draft.storyboard.scenes[1].timeline[0]).toMatchObject({ action: "move_item", x: 120, y: -20 });
 
     await expect(callTool("add_lesson_animation_action", {
@@ -124,10 +135,28 @@ describe("administrator MCP lesson and animation authoring", () => {
       action: { atMs: 1500, action: "scale_item", targetIndex: 1, scale: 1.4 },
     })).rejects.toThrow(/changed since it was read/i);
 
+    const duplicated = await callTool("duplicate_lesson_scene", {
+      lessonId, expectedUpdatedAt: afterSceneUpdate.draft.updatedAt, sceneIndex: 1, insertAt: 2,
+    });
+    expect(duplicated).toMatchObject({ lessonId, duplicatedSceneIndex: 1, insertedAt: 2, sceneCount: 5 });
+    const afterDuplicate = await callTool("get_lesson_draft", { lessonId });
+    expect(afterDuplicate.draft.storyboard.scenes[1].title).toBe(afterDuplicate.draft.storyboard.scenes[2].title);
+    const replacementTimeline = [{ atMs: 900, action: "highlight_item", targetIndex: 0, durationMs: 500, easing: "ease_in_out" }];
+    const replacedTimeline = await callTool("replace_lesson_scene_timeline", {
+      lessonId, expectedUpdatedAt: afterDuplicate.draft.updatedAt, sceneIndex: 2, timeline: replacementTimeline,
+    });
+    expect(replacedTimeline).toMatchObject({ lessonId, sceneIndex: 2, timelineActionCount: 1 });
+    const afterTimelineReplace = await callTool("get_lesson_draft", { lessonId });
+    expect(afterTimelineReplace.draft.storyboard.scenes[2].timeline).toEqual(expect.arrayContaining([expect.objectContaining({ action: "highlight_item", atMs: 900 })]));
+
+    const templates = await callTool("get_lesson_scene_templates", {});
+    expect(templates.templates.map((item: { id: string }) => item.id)).toEqual(expect.arrayContaining(["progressive_diagram", "step_by_step", "worked_equation", "interactive_checkpoint", "concept_reveal"]));
+    for (const template of templates.templates as Array<{ example: unknown }>) expect(LessonSceneSchema.safeParse(template.example).success).toBe(true);
+
     const updatedScript = { ...script, keyTakeaways: ["Stack follows LIFO order", "Only the top item can be pushed or popped"] };
     const updated = await callTool("update_lesson_draft", {
-      lessonId, expectedUpdatedAt: afterSceneUpdate.draft.updatedAt,
-      title: script.title, script: updatedScript, storyboard: afterSceneUpdate.draft.storyboard,
+      lessonId, expectedUpdatedAt: afterTimelineReplace.draft.updatedAt,
+      title: script.title, script: updatedScript, storyboard: afterTimelineReplace.draft.storyboard,
     });
     expect(updated.draft).toMatchObject({ id: lessonId, title: script.title, status: "DRAFT" });
 

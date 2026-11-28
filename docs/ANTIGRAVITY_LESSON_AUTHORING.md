@@ -25,7 +25,7 @@ The MCP service enforces administrator authorization, per-tool scopes, audit log
 | `add_lesson_scene` | Insert a complete scene at a specific position. |
 | `update_lesson_scene` | Replace one scene without rewriting the other scenes. |
 | `reorder_lesson_scenes` | Reorder scenes using a complete permutation of current zero-based indexes. |
-| `add_lesson_animation_action` | Append a validated declarative timeline action to a scene. |
+| `add_lesson_animation_action` | Append one validated timeline action to a scene. |\n| `add_lesson_animation_actions` | Append up to 48 timeline actions atomically in one request. |\n| `replace_lesson_scene_timeline` | Replace or retime a scene’s entire animation timeline. |\n| `duplicate_lesson_scene` | Duplicate a scene to reuse a visual pattern. |\n| `get_lesson_scene_templates` | Fetch validated starting patterns for diagrams, steps, equations, checkpoints and concept reveals. |
 | `validate_lesson_draft` | Check schema and structural constraints without saving. |
 | `analyze_lesson_quality` | Run deterministic heuristic QA and return actionable warnings. |
 

@@ -128,11 +128,11 @@ export function lessonCatalogRouter(db: PrismaClient): Router {
 
       const lesson = await getActiveLessonVersion(db, lessonId, versionId);
       if (!lesson?.activeVersion || !isContentAudienceVisible(lesson as ContentAudience, account)) return res.status(404).json({ error: "Published lesson package was not found." });
-      let storage: R2ObjectStorage;
+      let storage: GoogleDriveObjectStorage;
       try {
-        storage = new R2ObjectStorage(getR2StorageConfig());
+        storage = new GoogleDriveObjectStorage(db);
       } catch {
-        return res.status(503).json({ error: "Versioned lesson package delivery is not configured." });
+        return res.status(503).json({ error: "Versioned lesson package delivery is not connected to Google Drive." });
       }
       const loaded = await loadVerifiedManifest(db, lessonId, versionId, storage);
       if (!loaded) return res.status(404).json({ error: "Published lesson package was not found." });

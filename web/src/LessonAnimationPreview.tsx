@@ -8,10 +8,22 @@ type PreviewScene = {
   visual?: { items?: string[]; steps?: string[]; equation?: string };
 };
 
-type Props = { scene: PreviewScene; sceneNumber: number; onTimelineChange: (timeline: TimelineAction[]) => void };
+type TrackProperty = "move_item" | "scale_item" | "rotate_item" | "fade_item";
+type Props = {
+  scene: PreviewScene;
+  sceneNumber: number;
+  onTimelineChange: (timeline: TimelineAction[]) => void;
+};
 
 function formatTime(value: number) {
   return (value / 1000).toFixed(1) + "s";
+}
+
+function readTrackValue(action: TimelineAction, axis: "x" | "y") {
+  if (action.action === "move_item") return axis === "x" ? action.x ?? 0 : action.y ?? 0;
+  if (action.action === "scale_item") return action.scale ?? 1;
+  if (action.action === "rotate_item") return action.rotationDeg ?? 0;
+  return action.opacity ?? 1;
 }
 
 export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineChange }: Props) {
@@ -19,7 +31,11 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
   const items = useMemo(() => scene.visual?.items ?? [], [scene.visual?.items]);
   const steps = useMemo(() => scene.visual?.steps ?? [], [scene.visual?.steps]);
   const [timeMs, setTimeMs] = useState(0);
-  const [playing, setPlaying] = useState(false);\n  const [selectedItem, setSelectedItem] = useState(0);\n  const [trackProperty, setTrackProperty] = useState<"move_item" | "scale_item" | "rotate_item" | "fade_item">("move_item");\n  const [trackValue, setTrackValue] = useState(100);
+  const [playing, setPlaying] = useState(false);
+  const [selectedItem, setSelectedItem] = useState(0);
+  const [trackProperty, setTrackProperty] = useState<TrackProperty>("move_item");
+  const [moveAxis, setMoveAxis] = useState<"x" | "y">("x");
+  const [trackValue, setTrackValue] = useState(100);
   const frameRef = useRef<number | null>(null);
   const previousFrameRef = useRef<number | null>(null);
   const currentTimeRef = useRef(0);
@@ -59,6 +75,20 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
     };
   }, [playing, duration]);
 
+  const animation = getSceneAnimationState({
+    durationMs: duration,
+    timeline: scene.timeline,
+    visual: { items, steps },
+  }, timeMs);
+  const selectedMotion = animation.itemMotion[selectedItem];
+  const currentTrackValue = selectedMotion
+    ? trackProperty === "move_item"
+      ? moveAxis === "x" ? selectedMotion.x : selectedMotion.y
+      : trackProperty === "scale_item" ? selectedMotion.scale
+      : trackProperty === "rotate_item" ? selectedMotion.rotationDeg
+      : selectedMotion.opacity
+    : 0;
+
   function addKeyframe() {
     if (!items.length || selectedItem < 0 || selectedItem >= items.length) return;
     const numeric = Number(trackValue);
@@ -69,7 +99,7 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
       easing: "ease_in_out",
       action: trackProperty,
       targetIndex: selectedItem,
-      ...(trackProperty === "move_item" ? { x: numeric, y: 0 } : {}),
+      ...(trackProperty === "move_item" ? { [moveAxis]: numeric } : {}),
       ...(trackProperty === "scale_item" ? { scale: numeric } : {}),
       ...(trackProperty === "rotate_item" ? { rotationDeg: numeric } : {}),
       ...(trackProperty === "fade_item" ? { opacity: Math.max(0, Math.min(1, numeric)) } : {}),
@@ -77,11 +107,17 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
     onTimelineChange([...(scene.timeline ?? []), action].sort((a, b) => a.atMs - b.atMs));
   }
 
-  const animation = getSceneAnimationState({
-    durationMs: duration,
-    timeline: scene.timeline,
-    visual: { items, steps },
-  }, timeMs);
+  function removeKeyframe(target: TimelineAction) {
+    const timeline = scene.timeline ?? [];
+    const index = timeline.indexOf(target);
+    if (index < 0) return;
+    onTimelineChange(timeline.filter((_, candidateIndex) => candidateIndex !== index));
+  }
+
+  const propertyLabel = trackProperty === "move_item" ? `Position ${moveAxis.toUpperCase()}`
+    : trackProperty === "scale_item" ? "Scale"
+    : trackProperty === "rotate_item" ? "Rotation"
+    : "Opacity";
 
   return <section className="lesson-animation-preview" aria-label={`Scene ${sceneNumber} animation preview`}>
     <div className="lesson-animation-preview-head">
@@ -97,7 +133,7 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
       {scene.visual?.equation && <div className="lesson-animation-preview-equation">{scene.visual.equation}</div>}
       {items.length > 0 && <div className="lesson-animation-preview-items">{items.map((item, index) => {
         const motion = animation.itemMotion[index];
-        return <div key={index} className={`lesson-animation-preview-item${animation.highlightedItems.has(index) ? " is-highlighted" : ""}`} style={{ opacity: animation.visibleItems.has(index) ? motion.opacity : 0, transform: `translate(${motion.x}px, ${motion.y}px) scale(${motion.scale}) rotate(${motion.rotationDeg}deg)` }}>{item}</div>;
+        return <button type="button" key={index} aria-pressed={selectedItem === index} aria-label={`Select object ${index + 1}: ${item}`} className={`lesson-animation-preview-item${animation.highlightedItems.has(index) ? " is-highlighted" : ""}${selectedItem === index ? " is-selected" : ""}`} style={{ opacity: animation.visibleItems.has(index) ? motion.opacity : 0, transform: `translate(${motion.x}px, ${motion.y}px) scale(${motion.scale}) rotate(${motion.rotationDeg}deg)` }} onClick={() => setSelectedItem(index)}>{item}</button>;
       })}</div>}
       {steps.length > 0 && <ol className="lesson-animation-preview-steps">{steps.map((step, index) => <li key={index} className={animation.visibleSteps.has(index) ? "is-visible" : ""}>{step}</li>)}</ol>}
       {!scene.onScreenText && !scene.visual?.equation && !items.length && !steps.length && <p className="muted">Add on-screen text, diagram items, an equation, or steps to preview this scene.</p>}
@@ -106,12 +142,14 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
       <div className="lesson-animation-track-heading"><strong>Object tracks</strong><small>{items.length} selectable objects · {scene.timeline?.length ?? 0} keyframes/cues</small></div>
       <div className="lesson-animation-track-controls">
         <label>Selected object<select aria-label={`Scene ${sceneNumber} selected object`} value={selectedItem} onChange={event => setSelectedItem(Number(event.target.value))}>{items.map((item, index) => <option key={index} value={index}>{index + 1}. {item}</option>)}</select></label>
-        <label>Track property<select aria-label={`Scene ${sceneNumber} track property`} value={trackProperty} onChange={event => setTrackProperty(event.target.value as typeof trackProperty)}><option value="move_item">Position X</option><option value="scale_item">Scale</option><option value="rotate_item">Rotation</option><option value="fade_item">Opacity</option></select></label>
+        <label>Track property<select aria-label={`Scene ${sceneNumber} track property`} value={trackProperty} onChange={event => setTrackProperty(event.target.value as TrackProperty)}><option value="move_item">Position</option><option value="scale_item">Scale</option><option value="rotate_item">Rotation</option><option value="fade_item">Opacity</option></select></label>
+        {trackProperty === "move_item" && <label>Position axis<select aria-label={`Scene ${sceneNumber} position axis`} value={moveAxis} onChange={event => setMoveAxis(event.target.value as "x" | "y")}><option value="x">X</option><option value="y">Y</option></select></label>}
         <label>Keyframe value<input aria-label={`Scene ${sceneNumber} keyframe value`} type="number" step="0.1" value={trackValue} onChange={event => setTrackValue(Number(event.target.value))}/></label>
         <button type="button" className="button button-secondary" onClick={addKeyframe}>Add keyframe at playhead</button>
       </div>
+      <p className="muted" aria-live="polite">Current {propertyLabel.toLowerCase()} at {formatTime(timeMs)}: {Number(currentTrackValue.toFixed(2))}</p>
       <div className="lesson-animation-track-list" aria-label={`Scene ${sceneNumber} keyframe list`}>
-        {(scene.timeline ?? []).filter(action => action.targetIndex === selectedItem && ["move_item","scale_item","rotate_item","fade_item"].includes(action.action)).map((action, index) => <div className="lesson-animation-track-row" key={`${action.action}-${action.atMs}-${index}`}><span>{action.action.replace("_item","")} · {formatTime(action.atMs)}</span><strong>{action.action === "move_item" ? `x ${action.x ?? 0}, y ${action.y ?? 0}` : action.action === "scale_item" ? action.scale : action.action === "rotate_item" ? `${action.rotationDeg ?? 0}°` : action.opacity}</strong><button type="button" className="button button-danger" aria-label={`Remove keyframe ${index + 1} for object ${selectedItem + 1}`} onClick={() => onTimelineChange((scene.timeline ?? []).filter(candidate => candidate !== action))}>Remove</button></div>)}
+        {(scene.timeline ?? []).filter(action => action.targetIndex === selectedItem && ["move_item","scale_item","rotate_item","fade_item"].includes(action.action)).map((action, index) => <div className="lesson-animation-track-row" key={`${action.action}-${action.atMs}-${index}`}><span>{action.action.replace("_item","")} · {formatTime(action.atMs)}</span><strong>{action.action === "move_item" ? `x ${action.x ?? 0}, y ${action.y ?? 0}` : action.action === "scale_item" ? action.scale : action.action === "rotate_item" ? `${action.rotationDeg ?? 0}°` : action.opacity}</strong><button type="button" className="button button-danger" aria-label={`Remove keyframe ${index + 1} for object ${selectedItem + 1}`} onClick={() => removeKeyframe(action)}>Remove</button></div>)}
         {!((scene.timeline ?? []).some(action => action.targetIndex === selectedItem && ["move_item","scale_item","rotate_item","fade_item"].includes(action.action))) && <small className="muted">No property keyframes for this object yet.</small>}
       </div>
     </div>}

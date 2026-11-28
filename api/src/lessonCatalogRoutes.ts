@@ -7,7 +7,7 @@ import {
   LessonPackageManifestSchema,
   sha256Hex,
 } from "./lessonPackage.js";
-import { GoogleDriveObjectStorage } from "./googleDriveStorage.js";
+import { GoogleDriveObjectStorage, GoogleDriveStorageError, getDriveConnection } from "./googleDriveStorage.js";
 import { isContentAudienceVisible, type ContentAudience } from "./contentAudience.js";
 
 const Identifier = /^[A-Za-z0-9_-]{1,64}$/;
@@ -99,6 +99,7 @@ export function lessonCatalogRouter(db: PrismaClient): Router {
         return res.status(404).json({ error: "Published lesson package was not found." });
       }
 
+      if (!(await getDriveConnection(db))) return res.status(503).json({ error: "Versioned lesson package delivery is not connected to Google Drive." });
       let storage: GoogleDriveObjectStorage;
       try {
         storage = new GoogleDriveObjectStorage(db);
@@ -113,6 +114,7 @@ export function lessonCatalogRouter(db: PrismaClient): Router {
       res.setHeader("X-Content-Type-Options", "nosniff");
       return res.status(200).send(Buffer.from(result.bytes));
     } catch (error) {
+      if (error instanceof GoogleDriveStorageError) return res.status(error.statusCode === 404 ? 502 : 503).json({ error: "Published lesson package is temporarily unavailable." });
       return next(error);
     }
   });

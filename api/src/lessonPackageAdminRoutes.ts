@@ -21,6 +21,7 @@ async function loadLessonAudioAssets(db: PrismaClient, lessonId: string): Promis
 }
 
 async function readStoredLessonAudio(storagePath: string, expectedSize: number): Promise<Uint8Array> {
+  if (!/^lesson-audio\/[A-Za-z0-9_-]{1,64}\/[0-9]+-[a-f0-9]{20}\\.(mp3|ogg|wav)$/.test(storagePath)) throw new Error("LESSON_AUDIO_ASSET_INTEGRITY_FAILED");
   const baseUrl = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
   const bucket = process.env.SUPABASE_AUDIO_BUCKET?.trim() || 'arctester-lesson-audio';
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -88,6 +89,12 @@ export async function publishLessonDraftVersion(
     if (!scene || audio.narrationHash !== sha256Hex(scene.narration.trim())) continue;
     const mimeType = audio.mimeType as 'audio/mpeg' | 'audio/ogg' | 'audio/wav';
     const bytes = await readStoredLessonAudio(audio.storagePath, audio.sizeBytes);
+    const validAudio = mimeType === "audio/wav"
+      ? Buffer.from(bytes).toString("ascii", 0, 4) === "RIFF" && Buffer.from(bytes).toString("ascii", 8, 12) === "WAVE"
+      : mimeType === "audio/ogg"
+        ? Buffer.from(bytes).toString("ascii", 0, 4) === "OggS"
+        : Buffer.from(bytes).toString("ascii", 0, 3) === "ID3" || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
+    if (!validAudio) throw new Error("LESSON_AUDIO_ASSET_INTEGRITY_FAILED");
     const digest = sha256Hex(bytes);
     const assetId = 'audio_scene_' + (audio.sceneIndex + 1);
     const objectKey = lessonAssetObjectKey(lessonId, version.id, assetId, digest, audioExtension(mimeType));
@@ -123,17 +130,31 @@ export async function publishLessonDraftVersion(
         },
       });
       await tx.lessonVersionAsset.createMany({
-        data: scenes.map((scene) => ({
-          lessonVersionId: version.id,
-          assetId: scene.sceneId,
-          sceneId: scene.sceneId,
-          role: "SCENE",
-          objectKey: scene.objectKey,
-          mimeType: "application/json",
-          sizeBytes: scene.sizeBytes,
-          sha256: scene.sha256,
-          durationMs: scene.durationMs,
-        })),
+        data: [
+          ...scenes.map((scene) => ({
+            lessonVersionId: version.id,
+            assetId: scene.sceneId,
+            sceneId: scene.sceneId,
+            role: "SCENE",
+            objectKey: scene.objectKey,
+            mimeType: "application/json",
+            sizeBytes: scene.sizeBytes,
+            sha256: scene.sha256,
+            durationMs: scene.durationMs,
+          })),
+          ...audioAssets.map((asset) => ({
+            lessonVersionId: version.id,
+            assetId: asset.assetId,
+            sceneId: asset.sceneId,
+            role: asset.role,
+            objectKey: asset.objectKey,
+            mimeType: asset.mimeType,
+            sizeBytes: asset.sizeBytes,
+            sha256: asset.sha256,
+            locale: asset.locale,
+            narrationHash: asset.narrationHash,
+          })),
+        ],
       });
       const updated = await tx.lessonDraft.updateMany({
         where: { id: lessonId, status: { in: ["DRAFT", "PUBLISHED"] }, storyboardJson: draft.storyboardJson },

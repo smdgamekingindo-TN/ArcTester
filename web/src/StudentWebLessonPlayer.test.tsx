@@ -62,6 +62,48 @@ describe("StudentWebLessonPlayer", () => {
     expect(await screen.findByRole("heading", { name: "Lesson library" })).toBeTruthy();
   });
 
+  it("requires a correct answer for an interactive checkpoint before finishing", async () => {
+    const interactivePayload = {
+      ...packagePayload,
+      scenes: packagePayload.scenes.map((entry, index) => index === 2 ? {
+        ...entry,
+        scene: {
+          ...entry.scene,
+          interaction: {
+            type: "single_choice",
+            prompt: "Which index is the first array element?",
+            options: ["1", "0", "2"],
+            correctOptionIndices: [1],
+            explanation: "Array indexes start at zero.",
+            hint: "Think about zero-based indexing.",
+            allowRetry: true,
+            maxAttempts: 2,
+          },
+        },
+      } : entry),
+    };
+    mockedRequest.mockReset();
+    mockedRequest
+      .mockResolvedValueOnce({ ok: true, lessons: [summary] } as never)
+      .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
+      .mockResolvedValueOnce(interactivePayload as never);
+    render(<StudentWebLessonPlayer />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Next scene/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Next scene/ }));
+    expect(await screen.findByText("Which index is the first array element?")).toBeTruthy();
+    const finish = screen.getByRole("button", { name: "Finish lesson" }) as HTMLButtonElement;
+    expect(finish.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
+    expect(await screen.findByText("Not quite.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "0" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
+    expect(await screen.findByText("Correct!")).toBeTruthy();
+    expect(finish.disabled).toBe(false);
+  });
+
   it("keeps legacy published lessons playable when no immutable package is attached", async () => {
     const legacySummary = { ...summary, package: null };
     mockedRequest.mockReset();

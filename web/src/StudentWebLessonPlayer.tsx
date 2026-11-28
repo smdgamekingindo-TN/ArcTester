@@ -22,6 +22,7 @@ type Scene = {
   durationMs: number;
   visual: { label: string; items: string[]; connections: { from: string; to: string; label: string }[]; equation: string; steps: string[] };
   timeline?: TimelineAction[];
+  interaction?: { type: "single_choice" | "multiple_choice" | "true_false" | "ordering" | "predict_next_state"; prompt: string; options: string[]; correctOptionIndices: number[]; explanation: string; hint?: string; allowRetry?: boolean; maxAttempts?: number };
 };
 type LessonScript = { title: string; learningObjectives: string[]; sections: { heading: string; explanation: string; example: string; teacherCue: string }[]; keyTakeaways: string[]; groundingNotes: string[] };
 type Lesson = {
@@ -59,6 +60,9 @@ export default function StudentWebLessonPlayer() {
   const [timelineMs, setTimelineMs] = useState(0);
   const [animationPlaying, setAnimationPlaying] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [interactionSelection, setInteractionSelection] = useState<number[]>([]);
+  const [interactionAttempts, setInteractionAttempts] = useState(0);
+  const [interactionFeedback, setInteractionFeedback] = useState<{ correct: boolean; canRetry: boolean; hint: string; explanation: string } | null>(null);
   const animationBaseRef = useRef(0);
   const [subjectFilter, setSubjectFilter] = useState("all");
   const [query, setQuery] = useState("");
@@ -96,6 +100,9 @@ export default function StudentWebLessonPlayer() {
     setTimelineMs(0);
     animationBaseRef.current = 0;
     setAnimationPlaying(false);
+    setInteractionSelection([]);
+    setInteractionAttempts(0);
+    setInteractionFeedback(null);
   }, [active?.id, sceneIndex]);
 
   useEffect(() => {
@@ -217,6 +224,18 @@ export default function StudentWebLessonPlayer() {
     setAnimationPlaying(true);
   };
 
+  const submitLessonInteraction = () => {
+    const interaction = scene?.interaction;
+    if (!interaction || interactionFeedback?.correct) return;
+    const attempt = interactionAttempts + 1;
+    const selected = interaction.type === "ordering" ? interactionSelection : [...interactionSelection].sort((a, b) => a - b);
+    const expected = interaction.type === "ordering" ? interaction.correctOptionIndices : [...interaction.correctOptionIndices].sort((a, b) => a - b);
+    const correct = selected.length === expected.length && selected.every((value, index) => value === expected[index]);
+    const remaining = Math.max(0, (interaction.maxAttempts ?? 3) - attempt);
+    setInteractionAttempts(attempt);
+    setInteractionFeedback({ correct, canRetry: !correct && interaction.allowRetry !== false && remaining > 0, hint: !correct ? interaction.hint ?? "" : "", explanation: interaction.explanation });
+  };
+
   if (active && scene) {
     return <main className="web-lesson-player stack" aria-label="Lesson player">
       <header className="web-lesson-player-header">
@@ -245,7 +264,29 @@ export default function StudentWebLessonPlayer() {
           const visible = animationState?.visibleSteps.has(index) ?? true;
           return <li className={visible ? "" : "is-hidden"} key={index} aria-hidden={!visible}><span>{index + 1}</span>{step}</li>;
         })}</ol> : null}
-        {scene.sceneType === "checkpoint" ? <div className="notice web-lesson-checkpoint">Pause and recall the key idea before finishing this lesson.</div> : null}
+        {scene.sceneType === "checkpoint" ? <div className="notice web-lesson-checkpoint">
+          {scene.interaction ? <div className="stack" aria-label="Lesson checkpoint">
+            <strong>{scene.interaction.prompt}</strong>
+            <p className="muted">{scene.interaction.type.replace(/_/g, " ")} · Attempt {Math.min(interactionAttempts + (interactionFeedback ? 0 : 1), scene.interaction.maxAttempts ?? 3)} of {scene.interaction.maxAttempts ?? 3}</p>
+            {scene.interaction.options.map((option, index) => {
+              const selected = interactionSelection.includes(index);
+              return <button key={index} type="button" className={selected ? "primary" : "ghost"} disabled={!!interactionFeedback && !interactionFeedback.canRetry} aria-pressed={selected} onClick={() => {
+                setInteractionFeedback(null);
+                setInteractionSelection(current => {
+                  if (scene.interaction?.type === "ordering" || scene.interaction?.type === "multiple_choice") return current.includes(index) ? current.filter(value => value !== index) : [...current, index];
+                  return [index];
+                });
+              }}>{scene.interaction.type === "ordering" && selected ? (interactionSelection.indexOf(index) + 1) + ". " : ""}{option}</button>;
+            })}
+            {scene.interaction.type === "ordering" ? <p className="muted">Tap options in the order they should appear. Tap again to remove an option.</p> : null}
+            {!interactionFeedback ? <button type="button" className="primary" disabled={interactionSelection.length === 0} onClick={submitLessonInteraction}>Check answer</button> : <div role="status" className={interactionFeedback.correct ? "success" : "error"}>
+              <strong>{interactionFeedback.correct ? "Correct!" : "Not quite."}</strong>
+              {interactionFeedback.hint ? <p>Hint: {interactionFeedback.hint}</p> : null}
+              <p>{interactionFeedback.explanation}</p>
+              {interactionFeedback.canRetry ? <button type="button" className="ghost" onClick={() => { setInteractionSelection([]); setInteractionFeedback(null); }}>Try again</button> : null}
+            </div>}
+          </div> : <p>Pause and recall the key idea before finishing this lesson.</p>}
+        </div> : null}
         <p className="web-lesson-narration">{scene.narration}</p>
         <div className="row web-lesson-audio">
           <button type="button" className="ghost" disabled={audioBusy} onClick={() => void playNarration()}>{audioBusy ? "Loading narration…" : "▶ Play narration"}</button>
@@ -268,7 +309,7 @@ export default function StudentWebLessonPlayer() {
       <footer className="web-lesson-controls">
         <button type="button" className="ghost" disabled={sceneIndex === 0} onClick={() => move(sceneIndex - 1)}>← Previous scene</button>
         <span className="muted">{Math.floor(elapsed / 60000)}:{String(Math.floor(elapsed / 1000) % 60).padStart(2, "0")} elapsed</span>
-        <button type="button" className="primary" onClick={() => move(sceneIndex + 1)}>{sceneIndex === active.storyboard.scenes.length - 1 ? "Finish lesson" : "Next scene →"}</button>
+        <button type="button" className="primary" disabled={!!scene.interaction && interactionFeedback?.correct !== true} onClick={() => move(sceneIndex + 1)}>{sceneIndex === active.storyboard.scenes.length - 1 ? "Finish lesson" : "Next scene →"}</button>
       </footer>
     </main>;
   }

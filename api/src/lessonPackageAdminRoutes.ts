@@ -10,7 +10,7 @@ import {
   type LessonPackageManifest,
 } from "./lessonPackage.js";
 import { publishImmutableLessonPackage, type LessonPackageObjectStore } from "./lessonPackagePublisher.js";
-import { getR2StorageConfig, R2ObjectStorage } from "./r2ObjectStorage.js";
+import { GoogleDriveObjectStorage, GoogleDriveStorageError, getDriveConnection } from "./googleDriveStorage.js";
 
 export async function publishLessonDraftVersion(
   db: PrismaClient,
@@ -121,11 +121,12 @@ export function lessonPackageAdminRouter(db: PrismaClient): Router {
     try {
       const lessonId = req.params.id;
       if (!lessonId || !/^[A-Za-z0-9_-]{1,64}$/.test(lessonId)) return res.status(400).json({ error: "Lesson ID is invalid." });
-      let storage: R2ObjectStorage;
+      if (!(await getDriveConnection(db))) return res.status(503).json({ error: "Google Drive is not connected. Connect it in Admin → Server monitor." });
+      let storage: GoogleDriveObjectStorage;
       try {
-        storage = new R2ObjectStorage(getR2StorageConfig());
+        storage = new GoogleDriveObjectStorage(db);
       } catch {
-        return res.status(503).json({ error: "Lesson package storage is not configured. Set the R2 server environment variables before publishing." });
+        return res.status(503).json({ error: "Google Drive lesson storage is not connected. Connect Google Drive in Admin → Server monitor before publishing." });
       }
       const result = await publishLessonDraftVersion(db, lessonId, req.user!.id, storage);
       return res.status(201).json({ ok: true, version: result });
@@ -133,6 +134,7 @@ export function lessonPackageAdminRouter(db: PrismaClient): Router {
       if (error instanceof Error && error.message === "LESSON_DRAFT_NOT_FOUND") return res.status(404).json({ error: "Lesson draft was not found." });
       if (error instanceof Error && error.message === "LESSON_DRAFT_NOT_PUBLISHABLE") return res.status(409).json({ error: "This lesson draft cannot be published in its current state." });
       if (error instanceof Error && error.message === "LESSON_DRAFT_CHANGED_DURING_PUBLISH") return res.status(409).json({ error: "The lesson changed while publishing. Refresh and publish again." });
+      if (error instanceof GoogleDriveStorageError) return res.status(error.statusCode === 401 ? 503 : error.statusCode).json({ error: error.statusCode === 401 ? "Google Drive authorization expired. Reconnect the account in Server monitor." : "Google Drive could not publish this lesson package. Check storage status and retry." });
       next(error);
     }
   });

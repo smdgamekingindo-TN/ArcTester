@@ -7,11 +7,11 @@ import {
   sha256Hex,
   type LessonPackageManifest,
 } from "./lessonPackage.js";
-import { R2StorageError, type R2ObjectMetadata } from "./r2ObjectStorage.js";
+import type { DriveObjectMetadata } from "./googleDriveStorage.js";
 
 export interface LessonPackageObjectStore {
-  putObject(key: string, bytes: Uint8Array, contentType: string): Promise<R2ObjectMetadata>;
-  headObject(key: string): Promise<R2ObjectMetadata>;
+  putObject(key: string, bytes: Uint8Array, contentType: string): Promise<DriveObjectMetadata>;
+  headObject(key: string): Promise<DriveObjectMetadata>;
 }
 
 export interface LessonPackageUploadObject {
@@ -46,7 +46,7 @@ async function ensureImmutableObject(
   sha256: string,
   contentType: string,
 ): Promise<"uploaded" | "reused"> {
-  const verify = async (): Promise<R2ObjectMetadata> => {
+  const verify = async (): Promise<DriveObjectMetadata> => {
     const metadata = await store.headObject(key);
     if (metadata.sizeBytes !== bytes.byteLength || metadata.sha256 !== sha256) {
       throw new Error("Immutable lesson package object already exists with mismatched size or checksum.");
@@ -58,7 +58,7 @@ async function ensureImmutableObject(
     await verify();
     return "reused";
   } catch (error) {
-    if (!(error instanceof R2StorageError) || error.statusCode !== 404 || error.operation !== "head") throw error;
+    if (!(error instanceof Error) || !("statusCode" in error) || (error as { statusCode: number }).statusCode !== 404 || !("operation" in error) || (error as { operation: string }).operation !== "head") throw error;
   }
 
   await store.putObject(key, bytes, contentType);

@@ -32,6 +32,7 @@ import { auditRequestMiddleware } from "./audit.js";
 import { studentAuditRouter } from "./studentAuditRoutes.js";
 import { validateProductionSecurityConfig } from "./securityConfig.js";
 import { opsMetricsMiddleware, opsMetricsRouter, startOpsMetricsHeartbeat } from "./opsMetrics.js";
+import { googleDriveStorageRouter } from "./googleDriveStorageRoutes.js";
 
 
 const db = new PrismaClient();
@@ -189,6 +190,7 @@ export function buildApp(database: PrismaClient = db): express.Express {
   app.use(auditRequestMiddleware(database));
   app.use(opsMetricsMiddleware());
   app.use(opsMetricsRouter(database));
+  app.use(googleDriveStorageRouter(database));
 
   app.get("/health", (_req, res) => {
     res.json({ ok: true, service: "ecet-api", time: new Date().toISOString() });

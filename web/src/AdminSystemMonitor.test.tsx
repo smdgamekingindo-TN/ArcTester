@@ -31,16 +31,16 @@ describe("AdminSystemMonitor", () => {
   it("shows an authorization or service error without fabricating metrics", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "forbidden" }), { status: 403 })));
     render(<AdminSystemMonitor />);
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Administrator access"));
+    await waitFor(() => expect(screen.getAllByRole("alert").some(alert => alert.textContent?.includes("Administrator access"))).toBe(true));
     expect(screen.queryByText("HEALTHY")).toBeNull();
   });
 
   it("supports manual refresh", async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify(response), { status: 200 }));
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify(String(input).includes("/admin/ops/servers") ? response : { configured: false, connected: false, folderName: "ArcTester Lesson Packages", folderUsedBytes: 0, packageFileCount: 0 }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     render(<AdminSystemMonitor />);
     await waitFor(() => expect(screen.getByRole("button", { name: "Refresh metrics" })).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Refresh metrics" }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([input]) => String(input).includes("/admin/ops/servers"))).toHaveLength(2));
   });
 });

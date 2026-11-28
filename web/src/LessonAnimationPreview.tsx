@@ -116,6 +116,15 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
       .map(entry => entry.action));
   }
 
+  function updateKeyframeSettings(targetIndex: number, patch: Partial<Pick<TimelineAction, "durationMs" | "easing">>) {
+    const timeline = scene.timeline ?? [];
+    if (!timeline[targetIndex]) return;
+    const updated = timeline.map((action, index) => index === targetIndex
+      ? { ...action, ...patch }
+      : action);
+    onTimelineChange(updated);
+  }
+
   const propertyLabel = trackProperty === "move_item" ? `Position ${moveAxis.toUpperCase()}`
     : trackProperty === "scale_item" ? "Scale"
     : trackProperty === "rotate_item" ? "Rotation"
@@ -166,6 +175,19 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
           <label className="lesson-animation-keyframe-time">Cue time
             <input type="range" min={0} max={Math.max(0, duration - 1)} step={10} value={Math.min(action.atMs, duration - 1)} aria-label={`Move keyframe ${index + 1} for object ${selectedItem + 1}`} onChange={event => moveKeyframeTime(timelineIndex, Number(event.target.value))}/>
           </label>
+          <div className="lesson-animation-keyframe-settings">
+            <label>Duration (ms)
+              <input type="number" min={100} max={10000} step={50} value={action.durationMs ?? 600} aria-label={`Duration for keyframe ${index + 1}`} onChange={event => {
+                const next = Number(event.target.value);
+                if (Number.isFinite(next)) updateKeyframeSettings(timelineIndex, { durationMs: Math.max(100, Math.min(10000, Math.round(next))) });
+              }}/>
+            </label>
+            <label>Easing
+              <select aria-label={`Easing for keyframe ${index + 1}`} value={action.easing ?? "linear"} onChange={event => updateKeyframeSettings(timelineIndex, { easing: event.target.value as TimelineAction["easing"] })}>
+                <option value="linear">Linear</option><option value="ease_in">Ease in</option><option value="ease_out">Ease out</option><option value="ease_in_out">Ease in/out</option>
+              </select>
+            </label>
+          </div>
           <button type="button" className="button button-danger" aria-label={`Remove keyframe ${index + 1} for object ${selectedItem + 1}`} onClick={() => removeKeyframe(timelineIndex)}>Remove</button>
         </div>)}
         {!((scene.timeline ?? []).some(action => action.targetIndex === selectedItem && ["move_item","scale_item","rotate_item","fade_item"].includes(action.action))) && <small className="muted">No property keyframes for this object yet.</small>}

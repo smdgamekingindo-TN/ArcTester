@@ -59,6 +59,12 @@ const SceneTimelineActionSchema = z.object({
   }
 });
 
+const LessonCaptionSchema = z.object({
+  startMs: z.number().int().min(0).max(45000),
+  endMs: z.number().int().min(1).max(45000),
+  text: z.string().trim().min(1).max(300),
+}).strict();
+
 export const LessonSceneSchema = z.object({
   sceneType: z.enum(["title_card", "text_reveal", "diagram", "equation", "step_sequence", "checkpoint"]),
   title: z.string().trim().min(2).max(160),
@@ -67,8 +73,16 @@ export const LessonSceneSchema = z.object({
   durationMs: z.number().int().min(2500).max(45000),
   visual: VisualSchema.default({ label: "", items: [], connections: [], equation: "", steps: [] }),
   timeline: z.array(SceneTimelineActionSchema).max(48).default([]),
+  captions: z.array(LessonCaptionSchema).max(100).default([]),
   interaction: LessonInteractionSchema.optional(),
 }).strict().superRefine((scene, ctx) => {
+  let previousCaptionEnd = -1;
+  scene.captions.forEach((caption, captionIndex) => {
+    if (caption.startMs >= caption.endMs || caption.endMs > scene.durationMs || caption.startMs < previousCaptionEnd) {
+      ctx.addIssue({ code: "custom", message: "Captions must be ordered, non-overlapping, and end within the scene duration.", path: ["captions", captionIndex] });
+    }
+    previousCaptionEnd = caption.endMs;
+  });
   scene.timeline.forEach((action, actionIndex) => {
     if (action.atMs >= scene.durationMs) {
       ctx.addIssue({ code: "custom", message: "Timeline actions must start before the scene ends.", path: ["timeline", actionIndex, "atMs"] });

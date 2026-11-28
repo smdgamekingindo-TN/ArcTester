@@ -1,6 +1,6 @@
 # ArcTester Animated Learning Engine — Master Plan
 
-**Status:** Implementation in progress — declarative timeline milestone 1 is implemented in API validation and web/mobile playback; immutable Google Drive package delivery and the full authoring/publishing studio remain pending.  
+**Status:** Declarative timeline milestone 1 is implemented. Diagram motion primitives (move, scale, rotate, fade) are being added to the API contract and deterministic web/mobile renderers in the current implementation slice. Google Drive immutable package publishing and manifest/object delivery are implemented server-side; student package-first playback and the full authoring/publishing studio remain pending.  
 **Target:** AP ECET CSE first; reusable across subjects  
 **Production decision:** No LLM or TTS inference in ArcTester production. Lesson authoring and media generation run locally on the creator workstation. Reviewed static lesson packages are published to Google Drive and loaded by ArcTester.
 
@@ -109,6 +109,8 @@ Scene data describes what should happen; the renderer decides how. Lesson packag
 
 ### Core primitives
 Appear/disappear, move, scale, rotate, compatible shape transform, highlight/focus/dim, draw path/arrow, reveal text/formula, reorder/stack/split/merge, safe camera pan/zoom, wait/cue/transition.
+
+**Implemented timeline action set:** `reveal_item`, `highlight_item`, `reveal_step`, `emphasize_text`, plus the current slice's `move_item`, `scale_item`, `rotate_item`, and `fade_item`. Diagram motion actions are target-indexed and declarative, interpolate from the scene clock, support deterministic seek, and resolve to final positions under reduced-motion mode. Additional primitives remain planned; do not claim shape morphing, camera control, path drawing, or drag/drop until they are implemented and tested.
 
 Each action defines start/end state, duration, easing, cancellation, reduced-motion behavior and deterministic seeking.
 

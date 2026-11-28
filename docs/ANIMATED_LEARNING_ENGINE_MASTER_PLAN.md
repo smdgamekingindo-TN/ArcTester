@@ -1,6 +1,6 @@
 # ArcTester Animated Learning Engine — Master Plan
 
-**Status:** Deterministic timeline playback, four diagram motion primitives, private Google Drive package delivery, package-first student playback, a visual keyframe editor, timed caption authoring/playback, and verified narration bundling into immutable lesson versions are implemented. The editor supports object selection, keyframe creation, scrubbing, timing changes, duration/easing edits and caption cue editing. This is foundational authoring, not a complete production studio; waveform editing, full audio-clock synchronization, asset registry, offline package caching, expanded interactions and the full Admin MCP authoring surface remain planned.
+**Status:** Deterministic timeline playback, four diagram motion primitives, private Google Drive package delivery, package-first web/mobile student playback, a visual keyframe editor, timed caption authoring/playback, and verified narration bundling into immutable lesson versions are implemented. The editor supports object selection, keyframe creation, scrubbing, timing changes, duration/easing edits and caption cue editing. Mobile offline lesson-content persistence and offline catalog fallback are now in progress; narration/media file caching is still pending. This is foundational authoring, not a complete production studio; waveform editing, full audio-clock synchronization, asset registry, expanded interactions and the full Admin MCP authoring surface remain planned.
 **Target:** AP ECET CSE first; reusable across subjects  
 **Production decision:** No LLM or TTS inference in ArcTester production. Lesson authoring and media generation run locally on the creator workstation. Reviewed static lesson packages are published to Google Drive and loaded by ArcTester.
 
@@ -332,7 +332,7 @@ Editor, preview, validation, package export, local generation adapters, asset re
 Templates for data structures, algorithms, math, OS, DBMS, networks and other ECET topics; batch generate/review; reuse assets/glossary; localization.
 
 ### Phase 6 — Advanced runtime
-Profile real scenes; Canvas where appropriate; Rust/WASM only for measured bottlenecks; offline packages; advanced simulations and concept labs.
+Profile real scenes; Canvas where appropriate; Rust/WASM only for measured bottlenecks; offline lesson content and package metadata cache (initial mobile implementation in progress); download and verify narration/media assets for fully offline playback; advanced simulations and concept labs.
 
 ### Phase 7 — Adaptive learning
 Connect mastery/review/readiness; recommend next lesson from evidence; show rationale; evaluate educational outcomes.

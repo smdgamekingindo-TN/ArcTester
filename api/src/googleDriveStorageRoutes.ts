@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Router } from "express";
 import type { PrismaClient } from "@prisma/client";
-import { requireAdmin, requireAuth } from "./auth.js";
+import { requireAdmin, requireAuth, type AuthedRequest } from "./auth.js";
 import {
   createDriveConnection, driveEncryptionKey, ensureGoogleDriveAppFolder, getGoogleDriveStorageReport,
   googleDriveOAuthConfig,
@@ -34,10 +34,11 @@ export function googleDriveStorageRouter(db:PrismaClient):Router{
   router.get("/admin/storage/google-drive",requireAuth,requireAdmin(db),async(_req,res,next)=>{
     try{return res.json(await getGoogleDriveStorageReport(db));}catch(error){next(error);}
   });
-  router.post("/admin/storage/google-drive/connect",requireAuth,requireAdmin(db),async(req,res,next)=>{
+  router.post("/admin/storage/google-drive/connect",requireAuth,requireAdmin(db),async(req:AuthedRequest,res,next)=>{
     try{
       const cfg=googleDriveOAuthConfig();
       driveEncryptionKey();
+      await db.googleDriveOAuthState.deleteMany({where:{expiresAt:{lt:new Date()}}});
       const state=randomBytes(32).toString("base64url");
       await db.googleDriveOAuthState.create({data:{stateHash:sha256(state),adminId:req.user!.id,expiresAt:new Date(Date.now()+10*60_000)}});
       const url=new URL("https://accounts.google.com/o/oauth2/v2/auth");

@@ -81,6 +81,7 @@ export async function getDriveAccessToken(db:PrismaClient):Promise<{connection:D
 export async function getGoogleDriveStorageReport(db:PrismaClient){
   const connection=await getDriveConnection(db);
   if(!connection)return {configured:hasOAuthEnv(),connected:false,accountEmail:null,folderName:APP_FOLDER_NAME,quotaBytes:null,usedBytes:null,availableBytes:null,folderUsedBytes:0,packageFileCount:0,lastCheckedAt:null,lastError:null};
+  if(!connection.refreshTokenEncrypted){const aggregate=await db.googleDriveObject.aggregate({where:{connectionId:"primary"},_sum:{sizeBytes:true},_count:{_all:true}});return {configured:hasOAuthEnv(),connected:false,accountEmail:connection.accountEmail,folderName:APP_FOLDER_NAME,quotaBytes:null,usedBytes:null,availableBytes:null,folderUsedBytes:Number(aggregate._sum.sizeBytes??0),packageFileCount:aggregate._count._all,lastCheckedAt:connection.lastCheckedAt?.toISOString()??null,lastError:connection.lastError};}
   try{
     const {accessToken}=await getDriveAccessToken(db);
     const about=await driveRequest<DriveAbout>(accessToken,"/about?fields=user(emailAddress),storageQuota(limit,usage,usageInDrive,usageInDriveTrash)");

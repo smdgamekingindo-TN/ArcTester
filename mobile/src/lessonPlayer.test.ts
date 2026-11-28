@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampSceneIndex, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, type LessonStoryboard } from "./lessonPlayer";
+import { clampSceneIndex, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getSceneAnimationState, type LessonScene, type LessonStoryboard } from "./lessonPlayer";
 
 const storyboard: LessonStoryboard = {
   scenes: [
@@ -28,4 +28,20 @@ describe("lesson player timeline helpers", () => {
     expect(formatLessonTime(65000)).toBe("1:05");
     expect(formatLessonTime(-5000)).toBe("0:00");
   });
+  it("interpolates item motion deterministically and settles to final values for reduced motion", () => {
+    const animated: LessonScene = {
+      sceneType: "diagram", title: "Motion", narration: "Watch this node move across the diagram.",
+      onScreenText: "", durationMs: 5000,
+      visual: { label: "", items: ["A", "B"], connections: [], equation: "", steps: [] },
+      timeline: [
+        { atMs: 1000, action: "move_item", targetIndex: 1, x: 100, y: 40, durationMs: 1000 },
+        { atMs: 1000, action: "scale_item", targetIndex: 1, scale: 2, durationMs: 1000 },
+        { atMs: 1000, action: "rotate_item", targetIndex: 1, rotationDeg: 90, durationMs: 1000 },
+        { atMs: 1000, action: "fade_item", targetIndex: 1, opacity: 0.5, durationMs: 1000 },
+      ],
+    };
+    expect(getSceneAnimationState(animated, 1500).itemMotion[1]).toEqual({ x: 50, y: 20, scale: 1.5, rotationDeg: 45, opacity: 0.75 });
+    expect(getSceneAnimationState(animated, 0, true).itemMotion[1]).toEqual({ x: 100, y: 40, scale: 2, rotationDeg: 90, opacity: 0.5 });
+  });
+
 });

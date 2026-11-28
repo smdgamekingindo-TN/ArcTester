@@ -26,6 +26,7 @@ The MCP service enforces administrator authorization, per-tool scopes, audit log
 | `update_lesson_scene` | Replace one scene without rewriting the other scenes. |
 | `reorder_lesson_scenes` | Reorder scenes using a complete permutation of current zero-based indexes. |
 | `add_lesson_animation_action` | Append one validated timeline action to a scene. |\n| `add_lesson_animation_actions` | Append up to 48 timeline actions atomically in one request. |\n| `replace_lesson_scene_timeline` | Replace or retime a scene’s entire animation timeline. |\n| `duplicate_lesson_scene` | Duplicate a scene to reuse a visual pattern. |\n| `get_lesson_scene_templates` | Fetch validated starting patterns for diagrams, steps, equations, checkpoints and concept reveals. |
+| `apply_lesson_scene_template` | Instantiate a validated template, customize its scene fields and insert it before the final checkpoint by default. |
 | `validate_lesson_draft` | Check schema and structural constraints without saving. |
 | `analyze_lesson_quality` | Run deterministic heuristic QA and return actionable warnings. |
 
@@ -37,7 +38,7 @@ The MCP service enforces administrator authorization, per-tool scopes, audit log
 4. Create a storyboard with 3–24 scenes. Use a progression such as motivation → concept → visual explanation → worked example → checkpoint. The final scene must be a checkpoint and at least one scene must be a diagram or step sequence.
 5. Use `create_lesson_draft` to save the first version as DRAFT.
 6. Call `get_lesson_draft` before every edit. Pass its exact `updatedAt` value to every mutation. If a concurrency conflict occurs, fetch again and reconcile; never retry with a stale timestamp.
-7. Use scene-level tools for focused edits. Use timeline actions to reveal, highlight, move, scale, rotate or fade diagram items. Keep all lesson content declarative; do not generate JavaScript, HTML, shell commands or executable expressions.
+7. Use `get_lesson_scene_templates` to inspect reusable patterns, then `apply_lesson_scene_template` to insert a customized scene. The tool defaults to inserting before the final checkpoint and validates the entire storyboard. Use scene-level tools for focused edits and timeline actions to reveal, highlight, move, scale, rotate or fade diagram items. Keep all lesson content declarative; do not generate JavaScript, HTML, shell commands or executable expressions.
 8. Run `validate_lesson_draft`, then `analyze_lesson_quality`. Fix warnings and repeat both checks.
 9. Request human review. AI-created material stays DRAFT; these tools do not approve or publish lessons.
 

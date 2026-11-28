@@ -58,7 +58,7 @@ describe("administrator MCP lesson and animation authoring", () => {
     expect(listed.result?.tools?.map(tool => tool.name)).toEqual(expect.arrayContaining([
       "list_lesson_drafts", "get_lesson_draft", "create_lesson_draft", "update_lesson_draft",
       "add_lesson_animation_action", "add_lesson_animation_actions", "replace_lesson_scene_timeline",
-      "duplicate_lesson_scene", "get_lesson_scene_templates", "validate_lesson_draft", "add_lesson_scene",
+      "duplicate_lesson_scene", "get_lesson_scene_templates", "apply_lesson_scene_template", "validate_lesson_draft", "add_lesson_scene",
       "update_lesson_scene", "reorder_lesson_scenes", "analyze_lesson_quality", "get_lesson_authoring_guide",
     ]));
 
@@ -152,11 +152,26 @@ describe("administrator MCP lesson and animation authoring", () => {
     const templates = await callTool("get_lesson_scene_templates", {});
     expect(templates.templates.map((item: { id: string }) => item.id)).toEqual(expect.arrayContaining(["progressive_diagram", "step_by_step", "worked_equation", "interactive_checkpoint", "concept_reveal"]));
     for (const template of templates.templates as Array<{ id: string; sceneType: string; example: Record<string, unknown> }>) { const parsed = LessonSceneSchema.safeParse({ sceneType: template.sceneType, ...template.example }); expect(parsed.success, template.id + ": " + (parsed.success ? "" : JSON.stringify(parsed.error.issues))).toBe(true); }
+    const applied = await callTool("apply_lesson_scene_template", {
+      lessonId, expectedUpdatedAt: afterTimelineReplace.draft.updatedAt,
+      templateId: "progressive_diagram", overrides: {
+        title: "Queue front and rear",
+        narration: "The front points to the next item to remove while the rear marks where a new item is inserted.",
+        onScreenText: "Front → dequeue · Rear → enqueue",
+        visual: { label: "Queue", items: ["Front", "A", "B", "Rear"], connections: [] },
+      },
+    });
+    expect(applied).toMatchObject({ lessonId, templateId: "progressive_diagram", insertedAt: 4, sceneCount: 6, scene: { sceneType: "diagram", title: "Queue front and rear" } });
+    const afterTemplate = await callTool("get_lesson_draft", { lessonId });
+    expect(afterTemplate.draft.storyboard.scenes[4].title).toBe("Queue front and rear");
+    await expect(callTool("apply_lesson_scene_template", {
+      lessonId, expectedUpdatedAt: afterTimelineReplace.draft.updatedAt, templateId: "concept_reveal",
+    })).rejects.toThrow(/changed since it was read/i);
 
     const updatedScript = { ...script, keyTakeaways: ["Stack follows LIFO order", "Only the top item can be pushed or popped"] };
     const updated = await callTool("update_lesson_draft", {
-      lessonId, expectedUpdatedAt: afterTimelineReplace.draft.updatedAt,
-      title: script.title, script: updatedScript, storyboard: afterTimelineReplace.draft.storyboard,
+      lessonId, expectedUpdatedAt: afterTemplate.draft.updatedAt,
+      title: script.title, script: updatedScript, storyboard: afterTemplate.draft.storyboard,
     });
     expect(updated.draft).toMatchObject({ id: lessonId, title: script.title, status: "DRAFT" });
 

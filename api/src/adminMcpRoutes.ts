@@ -9,6 +9,7 @@ import { QuestionInputSchema, hashQuestion, encodeOptions } from "./questions.js
 import { evaluateModelArtifacts, predictActiveModel } from "./modelInference.js";
 import { getPerformanceOverview } from "./analytics.js";
 import { LessonSceneSchema, LessonScriptSchema, LessonStoryboardSchema } from "./lessonGeneration.js";
+import { getLessonSceneTemplate, LESSON_SCENE_TEMPLATES } from "./lessonSceneTemplates.js";
 
 const PREFIX = "arc_admin_";
 const SCOPES = ["questions:read", "questions:create", "questions:review", "papers:create", "papers:read", "papers:publish", "exams:assign", "announcements:write", "activity:read", "models:read", "models:monitoring:read", "models:dataset:create", "models:verification:read", "models:train", "models:register", "models:evaluate", "models:activate", "students:read", "students:manage", "students:review", "lessons:read", "lessons:write", "animations:write"] as const;
@@ -149,6 +150,7 @@ export function adminMcpRouter(db: PrismaClient): Router {
         { name: "replace_lesson_scene_timeline", description: "Replace every animation action in a scene with a complete validated timeline. Useful for retiming or rebuilding an animation. Requires expectedUpdatedAt and animations:write.", inputSchema: { type: "object", required: ["lessonId","expectedUpdatedAt","sceneIndex","timeline"], properties: { lessonId: { type: "string", minLength: 1, maxLength: 64 }, expectedUpdatedAt: { type: "string", format: "date-time" }, sceneIndex: { type: "integer", minimum: 0, maximum: 23 }, timeline: { type: "array", maxItems: 48, items: { type: "object" } } } } },
         { name: "duplicate_lesson_scene", description: "Duplicate an existing scene and insert the copy at a chosen position in an unpublished lesson. Validates the complete storyboard and uses optimistic concurrency. Requires lessons:write.", inputSchema: { type: "object", required: ["lessonId","expectedUpdatedAt","sceneIndex"], properties: { lessonId: { type: "string", minLength: 1, maxLength: 64 }, expectedUpdatedAt: { type: "string", format: "date-time" }, sceneIndex: { type: "integer", minimum: 0, maximum: 23 }, insertAt: { type: "integer", minimum: 0, maximum: 24 } } } },
         { name: "get_lesson_scene_templates", description: "Return reusable, schema-compatible scene patterns for title cards, progressive diagrams, step sequences, worked equations and interactive checkpoints. Requires lessons:read.", inputSchema: { type: "object", properties: {} } },
+        { name: "apply_lesson_scene_template", description: "Instantiate a reusable scene template, apply validated content overrides, and insert it into an unpublished lesson draft. Defaults to immediately before the final checkpoint. Requires expectedUpdatedAt and lessons:write.", inputSchema: { type: "object", required: ["lessonId","expectedUpdatedAt","templateId"], properties: { lessonId: { type: "string", minLength: 1, maxLength: 64 }, expectedUpdatedAt: { type: "string", format: "date-time" }, templateId: { type: "string", enum: ["progressive_diagram","step_by_step","worked_equation","interactive_checkpoint","concept_reveal"] }, position: { type: "integer", minimum: 0, maximum: 23 }, overrides: { type: "object" } } } },
         { name: "add_lesson_animation_action", description: "Append one schema-validated declarative animation timeline action to a diagram/step scene in an unpublished lesson draft. Supported actions: reveal_item, highlight_item, reveal_step, emphasize_text, move_item, scale_item, rotate_item, fade_item. Requires expectedUpdatedAt and animations:write.", inputSchema: { type: "object", required: ["lessonId","expectedUpdatedAt","sceneIndex","action"], properties: { lessonId: { type: "string", minLength: 1, maxLength: 64 }, expectedUpdatedAt: { type: "string", format: "date-time" }, sceneIndex: { type: "integer", minimum: 0, maximum: 23 }, action: { type: "object", required: ["atMs","action"], properties: { atMs: { type: "integer", minimum: 0, maximum: 45000 }, action: { type: "string", enum: ["reveal_item","highlight_item","reveal_step","emphasize_text","move_item","scale_item","rotate_item","fade_item"] }, targetIndex: { type: "integer", minimum: 0, maximum: 11 }, durationMs: { type: "integer", minimum: 100, maximum: 10000 }, easing: { type: "string", enum: ["linear","ease_in","ease_out","ease_in_out"] }, x: { type: "number", minimum: -500, maximum: 500 }, y: { type: "number", minimum: -500, maximum: 500 }, scale: { type: "number", minimum: 0.1, maximum: 4 }, rotationDeg: { type: "number", minimum: -360, maximum: 360 }, opacity: { type: "number", minimum: 0, maximum: 1 } } } } } },
         { name: "add_lesson_scene", description: "Insert a complete schema-validated scene into an unpublished lesson draft at a chosen position. Requires expectedUpdatedAt from get_lesson_draft and lessons:write.", inputSchema: { type: "object", required: ["lessonId","expectedUpdatedAt","scene"], properties: { lessonId: { type: "string", minLength: 1, maxLength: 64 }, expectedUpdatedAt: { type: "string", format: "date-time" }, position: { type: "integer", minimum: 0, maximum: 24 }, scene: { type: "object" } } } },
         { name: "update_lesson_scene", description: "Replace one scene in an unpublished lesson draft with a complete validated scene. Preserves other scenes and requires optimistic concurrency. Requires lessons:write.", inputSchema: { type: "object", required: ["lessonId","expectedUpdatedAt","sceneIndex","scene"], properties: { lessonId: { type: "string", minLength: 1, maxLength: 64 }, expectedUpdatedAt: { type: "string", format: "date-time" }, sceneIndex: { type: "integer", minimum: 0, maximum: 23 }, scene: { type: "object" } } } },
@@ -305,16 +307,49 @@ export function adminMcpRouter(db: PrismaClient): Router {
         case "get_lesson_scene_templates": {
           if (!scope(key, "lessons:read")) return res.json(rpcError(id, -32003, "Missing lessons:read scope."));
           output = {
-            templates: [
-              { id: "progressive_diagram", sceneType: "diagram", purpose: "Reveal a system one component at a time.", example: { title: "How the parts connect", narration: "Introduce the relationship, then explain each part as it appears.", onScreenText: "Follow each component", durationMs: 9000, visual: { label: "System", items: ["Input", "Process", "Output"], connections: [{ from: "Input", to: "Process", label: "data" }, { from: "Process", to: "Output", label: "result" }] }, timeline: [{ atMs: 300, action: "reveal_item", targetIndex: 0, durationMs: 450 }, { atMs: 1500, action: "reveal_item", targetIndex: 1, durationMs: 450 }, { atMs: 2800, action: "highlight_item", targetIndex: 1, durationMs: 700 }, { atMs: 4300, action: "reveal_item", targetIndex: 2, durationMs: 450 }] } },
-              { id: "step_by_step", sceneType: "step_sequence", purpose: "Teach an algorithm or procedure in a visible sequence.", example: { title: "Trace the process", narration: "Work through the steps in order and explain why each step follows.", onScreenText: "One step at a time", durationMs: 9000, visual: { steps: ["Read the input", "Apply the operation", "Check the result"] }, timeline: [{ atMs: 300, action: "reveal_step", targetIndex: 0, durationMs: 500 }, { atMs: 2200, action: "reveal_step", targetIndex: 1, durationMs: 500 }, { atMs: 4400, action: "reveal_step", targetIndex: 2, durationMs: 500 }] } },
-              { id: "worked_equation", sceneType: "equation", purpose: "Explain a formula with a worked substitution.", example: { title: "Substitute the values", narration: "Identify each variable, substitute the known values and explain the calculation.", onScreenText: "Show each reasoning step", durationMs: 8000, visual: { equation: "result = input × rate" }, timeline: [] } },
-              { id: "interactive_checkpoint", sceneType: "checkpoint", purpose: "Check understanding and give feedback before continuing.", example: { title: "Check your understanding", narration: "Choose the answer and read the explanation after submitting.", onScreenText: "What happens next?", durationMs: 7000, visual: {}, interaction: { type: "single_choice", prompt: "Which statement is correct?", options: ["Option A", "Option B", "Option C"], correctOptionIndices: [1], explanation: "Explain why the selected answer is correct.", hint: "Give a clue without revealing the answer.", allowRetry: true, maxAttempts: 3 } } },
-              { id: "concept_reveal", sceneType: "text_reveal", purpose: "Introduce a definition, rule or key idea before the visual example.", example: { title: "Core idea", narration: "State the concept, then explain it in simple language.", onScreenText: "A concise definition", durationMs: 5000, visual: {}, timeline: [{ atMs: 400, action: "emphasize_text", durationMs: 700 }] } }
-            ],
+            templates: LESSON_SCENE_TEMPLATES,
             note: "Templates are starting patterns, not approved content. Replace placeholder text and validate every completed scene against the current lesson schema."
           };
           summary = "returned reusable lesson scene templates"; break;
+        }
+        case "apply_lesson_scene_template": {
+          if (!scope(key, "lessons:write")) return res.json(rpcError(id, -32003, "Missing lessons:write scope."));
+          const input = z.object({
+            lessonId: z.string().trim().min(1).max(64),
+            expectedUpdatedAt: z.string().datetime(),
+            templateId: z.enum(["progressive_diagram","step_by_step","worked_equation","interactive_checkpoint","concept_reveal"]),
+            position: z.number().int().min(0).max(23).optional(),
+            overrides: z.object({
+              title: z.string().trim().min(2).max(160).optional(),
+              narration: z.string().trim().min(10).max(1200).optional(),
+              onScreenText: z.string().trim().max(500).optional(),
+              durationMs: z.number().int().min(2500).max(45000).optional(),
+              visual: z.unknown().optional(),
+              timeline: z.array(z.unknown()).max(48).optional(),
+              interaction: z.unknown().optional(),
+            }).strict().default({}),
+          }).strict().parse(args);
+          const template = getLessonSceneTemplate(input.templateId);
+          if (!template) return res.json(rpcError(id, -32602, "Unknown lesson scene template."));
+          const draft = await db.lessonDraft.findUnique({ where: { id: input.lessonId }, select: { id: true, status: true, updatedAt: true, storyboardJson: true } });
+          if (!draft) return res.json(rpcError(id, -32004, "Lesson draft not found."));
+          if (draft.status !== "DRAFT") return res.json(rpcError(id, -32002, "Published lessons are immutable."));
+          if (draft.updatedAt.toISOString() !== new Date(input.expectedUpdatedAt).toISOString()) return res.json(rpcError(id, -32009, "Lesson draft changed since it was read. Fetch it again before applying a template."));
+          const storyboard = LessonStoryboardSchema.parse(JSON.parse(draft.storyboardJson) as unknown);
+          if (storyboard.scenes.length >= 24) return res.json(rpcError(id, -32602, "A lesson cannot contain more than 24 scenes."));
+          const position = input.position ?? Math.max(0, storyboard.scenes.length - 1);
+          if (position > storyboard.scenes.length) return res.json(rpcError(id, -32602, "Scene insertion position cannot skip beyond the current scene list."));
+          const scene = LessonSceneSchema.parse({ sceneType: template.sceneType, ...template.example, ...input.overrides });
+          storyboard.scenes.splice(position, 0, scene);
+          const normalized = LessonStoryboardSchema.parse(storyboard);
+          const updated = await db.lessonDraft.updateMany({
+            where: { id: input.lessonId, status: "DRAFT", updatedAt: draft.updatedAt },
+            data: { storyboardJson: JSON.stringify(normalized) },
+          });
+          if (updated.count !== 1) return res.json(rpcError(id, -32009, "Lesson draft changed while applying the scene template. Fetch it again before retrying."));
+          const saved = await db.lessonDraft.findUnique({ where: { id: input.lessonId }, select: { updatedAt: true } });
+          output = { lessonId: input.lessonId, templateId: input.templateId, insertedAt: position, sceneCount: normalized.scenes.length, scene, updatedAt: saved?.updatedAt };
+          summary = "applied " + input.templateId + " scene template to lesson " + input.lessonId; break;
         }
         case "add_lesson_animation_action": {
           if (!scope(key, "animations:write")) return res.json(rpcError(id, -32003, "Missing animations:write scope."));

@@ -1160,3 +1160,40 @@ model ServerInstanceMetric {
   @@index([lastSeenAt])
   @@map("server_instance_metrics")
 }
+
+
+/// Single configured Google Drive account used for static lesson packages.
+/// Refresh tokens are AES-GCM encrypted by the API and never returned to clients.
+model GoogleDriveConnection {
+  id                    String   @id @default("primary")
+  accountEmail           String
+  refreshTokenEncrypted  String
+  folderId               String
+  connectedAt             DateTime @default(now())
+  lastCheckedAt           DateTime?
+  lastError               String?
+  createdById             Int
+  objects                 GoogleDriveObject[]
+}
+
+model GoogleDriveObject {
+  id          String   @id @default(cuid())
+  connection  GoogleDriveConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  connectionId String  @default("primary")
+  objectKey   String   @unique
+  fileId      String   @unique
+  sha256      String
+  sizeBytes   BigInt
+  mimeType    String
+  createdAt   DateTime @default(now())
+  @@index([connectionId, createdAt])
+}
+
+/// One-time OAuth state for admin-initiated Google Drive authorization.
+model GoogleDriveOAuthState {
+  stateHash  String   @id
+  adminId    Int
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  @@index([expiresAt])
+}

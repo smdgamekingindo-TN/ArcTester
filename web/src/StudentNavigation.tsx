@@ -24,6 +24,7 @@ type NavItem = { page: StudentPage; label: string; icon: string; group: "HOME" |
 const NAV_ITEMS: NavItem[] = [
   { page: "dashboard", label: "Dashboard", icon: "⌂", group: "HOME" },
   { page: "materials", label: "Study materials", icon: "▤", group: "LEARNING" },
+  { page: "coming-soon", label: "Coming soon", icon: "⌛", group: "LEARNING" },
   { page: "practice", label: "Practice exams", icon: "✎", group: "EXAMS" },
   { page: "assignments", label: "Assigned / real exams", icon: "▣", group: "EXAMS" },
   { page: "analytics", label: "Performance analytics", icon: "▥", group: "EXAMS" },

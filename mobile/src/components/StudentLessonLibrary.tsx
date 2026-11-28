@@ -6,22 +6,28 @@ import { getLocalValue, setLocalValue } from "../localSettings";
 import { clampSceneIndex, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getSceneAnimationState, type PublishedLesson } from "../lessonPlayer";
 import { mobilePalette, radius, spacing, typeScale } from "../design/tokens";
 
+export type PublishedLessonSummary = {
+  id: string; title: string; subject: string; topic: string; updatedAt: string;
+  package: { versionId: string; version: number; schemaVersion: number; manifestSha256: string } | null;
+};
 type Props = {
   darkMode: boolean;
   reduceMotion: boolean;
   userId: number;
   apiBaseUrl: string;
   authToken: string | null;
-  loadLessons: () => Promise<PublishedLesson[]>;
+  loadLessons: () => Promise<PublishedLessonSummary[]>;
+  loadLesson: (summary: PublishedLessonSummary) => Promise<PublishedLesson>;
 };
 
 const progressKey = (userId: number, lessonId: string) => `arctester-generated-lesson-progress:${userId}:${lessonId}`;
 
-export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, apiBaseUrl, authToken, loadLessons }: Props) {
-  const [lessons, setLessons] = useState<PublishedLesson[]>([]);
+export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, apiBaseUrl, authToken, loadLessons, loadLesson }: Props) {
+  const [lessons, setLessons] = useState<PublishedLessonSummary[]>([]);
   const [activeLesson, setActiveLesson] = useState<PublishedLesson | null>(null);
   const [sceneIndex, setSceneIndex] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [openingLessonId, setOpeningLessonId] = useState("");
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState("");
   const [completed, setCompleted] = useState(false);
@@ -34,7 +40,9 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
   const audioPlayer = useAudioPlayer(null, { downloadFirst: true });
   const audioStatus = useAudioPlayerStatus(audioPlayer);
   const loadLessonsRef = useRef(loadLessons);
+  const loadLessonRef = useRef(loadLesson);
   loadLessonsRef.current = loadLessons;
+  loadLessonRef.current = loadLesson;
   const palette = darkMode ? mobilePalette.dark : mobilePalette.light;
   const sceneProgress = useRef(new Animated.Value(0)).current;
   const sceneCount = activeLesson?.storyboard.scenes.length ?? 0;
@@ -116,21 +124,29 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     void setLocalValue(progressKey(userId, activeLesson.id), JSON.stringify({ sceneIndex: safeIndex, completed }));
   }, [activeLesson?.id, safeIndex, completed, userId]);
 
-  const openLesson = async (lesson: PublishedLesson) => {
+  const openLesson = async (summary: PublishedLessonSummary) => {
     setError("");
     setCompleted(false);
-    let savedIndex = 0;
+    setOpeningLessonId(summary.id);
     try {
-      const raw = await getLocalValue(progressKey(userId, lesson.id));
-      if (raw) {
-        const saved = JSON.parse(raw) as { sceneIndex?: unknown; completed?: unknown };
-        if (typeof saved.sceneIndex === "number") savedIndex = clampSceneIndex(saved.sceneIndex, lesson.storyboard.scenes.length);
-        setCompleted(saved.completed === true);
-      }
-    } catch { /* A bad local progress record should not block the lesson. */ }
-    setActiveLesson(lesson);
-    setSceneIndex(savedIndex);
-    setPlaying(false);
+      const lesson = await loadLessonRef.current(summary);
+      let savedIndex = 0;
+      try {
+        const raw = await getLocalValue(progressKey(userId, lesson.id));
+        if (raw) {
+          const saved = JSON.parse(raw) as { sceneIndex?: unknown; completed?: unknown };
+          if (typeof saved.sceneIndex === "number") savedIndex = clampSceneIndex(saved.sceneIndex, lesson.storyboard.scenes.length);
+          setCompleted(saved.completed === true);
+        }
+      } catch { /* A bad local progress record should not block the lesson. */ }
+      setActiveLesson(lesson);
+      setSceneIndex(savedIndex);
+      setPlaying(false);
+    } catch (cause) {
+      setError((cause as Error).message || "Could not open this lesson.");
+    } finally {
+      setOpeningLessonId("");
+    }
   };
 
   const closeLesson = () => {

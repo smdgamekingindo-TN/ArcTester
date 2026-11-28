@@ -60,6 +60,7 @@ export default function AdminLessonStudio() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [timelineDrafts, setTimelineDrafts] = useState<Record<number, TimelineDraft>>({});
+  const [copiedTimelineAction, setCopiedTimelineAction] = useState<TimelineAction | null>(null);
 
   function commitStoryboardText(next: string) {
     if (next === storyboardText) return;
@@ -248,6 +249,38 @@ export default function AdminLessonStudio() {
       setNotice("Animation cue order updated. Save the draft to persist the change.");
     } catch { setError("Storyboard JSON must be valid before reordering animation cues."); }
   }
+  function copyTimelineAction(sceneIndex: number, actionIndex: number) {
+    const action = parsedStoryboard.scenes[sceneIndex]?.timeline?.[actionIndex];
+    if (!action) return;
+    setCopiedTimelineAction({ ...action });
+    setNotice("Animation cue copied. Choose Paste cue in any scene to reuse it.");
+  }
+
+  function pasteTimelineAction(sceneIndex: number) {
+    if (!copiedTimelineAction) return;
+    const scene = parsedStoryboard.scenes[sceneIndex];
+    if (!scene) return;
+    const targetCount = copiedTimelineAction.action === "reveal_step"
+      ? scene.visual?.steps?.length ?? 0
+      : scene.visual?.items?.length ?? 0;
+    if (copiedTimelineAction.targetIndex !== undefined && targetCount === 0) {
+      setError(copiedTimelineAction.action === "reveal_step"
+        ? "Add at least one step to this scene before pasting this cue."
+        : "Add at least one diagram item to this scene before pasting this cue.");
+      return;
+    }
+    const pasted: TimelineAction = {
+      ...copiedTimelineAction,
+      atMs: Math.min(Math.max(0, copiedTimelineAction.atMs), Math.max(0, (scene.durationMs || 1) - 1)),
+      ...(copiedTimelineAction.targetIndex !== undefined
+        ? { targetIndex: Math.min(copiedTimelineAction.targetIndex, targetCount - 1) }
+        : {}),
+    };
+    updateScene(sceneIndex, { timeline: [...(scene.timeline ?? []), pasted].sort((a, b) => a.atMs - b.atMs) });
+    setNotice("Animation cue pasted into Scene " + (sceneIndex + 1) + ". Review its target and timing, then save the draft.");
+    setError("");
+  }
+
   function removeTimelineAction(sceneIndex: number, actionIndex: number) {
     try {
       const value = JSON.parse(storyboardText) as { scenes: Scene[] };
@@ -387,6 +420,7 @@ export default function AdminLessonStudio() {
                 {(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).action === "move_item" && <label>Y offset (px)<input aria-label={`Scene ${index + 1} cue secondary value`} type="number" step="1" value={(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).secondary} onChange={e => updateTimelineDraft(index, { secondary: Number(e.target.value) })}/></label>}
               </div>
               <button type="button" className="button button-secondary" aria-label={`Add Scene ${index + 1} animation cue`} disabled={busy || selectedStatus !== "DRAFT"} onClick={() => addTimelineAction(index)}>Add animation cue</button>
+              <button type="button" className="button button-secondary" aria-label={`Paste cue into Scene ${index + 1}`} disabled={busy || selectedStatus !== "DRAFT" || !copiedTimelineAction || (copiedTimelineAction.targetIndex !== undefined && (copiedTimelineAction.action === "reveal_step" ? !(scene.visual?.steps?.length) : !(scene.visual?.items?.length)))} onClick={() => pasteTimelineAction(index)}>Paste cue</button>
               {scene.timeline?.length ? <ol className="lesson-timeline-list">{scene.timeline.map((action, actionIndex) => <li key={actionIndex} className="lesson-timeline-cue">
                 <strong>Cue {actionIndex + 1} · {action.action}</strong>
                 <div className="lesson-timeline-cue-fields">
@@ -400,6 +434,7 @@ export default function AdminLessonStudio() {
                   {action.action === "fade_item" && <label>Opacity<input type="number" min={0} max={1} step={0.1} value={action.opacity ?? 1} onChange={e => updateTimelineAction(index, actionIndex, { opacity: Number(e.target.value) })}/></label>}
                 </div>
                 <div className="lesson-timeline-cue-actions">
+                  <button type="button" className="button button-secondary" aria-label={"Copy Scene " + (index + 1) + " cue " + (actionIndex + 1)} disabled={busy || selectedStatus !== "DRAFT"} onClick={() => copyTimelineAction(index, actionIndex)}>Copy cue</button>
                   <button type="button" className="button button-secondary" aria-label={"Move Scene " + (index + 1) + " cue " + (actionIndex + 1) + " earlier"} disabled={busy || selectedStatus !== "DRAFT" || actionIndex === 0} onClick={() => moveTimelineAction(index, actionIndex, -1)}>Move earlier</button>
                   <button type="button" className="button button-secondary" aria-label={"Move Scene " + (index + 1) + " cue " + (actionIndex + 1) + " later"} disabled={busy || selectedStatus !== "DRAFT" || actionIndex === (scene.timeline?.length ?? 0) - 1} onClick={() => moveTimelineAction(index, actionIndex, 1)}>Move later</button>
                   <button type="button" className="button button-danger" aria-label={"Remove Scene " + (index + 1) + " cue " + (actionIndex + 1)} disabled={busy || selectedStatus !== "DRAFT"} onClick={() => removeTimelineAction(index, actionIndex)}>Remove</button>

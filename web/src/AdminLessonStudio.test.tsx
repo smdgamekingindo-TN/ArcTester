@@ -126,6 +126,25 @@ describe("AdminLessonStudio", () => {
     expect(fetchMock.mock.calls.some((call) => String(call[0]).includes("/admin/lesson-drafts/generate"))).toBe(false);
   });
 
+  it("copies an animation cue between scenes and clamps its target to the destination", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/admin/lesson-drafts" && (!init?.method || init.method === "GET")) return response({ drafts: [draft] });
+      if (url.pathname === "/admin/lesson-drafts/draft-1" && (!init?.method || init.method === "GET")) return response({ draft });
+      return response({ error: "Unexpected test request" }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<AdminLessonStudio />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open draft" }));
+    expect(await screen.findByRole("heading", { name: "Review lesson draft" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy Scene 2 cue 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Paste cue into Scene 1" }));
+    expect(screen.getByText("Cue 1 · reveal_step")).toBeInTheDocument();
+    expect(screen.getByLabelText("Scene 1 cue 1 target")).toHaveValue(0);
+    expect(screen.getByLabelText("Scene 1 cue 1 start")).toHaveValue(700);
+  });
+
   it("supports undo and redo across visual storyboard edits", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));

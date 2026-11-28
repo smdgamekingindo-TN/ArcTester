@@ -141,7 +141,17 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
       {!scene.onScreenText && !scene.visual?.equation && !items.length && !steps.length && <p className="muted">Add on-screen text, diagram items, an equation, or steps to preview this scene.</p>}
     </div>
     {items.length > 0 && <div className="lesson-animation-track-editor">
-      <div className="lesson-animation-track-heading"><strong>Object tracks</strong><small>{items.length} selectable objects · {scene.timeline?.length ?? 0} keyframes/cues</small></div>
+      <div className="lesson-animation-track-heading"><strong>Object tracks</strong><small>{items.length} selectable objects · {scene.timeline?.length ?? 0} keyframes/cues</small></div><div className="lesson-animation-multitrack" aria-label={`Scene ${sceneNumber} multi-track timeline`}>
+        <div className="lesson-animation-multitrack-ruler"><span>0s</span><span>{formatTime(duration / 2)}</span><span>{formatTime(duration)}</span></div>
+        {Array.from(new Set((scene.timeline ?? []).map(action => `${action.targetIndex === undefined ? "Scene" : action.action === "reveal_step" ? `Step ${action.targetIndex + 1}` : `Object ${action.targetIndex + 1}`} · ${action.action}`))).map(track => {
+          const cues = (scene.timeline ?? []).map((action, timelineIndex) => ({ action, timelineIndex })).filter(({ action }) => `${action.targetIndex === undefined ? "Scene" : action.action === "reveal_step" ? `Step ${action.targetIndex + 1}` : `Object ${action.targetIndex + 1}`} · ${action.action}` === track);
+          return <div className="lesson-animation-multitrack-row" key={track}>
+            <span title={track}>{track}</span>
+            <div className="lesson-animation-multitrack-lane">{cues.map(({ action, timelineIndex }) => <span key={timelineIndex} className="lesson-animation-multitrack-cue" title={`${action.action} at ${formatTime(action.atMs)}`} style={{ left: `${Math.min(100, Math.max(0, action.atMs / duration * 100))}%`, width: `${Math.max(1.5, Math.min(100 - action.atMs / duration * 100, (action.durationMs ?? 600) / duration * 100))}%` }} />)}</div>
+          </div>;
+        })}
+        {!scene.timeline?.length && <small className="muted">Add cues to populate the multi-track timeline.</small>}
+      </div>
       <div className="lesson-animation-track-controls">
         <label>Selected object<select aria-label={`Scene ${sceneNumber} selected object`} value={selectedItem} onChange={event => setSelectedItem(Number(event.target.value))}>{items.map((item, index) => <option key={index} value={index}>{index + 1}. {item}</option>)}</select></label>
         <label>Track property<select aria-label={`Scene ${sceneNumber} track property`} value={trackProperty} onChange={event => setTrackProperty(event.target.value as TrackProperty)}><option value="move_item">Position</option><option value="scale_item">Scale</option><option value="rotate_item">Rotation</option><option value="fade_item">Opacity</option></select></label>

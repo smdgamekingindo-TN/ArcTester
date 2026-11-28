@@ -33,6 +33,7 @@ import { studentAuditRouter } from "./studentAuditRoutes.js";
 import { validateProductionSecurityConfig } from "./securityConfig.js";
 import { opsMetricsMiddleware, opsMetricsRouter, startOpsMetricsHeartbeat } from "./opsMetrics.js";
 import { googleDriveStorageRouter } from "./googleDriveStorageRoutes.js";
+import { adminDriveFilesRouter } from "./adminDriveFilesRoutes.js";
 
 
 const db = new PrismaClient();
@@ -184,13 +185,15 @@ export function buildApp(database: PrismaClient = db): express.Express {
       return next();
     }
     const isLessonAudioUpload = /^\/admin\/lesson-drafts\/[^/]+\/scenes\/\d+\/audio$/.test(req.path);
-    express.json({ limit: isLessonAudioUpload ? "18mb" : "1mb" })(req, res, next);
+    const isDriveFileMutation = req.path === "/admin/drive-files" || /^\/admin\/drive-files\/[^/]+$/.test(req.path);
+    express.json({ limit: isLessonAudioUpload ? "18mb" : isDriveFileMutation ? "3mb" : "1mb" })(req, res, next);
   });
   app.use(cookieCsrfGuard);
   app.use(auditRequestMiddleware(database));
   app.use(opsMetricsMiddleware());
   app.use(opsMetricsRouter(database));
   app.use(googleDriveStorageRouter(database));
+  app.use(adminDriveFilesRouter(database));
 
   app.get("/health", (_req, res) => {
     res.json({ ok: true, service: "ecet-api", time: new Date().toISOString() });

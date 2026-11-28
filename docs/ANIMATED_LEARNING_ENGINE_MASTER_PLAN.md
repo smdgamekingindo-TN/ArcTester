@@ -246,7 +246,10 @@ Captions/transcript; keyboard and screen-reader semantics; touch targets; contra
 - Measure startup, asset load, dropped frames, audio drift and memory.
 
 ### Offline
-Cache manifest and recently used scenes; retry/resume/checksum; optional downloadable lesson package; clear offline status; never publish partial packages; fallback to static diagram/transcript when an asset fails.
+- Cache published lesson scripts and visual scenes in account-scoped SQLite.
+- Download immutable narration audio to app-private storage with SHA-256 verification and per-file/lesson size limits.
+- Persist local audio paths with the cached lesson; play local audio without network access and clean up files when a lesson is removed.
+- Roll back partial audio downloads and retain transcript/static-scene fallback when media is unavailable.
 
 ## 13. Rust/WASM boundary
 Potential modules: graph/tree layout, algorithm trace, geometry/path generation, large simulations. Benchmark TypeScript first. Keep WASM API small/versioned, use serializable inputs/outputs, provide TS fallback, test memory/mobile compatibility and measure artifact size. Do not use Rust for basic UI state or ordinary SVG/CSS transitions.
@@ -332,7 +335,7 @@ Editor, preview, validation, package export, local generation adapters, asset re
 Templates for data structures, algorithms, math, OS, DBMS, networks and other ECET topics; batch generate/review; reuse assets/glossary; localization.
 
 ### Phase 6 — Advanced runtime
-Profile real scenes; Canvas where appropriate; Rust/WASM only for measured bottlenecks; offline lesson content and package metadata cache (initial mobile implementation in progress); download and verify narration/media assets for fully offline playback; advanced simulations and concept labs.
+Profile real scenes; Canvas where appropriate; Rust/WASM only for measured bottlenecks; offline lesson content and package metadata cache; verified narration audio downloads and local playback (mobile implementation in progress); advanced simulations and concept labs.
 
 ### Phase 7 — Adaptive learning
 Connect mastery/review/readiness; recommend next lesson from evidence; show rationale; evaluate educational outcomes.

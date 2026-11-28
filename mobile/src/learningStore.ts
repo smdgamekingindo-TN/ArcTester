@@ -130,6 +130,7 @@ function validateOfflinePublishedLesson(value: unknown): OfflinePublishedLesson 
       !scene.visual || !Array.isArray(scene.visual.items) || !Array.isArray(scene.visual.steps)
     ) ||
     !(item.versionId === null || typeof item.versionId === "string") ||
+    (lesson.package?.audioAssets !== undefined && (!Array.isArray(lesson.package.audioAssets) || lesson.package.audioAssets.some((asset) => !asset || typeof asset.assetId !== "string" || typeof asset.sceneId !== "string" || typeof asset.mimeType !== "string" || typeof asset.sha256 !== "string" || (asset.localUri !== undefined && typeof asset.localUri !== "string")))) ||
     typeof item.downloadedAt !== "string" || !Number.isFinite(Date.parse(item.downloadedAt))
   ) {
     throw new Error("The saved lesson package has an unsupported or incomplete format.");

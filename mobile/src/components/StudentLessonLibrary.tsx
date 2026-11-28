@@ -203,12 +203,18 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
   };
 
   const listenToScene = async () => {
-    if (!activeLesson || !scene || !authToken) {
-      setVoiceError("Sign in again to play lesson narration.");
+    if (!activeLesson || !scene) {
+      setVoiceError("Open a lesson scene before playing narration.");
       return;
     }
-    if (activeLesson.offlineCached) {
-      setVoiceError("This lesson is available offline, but narration audio is not cached yet. Connect to the internet to listen.");
+    const audioAsset = activeLesson.package?.audioAssets.find((item) => item.sceneId === `scene_${safeIndex + 1}`);
+    const localAudioUri = audioAsset?.localUri;
+    if (!localAudioUri && activeLesson.offlineCached) {
+      setVoiceError("Narration for this scene is not downloaded. Reconnect and download the lesson again.");
+      return;
+    }
+    if (!localAudioUri && !authToken) {
+      setVoiceError("Sign in again to stream lesson narration.");
       return;
     }
     const key = `${activeLesson.id}:${safeIndex}`;
@@ -223,8 +229,12 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     }
     setVoiceLoading(true);
     try {
-      const audioUrl = `${apiBaseUrl}${getLessonNarrationPath(activeLesson, safeIndex)}`;
-      audioPlayer.replace({ uri: audioUrl, headers: { authorization: `Bearer ${authToken}` } });
+      if (localAudioUri) {
+        audioPlayer.replace({ uri: localAudioUri });
+      } else {
+        const audioUrl = `${apiBaseUrl}${getLessonNarrationPath(activeLesson, safeIndex)}`;
+        audioPlayer.replace({ uri: audioUrl, headers: { authorization: `Bearer ${authToken}` } });
+      }
       setVoiceSceneKey(key);
       audioPlayer.play();
     } catch (cause) {

@@ -29,6 +29,7 @@ import StudentSecurityCenter from "./src/StudentSecurityCenter";
 import StudentConceptLibrary from "./src/StudentConceptLibrary";
 import StudentLessonLibrary from "./src/components/StudentLessonLibrary";
 import type { LessonScene, PublishedLesson } from "./src/lessonPlayer";
+import { cacheLessonAudioAssets, removeLessonAudioAssets } from "./src/offlineLessonAudio";
 import { clearOfflineLearningPackage, getOfflineLearningPackage, saveOfflineLearningPackage, getOfflinePublishedLesson, listOfflinePublishedLessonIds, listOfflinePublishedLessons, removeOfflinePublishedLesson, saveOfflinePublishedLesson, type OfflineLearningPackage } from "./src/learningStore";
 import OfflinePracticeLibrary from "./src/OfflinePracticeLibrary";
 import { mobilePalette, radius, spacing, typeScale } from "./src/design/tokens";
@@ -444,8 +445,18 @@ export default function App() {
 
   async function downloadPublishedLesson(summary: LessonSummary): Promise<void> {
     if (!user) throw new Error("Sign in to download lessons.");
+    if (!token) throw new Error("Sign in again before downloading lesson media.");
     const lesson = await loadPublishedLessonFromNetwork(summary);
-    await saveOfflinePublishedLesson(String(user.id), lesson);
+    const audioAssets = await cacheLessonAudioAssets(lesson, API_URL, token);
+    const offlineLesson: PublishedLesson = lesson.package
+      ? { ...lesson, package: { ...lesson.package, audioAssets } }
+      : lesson;
+    try {
+      await saveOfflinePublishedLesson(String(user.id), offlineLesson);
+    } catch (error) {
+      await removeLessonAudioAssets(offlineLesson);
+      throw error;
+    }
   }
 
   async function getDownloadedLessonIds(): Promise<string[]> {
@@ -454,7 +465,9 @@ export default function App() {
 
   async function removeDownloadedLesson(summary: LessonSummary): Promise<void> {
     if (!user) return;
+    const cached = await getOfflinePublishedLesson(String(user.id), summary.id);
     await removeOfflinePublishedLesson(String(user.id), summary.id);
+    await removeLessonAudioAssets(cached?.lesson);
   }
 
   async function refreshGamification() {

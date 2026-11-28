@@ -124,7 +124,7 @@ export class GoogleDriveObjectStorage{
     const prefix=Buffer.from("--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+metadataBody+"\r\n--"+boundary+"\r\nContent-Type: "+contentType+"\r\n\r\n");
     const suffix=Buffer.from("\r\n--"+boundary+"--");
     const body=Buffer.concat([prefix,Buffer.from(bytes),suffix]);
-    const response=await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size,mimeType,md5Checksum,appProperties",{method:"POST",headers:{authorization:"Bearer "+accessToken,"content-type":"multipart/related; boundary="+boundary},body});
+    const response=await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size,mimeType,md5Checksum,appProperties",{method:"POST",headers:{authorization:"Bearer "+accessToken,"content-type":"multipart/related; boundary="+boundary},body:new Uint8Array(body)});
     const file=await readJson<DriveFile>(response);
     if(!file.id)throw new GoogleDriveStorageError("Google Drive upload returned no file ID.",502,"put");
     try{await this.db.googleDriveObject.create({data:{objectKey:key,fileId:file.id,sha256:sha,sizeBytes:BigInt(bytes.byteLength),mimeType:contentType}});}

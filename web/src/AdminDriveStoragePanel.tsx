@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import "./AdminDriveStoragePanel.css";
 
 type DriveStorageSnapshot = {
   configured:boolean; connected:boolean; accountEmail:string|null; folderName:string;

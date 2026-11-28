@@ -13,11 +13,11 @@ import {
 import { publishImmutableLessonPackage, type LessonPackageObjectStore } from "./lessonPackagePublisher.js";
 import { GoogleDriveObjectStorage, GoogleDriveStorageError, getDriveConnection } from "./googleDriveStorage.js";
 
-type LessonAudioForPackage = { sceneIndex: number; storagePath: string; mimeType: string; sizeBytes: number; narrationHash: string };
+type LessonAudioForPackage = { sceneIndex: number; storagePath: string; mimeType: string; sizeBytes: number; narrationHash: string; voice: string; model: string };
 type LessonAudioLoader = (lessonId: string) => Promise<LessonAudioForPackage[]>;
 
 async function loadLessonAudioAssets(db: PrismaClient, lessonId: string): Promise<LessonAudioForPackage[]> {
-  return db.lessonAudioAsset.findMany({ where: { lessonDraftId: lessonId }, select: { sceneIndex: true, storagePath: true, mimeType: true, sizeBytes: true, narrationHash: true }, orderBy: { sceneIndex: 'asc' } });
+  return db.lessonAudioAsset.findMany({ where: { lessonDraftId: lessonId }, select: { sceneIndex: true, storagePath: true, mimeType: true, sizeBytes: true, narrationHash: true, voice: true, model: true }, orderBy: { sceneIndex: 'asc' } });
 }
 
 async function readStoredLessonAudio(storagePath: string, expectedSize: number): Promise<Uint8Array> {
@@ -88,7 +88,7 @@ export async function publishLessonDraftVersion(
     const scene = storyboard.scenes[audio.sceneIndex];
     if (!scene || audio.narrationHash !== sha256Hex(scene.narration.trim())) continue;
     const mimeType = audio.mimeType as 'audio/mpeg' | 'audio/ogg' | 'audio/wav';
-    const bytes = await readStoredLessonAudio(audio.storagePath, audio.sizeBytes);
+    const bytes = await readStoredLessonAudio(lessonId, audio.sceneIndex, audio.storagePath, audio.sizeBytes);
     const validAudio = mimeType === "audio/wav"
       ? Buffer.from(bytes).toString("ascii", 0, 4) === "RIFF" && Buffer.from(bytes).toString("ascii", 8, 12) === "WAVE"
       : mimeType === "audio/ogg"
@@ -153,6 +153,8 @@ export async function publishLessonDraftVersion(
             sha256: asset.sha256,
             locale: asset.locale,
             narrationHash: asset.narrationHash,
+            voice: asset.voice,
+            model: asset.model,
           })),
         ],
       });

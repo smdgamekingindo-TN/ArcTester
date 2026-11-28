@@ -32,7 +32,7 @@ export default function AdminDriveStoragePanel(){
     void refresh();
     const timer=window.setInterval(()=>void refresh(),60_000);
     const params=new URLSearchParams(window.location.search);
-    if(params.get("driveConnected")==="1"){setNotice("Google Drive connected. Storage status is refreshing.");params.delete("driveConnected");params.delete("adminTab");window.history.replaceState({}, "",window.location.pathname+(params.size?"?"+params.toString():""));}
+    if(params.get("driveConnected")==="1"){setNotice("Google Drive connected. Storage status is refreshing.");params.delete("driveConnected");params.delete("adminTab");window.history.replaceState({}, "",window.location.pathname+(params.toString()?"?"+params.toString():""));}
     if(params.has("driveConnectError")){setError("Google Drive authorization did not complete. Check OAuth setup and try connecting again.");params.delete("driveConnectError");params.delete("adminTab");window.history.replaceState({}, "",window.location.pathname+(params.size?"?"+params.toString():""));}
     return()=>window.clearInterval(timer);
   },[]);

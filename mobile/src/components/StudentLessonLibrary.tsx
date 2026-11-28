@@ -216,8 +216,10 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
                 {scene.visual.items.map((item, index) => {
                   const visible = animationState?.visibleItems.has(index) ?? true;
                   const highlighted = animationState?.highlightedItems.has(index) ?? false;
+                  const motion = animationState?.itemMotion[index];
+                  const visualOpacity = (visible ? 1 : 0) * (motion?.opacity ?? 1);
                   return (
-                    <Animated.View key={`${item}-${index}`} accessibilityElementsHidden={!visible} importantForAccessibility={visible ? "auto" : "no-hide-descendants"} style={[styles.diagramNode, { opacity: visible ? 1 : 0, backgroundColor: highlighted ? palette.primarySoft : palette.surface, borderColor: highlighted ? palette.primary : palette.border }]}>
+                    <Animated.View key={`${item}-${index}`} accessibilityElementsHidden={!visible || visualOpacity < 0.05} importantForAccessibility={visible && visualOpacity >= 0.05 ? "auto" : "no-hide-descendants"} style={[styles.diagramNode, { opacity: visualOpacity, transform: [{ translateX: motion?.x ?? 0 }, { translateY: motion?.y ?? 0 }, { scale: motion?.scale ?? 1 }, { rotate: `${motion?.rotationDeg ?? 0}deg` }], backgroundColor: highlighted ? palette.primarySoft : palette.surface, borderColor: highlighted ? palette.primary : palette.border }]}>
                       <Text style={[styles.diagramNodeText, { color: palette.text }]}>{item}</Text>
                     </Animated.View>
                   );

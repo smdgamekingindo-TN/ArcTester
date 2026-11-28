@@ -23,7 +23,7 @@ describe("LessonAnimationPreview", () => {
     expect(scrubber).toHaveValue("1800");
     expect(screen.getByText("1.8s / 3.0s")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Select object 2: B" })).toHaveStyle({ opacity: "1" });
-    expect(screen.getByText("Push B").parentElement).toHaveClass("is-visible");
+    expect(screen.getByText("Push B")).toHaveClass("is-visible");
     expect(screen.getByText(/current position x at 1.8s/i)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Scene 2 track property"), { target: { value: "scale_item" } });

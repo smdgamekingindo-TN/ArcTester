@@ -3,7 +3,7 @@ import { ActivityIndicator, Animated, Easing, StyleSheet, Text, TouchableOpacity
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { getLocalValue, setLocalValue } from "../localSettings";
-import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getLessonPositionAtTime, getNextLessonPlaybackRate, getSceneAnimationState, type PublishedLesson } from "../lessonPlayer";
+import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getLessonPositionAtTime, getActiveLessonCaption, getNextLessonPlaybackRate, getSceneAnimationState, type PublishedLesson } from "../lessonPlayer";
 import { mobilePalette, radius, spacing, typeScale } from "../design/tokens";
 
 export type PublishedLessonSummary = {
@@ -75,6 +75,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     ? Math.min(scene?.durationMs ?? 0, Math.max(0, audioStatus.currentTime * 1000))
     : timelineMs;
   const animationState = scene ? getSceneAnimationState(scene, narrationTimelineMs, reduceMotion) : null;
+  const activeCaption = scene ? getActiveLessonCaption(scene, narrationTimelineMs) : "";
   const lessonProgressPct = totalDuration > 0 ? Math.min(100, Math.max(0, (elapsed + narrationTimelineMs) / totalDuration * 100)) : 0;
   const progressWidth = `${lessonProgressPct}%` as `${number}%`;
   const offlineNarrationReady = !!activeLesson?.offlineCached && !!activeLesson.package?.audioAssets.length && activeLesson.package.audioAssets.every((asset) => !!asset.localUri);
@@ -391,7 +392,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
               })}
             </View>
           ) : null}
-          {showCaptions ? <Text style={[styles.narration, { color: palette.text }]}>{scene.narration}</Text> : null}
+          {showCaptions && activeCaption ? <Text accessibilityLabel="Synchronized caption" style={[styles.narration, { color: palette.text }]}>{activeCaption}</Text> : null}
           {activeLesson.offlineCached ? <Text style={[styles.progressLabel, { color: palette.muted }]}>{offlineNarrationReady ? "Offline lesson · narration available offline" : "Offline lesson · narration is not downloaded"}</Text> : null}
           <TouchableOpacity onPress={() => void listenToScene()} disabled={voiceLoading} accessibilityRole="button" accessibilityLabel={audioStatus.playing && voiceSceneKey === `${activeLesson.id}:${safeIndex}` ? "Pause narration" : "Listen to scene narration"} style={[styles.voiceButton, { borderColor: palette.border, backgroundColor: palette.surface }]}>
             <MaterialCommunityIcons name={voiceLoading || audioStatus.isBuffering ? "loading" : audioStatus.playing && voiceSceneKey === `${activeLesson.id}:${safeIndex}` ? "pause-circle" : "volume-high"} size={22} color={palette.primary} />

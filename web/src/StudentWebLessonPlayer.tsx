@@ -50,7 +50,7 @@ type LessonPackagePayload = {
 
 function revokeLessonObjectUrl(url: string) {
   if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
-    revokeLessonObjectUrl(url);
+    URL.revokeObjectURL(url);
   }
 }
 

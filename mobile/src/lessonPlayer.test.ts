@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getLessonPositionAtTime, getSceneAnimationState, getActiveLessonCaption, getNextLessonPlaybackRate, shouldUseNarrationClock, type LessonScene, type LessonStoryboard, type PublishedLesson } from "./lessonPlayer";
+import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getLessonPositionAtTime, getSceneAnimationState, getActiveLessonCaption, getNextLessonPlaybackRate, getNarrationTimelineMs, shouldUseNarrationClock, type LessonScene, type LessonStoryboard, type PublishedLesson } from "./lessonPlayer";
 
 const storyboard: LessonStoryboard = {
   scenes: [
@@ -10,6 +10,14 @@ const storyboard: LessonStoryboard = {
 };
 
 describe("lesson player timeline helpers", () => {
+  it("uses the loaded narration clock while paused or buffering and clamps it to the scene", () => {
+    expect(getNarrationTimelineMs(true, true, 2.25, 900, 5000)).toBe(2250);
+    expect(getNarrationTimelineMs(true, true, 9, 900, 5000)).toBe(5000);
+    expect(getNarrationTimelineMs(true, true, Number.NaN, 900, 5000)).toBe(900);
+    expect(getNarrationTimelineMs(false, true, 2.25, 900, 5000)).toBe(900);
+    expect(getNarrationTimelineMs(true, false, 2.25, 900, 5000)).toBe(900);
+  });
+
   it("keeps the narration clock authoritative while loaded audio is paused or buffering", () => {
     expect(shouldUseNarrationClock(true, true)).toBe(true);
     expect(shouldUseNarrationClock(false, true)).toBe(false);

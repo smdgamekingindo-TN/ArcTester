@@ -66,6 +66,48 @@ describe("offline lesson narration cache", () => {
     expect(first[0].localUri).not.toBe(second[0].localUri);
   });
 
+  it("rejects duplicate or malformed narration metadata before making requests", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const duplicateScene = {
+      ...lesson,
+      package: {
+        ...lesson.package,
+        audioAssets: [
+          lesson.package.audioAssets[0],
+          { ...lesson.package.audioAssets[0], assetId: "asset-2" },
+        ],
+      },
+    };
+    await expect(cacheLessonAudioAssets(duplicateScene, "https://api.example.test", "token", "user-1"))
+      .rejects.toThrow(/invalid or duplicate narration metadata/i);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects a response whose declared length does not match the downloaded bytes", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => "3" },
+      arrayBuffer: async () => new Uint8Array([1, 2]).buffer,
+    })));
+    await expect(cacheLessonAudioAssets(lesson, "https://api.example.test", "token", "user-1"))
+      .rejects.toThrow(/download was incomplete/i);
+    expect(files.writeAsStringAsync).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed content-length headers", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => "unknown" },
+      arrayBuffer: async () => new Uint8Array([1, 2]).buffer,
+    })));
+    await expect(cacheLessonAudioAssets(lesson, "https://api.example.test", "token", "user-1"))
+      .rejects.toThrow(/invalid content length/i);
+    expect(files.writeAsStringAsync).not.toHaveBeenCalled();
+  });
+
   it("verifies downloaded bytes before persisting a local audio file", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({
       ok: true,

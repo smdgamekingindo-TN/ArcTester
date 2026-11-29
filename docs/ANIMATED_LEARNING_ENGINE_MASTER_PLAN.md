@@ -248,6 +248,7 @@ Captions/transcript; keyboard and screen-reader semantics; touch targets; contra
 ### Offline
 - Cache published lesson scripts and visual scenes in account-scoped SQLite.
 - Download immutable narration audio to app-private storage with SHA-256 verification and per-file/lesson size limits.
+- Apply the selected narration playback rate to the actual audio player and use frequent playback status updates so the visual timeline follows audio time closely.
 - Persist local audio paths with the cached lesson; play local audio without network access and clean up files when a lesson is removed.
 - Roll back partial audio downloads and retain transcript/static-scene fallback when media is unavailable.
 

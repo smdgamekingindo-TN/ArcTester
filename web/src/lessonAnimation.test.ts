@@ -65,8 +65,32 @@ describe("deterministic lesson scene timeline", () => {
         { atMs: 1000, action: "fade_item", targetIndex: 1, opacity: 0.2, durationMs: 800 },
       ],
     };
-    expect(getSceneAnimationState(motionScene, 1400).itemMotion[1]).toEqual({ x: 40, y: 10, scale: 1.3, rotationDeg: 30, opacity: 0.6 });
-    expect(getSceneAnimationState(motionScene, 0, true).itemMotion[1]).toEqual({ x: 80, y: 20, scale: 1.6, rotationDeg: 60, opacity: 1 });
+    expect(getSceneAnimationState(motionScene, 1400).itemMotion[1]).toEqual({ x: 40, y: 10, scale: 1.3, rotationDeg: 30, opacity: 0.6, borderRadius: 12 });
+    expect(getSceneAnimationState(motionScene, 0, true).itemMotion[1]).toEqual({ x: 80, y: 20, scale: 1.6, rotationDeg: 60, opacity: 1, borderRadius: 12 });
   });
 
+});
+
+
+describe("declarative shape morphing", () => {
+  it("interpolates shape radius at the cue clock and holds the final shape", () => {
+    const morphScene: AnimatedScene = {
+      durationMs: 3000, visual: { items: ["Node"], steps: [] },
+      timeline: [{ atMs: 500, action: "morph_item", targetIndex: 0, shape: "pill", durationMs: 1000, easing: "linear" }],
+    };
+    expect(getSceneAnimationState(morphScene, 499).itemMotion[0].borderRadius).toBe(12);
+    expect(getSceneAnimationState(morphScene, 1000).itemMotion[0].borderRadius).toBe(505.5);
+    expect(getSceneAnimationState(morphScene, 1800).itemMotion[0].borderRadius).toBe(999);
+    expect(getSceneAnimationState(morphScene, 0, true).itemMotion[0].borderRadius).toBe(999);
+  });
+  it("chains morph cues from the previous target shape", () => {
+    const morphScene: AnimatedScene = {
+      durationMs: 3000, visual: { items: ["Node"], steps: [] },
+      timeline: [
+        { atMs: 0, action: "morph_item", targetIndex: 0, shape: "rounded", durationMs: 500 },
+        { atMs: 1000, action: "morph_item", targetIndex: 0, shape: "pill", durationMs: 500 },
+      ],
+    };
+    expect(getSceneAnimationState(morphScene, 1250).itemMotion[0].borderRadius).toBe(513.5);
+  });
 });

@@ -4,7 +4,7 @@ import { getSceneAnimationState } from "./lessonAnimation";
 
 type TimelineAction = {
   atMs: number;
-  action: "reveal_item" | "highlight_item" | "reveal_step" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item";
+  action: "reveal_item" | "highlight_item" | "reveal_step" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item" | "morph_item";
   targetIndex?: number;
   durationMs?: number;
   easing?: "linear" | "ease_in" | "ease_out" | "ease_in_out";
@@ -13,6 +13,7 @@ type TimelineAction = {
   scale?: number;
   rotationDeg?: number;
   opacity?: number;
+  shape?: "square" | "rounded" | "pill";
 };
 type Scene = {
   sceneType: "title_card" | "text_reveal" | "diagram" | "equation" | "step_sequence" | "checkpoint";
@@ -337,7 +338,7 @@ export default function StudentWebLessonPlayer() {
             const motion = animationState?.itemMotion[index];
             const visualOpacity = (visible ? 1 : 0) * (motion?.opacity ?? 1);
             const transform = `translate(${motion?.x ?? 0}px, ${motion?.y ?? 0}px) scale(${motion?.scale ?? 1}) rotate(${motion?.rotationDeg ?? 0}deg)`;
-            return <div className={`web-lesson-diagram-item${visible ? "" : " is-hidden"}${highlighted ? " is-highlighted" : ""}`} key={item} aria-hidden={!visible || visualOpacity < 0.05} style={{ opacity: visualOpacity, transform }}><span>{index + 1}</span><strong>{item}</strong></div>;
+            return <div className={`web-lesson-diagram-item${visible ? "" : " is-hidden"}${highlighted ? " is-highlighted" : ""}`} key={item} aria-hidden={!visible || visualOpacity < 0.05} style={{ opacity: visualOpacity, transform, borderRadius: `${motion?.borderRadius ?? 12}px` }}><span>{index + 1}</span><strong>{item}</strong></div>;
           })}
           {scene.visual.connections.length ? <ul>{scene.visual.connections.map((connection, index) => <li key={index}>{connection.from} <span aria-hidden="true">→</span> {connection.to}{connection.label ? <small> · {connection.label}</small> : null}</li>)}</ul> : null}
         </div> : null}

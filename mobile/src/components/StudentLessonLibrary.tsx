@@ -3,7 +3,7 @@ import { ActivityIndicator, Animated, Easing, StyleSheet, Text, TouchableOpacity
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { getLocalValue, setLocalValue } from "../localSettings";
-import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getLessonPositionAtTime, getActiveLessonCaption, getNextLessonPlaybackRate, getSceneAnimationState, shouldUseNarrationClock, type PublishedLesson } from "../lessonPlayer";
+import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getLessonPositionAtTime, getActiveLessonCaption, getNarrationTimelineMs, getNextLessonPlaybackRate, getSceneAnimationState, shouldUseNarrationClock, type PublishedLesson } from "../lessonPlayer";
 import { mobilePalette, radius, spacing, typeScale } from "../design/tokens";
 
 export type PublishedLessonSummary = {
@@ -71,9 +71,13 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
   const totalDuration = activeLesson ? getLessonDurationMs(activeLesson.storyboard) : 0;
   const elapsed = activeLesson ? getElapsedBeforeScene(activeLesson.storyboard, safeIndex) : 0;
   const audioSceneKey = activeLesson ? `${activeLesson.id}:${safeIndex}` : "";
-  const narrationTimelineMs = voiceSceneKey === audioSceneKey && audioStatus.isLoaded && audioStatus.playing && Number.isFinite(audioStatus.currentTime)
-    ? Math.min(scene?.durationMs ?? 0, Math.max(0, audioStatus.currentTime * 1000))
-    : timelineMs;
+  const narrationTimelineMs = getNarrationTimelineMs(
+    voiceSceneKey === audioSceneKey,
+    audioStatus.isLoaded,
+    audioStatus.currentTime,
+    timelineMs,
+    scene?.durationMs ?? 0,
+  );
   const animationState = scene ? getSceneAnimationState(scene, narrationTimelineMs, reduceMotion) : null;
   const activeCaption = scene ? getActiveLessonCaption(scene, narrationTimelineMs) : "";
   const lessonProgressPct = totalDuration > 0 ? Math.min(100, Math.max(0, (elapsed + narrationTimelineMs) / totalDuration * 100)) : 0;

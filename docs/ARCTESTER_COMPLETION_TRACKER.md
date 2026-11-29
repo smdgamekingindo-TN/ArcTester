@@ -38,13 +38,13 @@
 
 ## Current status snapshot
 
-- Done: 4 items / 20 effort points.
+- Done: 5 items / 28 effort points.
 - In progress: 1 item / 5 effort points.
-- Not started: 9 items / 57 effort points.
-- Total scoped effort: 82 points.
-- Verified completion: 20 / 82 = 24.4%.
-- Remaining effort: 62 points.
-- Planning ETA at 3–5 points/week: approximately 13–21 weeks from the last reconciliation date. This is a rough planning range, not a delivery commitment; recalibrate from actual merged work.
+- Not started: 10 items / 65 effort points.
+- Total scoped effort: 98 points.
+- Verified completion: 28 / 98 = 28.6% (shown rounded to 29% in the dashboard).
+- Remaining effort: 70 points.
+- Planning ETA at 3–5 points/week: approximately 14–24 weeks from the last reconciliation date. This is a rough planning range, not a delivery commitment; recalibrate from actual merged work.
 
 ## Update procedure
 

@@ -106,11 +106,16 @@ export async function cacheLessonAudioAssets(
   }
 }
 
-export async function removeLessonAudioAssets(lesson: PublishedLesson | null | undefined): Promise<void> {
+export async function removeLessonAudioAssets(
+  lesson: PublishedLesson | null | undefined,
+  retainedUris: ReadonlySet<string> = new Set(),
+): Promise<void> {
   if (!lesson?.package?.audioAssets || !FileSystem.documentDirectory) return;
   const prefix = FileSystem.documentDirectory + AUDIO_DIRECTORY;
-  const uris = lesson.package.audioAssets
-    .map((asset) => asset.localUri)
-    .filter((uri): uri is string => typeof uri === "string" && uri.startsWith(prefix));
-  await Promise.all(uris.map((uri) => FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined)));
+  const uris = new Set(
+    lesson.package.audioAssets
+      .map((asset) => asset.localUri)
+      .filter((uri): uri is string => typeof uri === "string" && uri.startsWith(prefix) && !retainedUris.has(uri)),
+  );
+  await Promise.all([...uris].map((uri) => FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined)));
 }

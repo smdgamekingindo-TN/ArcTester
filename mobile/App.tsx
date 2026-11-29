@@ -446,17 +446,30 @@ export default function App() {
   async function downloadPublishedLesson(summary: LessonSummary): Promise<void> {
     if (!user) throw new Error("Sign in to download lessons.");
     if (!token) throw new Error("Sign in again before downloading lesson media.");
+    const accountId = String(user.id);
+    const previous = await getOfflinePublishedLesson(accountId, summary.id);
+    const previousUris = new Set(
+      previous?.lesson.package?.audioAssets
+        .map((asset) => asset.localUri)
+        .filter((uri): uri is string => typeof uri === "string") ?? [],
+    );
     const lesson = await loadPublishedLessonFromNetwork(summary);
     const audioAssets = await cacheLessonAudioAssets(lesson, API_URL, token);
     const offlineLesson: PublishedLesson = lesson.package
       ? { ...lesson, package: { ...lesson.package, audioAssets } }
       : lesson;
+    const retainedUris = new Set(
+      audioAssets.map((asset) => asset.localUri).filter((uri): uri is string => typeof uri === "string"),
+    );
     try {
-      await saveOfflinePublishedLesson(String(user.id), offlineLesson);
+      await saveOfflinePublishedLesson(accountId, offlineLesson);
     } catch (error) {
-      await removeLessonAudioAssets(offlineLesson);
+      // Keep files referenced by the previous saved version if this replacement fails.
+      await removeLessonAudioAssets(offlineLesson, previousUris);
       throw error;
     }
+    // The new database record is durable; now remove obsolete files from the prior version.
+    await removeLessonAudioAssets(previous?.lesson, retainedUris);
   }
 
   async function getDownloadedLessonIds(): Promise<string[]> {

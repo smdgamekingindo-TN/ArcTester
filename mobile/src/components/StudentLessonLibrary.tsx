@@ -391,7 +391,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
               })}
             </View>
           ) : null}
-          <Text style={[styles.narration, { color: palette.text }]}>{scene.narration}</Text>
+          {showCaptions ? <Text style={[styles.narration, { color: palette.text }]}>{scene.narration}</Text> : null}
           {activeLesson.offlineCached ? <Text style={[styles.progressLabel, { color: palette.muted }]}>{offlineNarrationReady ? "Offline lesson · narration available offline" : "Offline lesson · narration is not downloaded"}</Text> : null}
           <TouchableOpacity onPress={() => void listenToScene()} disabled={voiceLoading} accessibilityRole="button" accessibilityLabel={audioStatus.playing && voiceSceneKey === `${activeLesson.id}:${safeIndex}` ? "Pause narration" : "Listen to scene narration"} style={[styles.voiceButton, { borderColor: palette.border, backgroundColor: palette.surface }]}>
             <MaterialCommunityIcons name={voiceLoading || audioStatus.isBuffering ? "loading" : audioStatus.playing && voiceSceneKey === `${activeLesson.id}:${safeIndex}` ? "pause-circle" : "volume-high"} size={22} color={palette.primary} />

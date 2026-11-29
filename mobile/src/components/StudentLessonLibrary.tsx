@@ -378,7 +378,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
                   const motion = animationState?.itemMotion[index];
                   const visualOpacity = (visible ? 1 : 0) * (motion?.opacity ?? 1);
                   return (
-                    <Animated.View key={`${item}-${index}`} accessibilityElementsHidden={!visible || visualOpacity < 0.05} importantForAccessibility={visible && visualOpacity >= 0.05 ? "auto" : "no-hide-descendants"} style={[styles.diagramNode, { opacity: visualOpacity, transform: [{ translateX: motion?.x ?? 0 }, { translateY: motion?.y ?? 0 }, { scale: motion?.scale ?? 1 }, { rotate: `${motion?.rotationDeg ?? 0}deg` }], backgroundColor: highlighted ? palette.primarySoft : palette.surface, borderColor: highlighted ? palette.primary : palette.border }]}>
+                    <Animated.View key={`${item}-${index}`} accessibilityElementsHidden={!visible || visualOpacity < 0.05} importantForAccessibility={visible && visualOpacity >= 0.05 ? "auto" : "no-hide-descendants"} style={[styles.diagramNode, { opacity: visualOpacity, transform: [{ translateX: motion?.x ?? 0 }, { translateY: motion?.y ?? 0 }, { scale: motion?.scale ?? 1 }, { rotate: `${motion?.rotationDeg ?? 0}deg` }], backgroundColor: highlighted ? palette.primarySoft : palette.surface, borderColor: highlighted ? palette.primary : palette.border, borderRadius: motion?.borderRadius ?? 12 }]}>
                       <Text style={[styles.diagramNodeText, { color: palette.text }]}>{item}</Text>
                     </Animated.View>
                   );

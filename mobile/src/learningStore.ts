@@ -121,7 +121,7 @@ function validateOfflinePublishedLesson(value: unknown): OfflinePublishedLesson 
     !Array.isArray(audioAssets) || audioAssets.some((asset) => {
       if (
         !asset || typeof asset.assetId !== "string" || !asset.assetId.trim() ||
-        typeof asset.sceneId !== "string" || !/^scene_\\d+$/.test(asset.sceneId) ||
+        typeof asset.sceneId !== "string" || !/^scene_\d+$/.test(asset.sceneId) ||
         typeof asset.mimeType !== "string" || !asset.mimeType.startsWith("audio/") ||
         typeof asset.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(asset.sha256) ||
         (asset.localUri !== undefined && (typeof asset.localUri !== "string" || !asset.localUri.startsWith("file://")))

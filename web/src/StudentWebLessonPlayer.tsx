@@ -84,10 +84,17 @@ export default function StudentWebLessonPlayer() {
     }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
-  useEffect(() => () => {
-    audio?.pause();
-    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
-    audioUrlRef.current = null;
+  useEffect(() => {
+    // Capture the URL owned by this audio instance. Reading the mutable ref in
+    // cleanup can revoke a newer URL created just before React runs this effect.
+    const objectUrl = audioUrlRef.current;
+    return () => {
+      audio?.pause();
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+        if (audioUrlRef.current === objectUrl) audioUrlRef.current = null;
+      }
+    };
   }, [audio]);
 
   useEffect(() => {

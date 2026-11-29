@@ -15,9 +15,10 @@ type DraftSummary = {
 type DraftRecord = DraftSummary & {
   sourceTitle: string; sourceText: string; scriptJson: string; storyboardJson: string;
 };
+type MorphShape = "square" | "rounded" | "pill";
 type TimelineAction = {
-  atMs: number; action: "reveal_item" | "highlight_item" | "reveal_step" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item";
-  targetIndex?: number; durationMs?: number; easing?: "linear" | "ease_in" | "ease_out" | "ease_in_out"; x?: number; y?: number; scale?: number; rotationDeg?: number; opacity?: number;
+  atMs: number; action: "reveal_item" | "highlight_item" | "reveal_step" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item" | "morph_item";
+  targetIndex?: number; durationMs?: number; easing?: "linear" | "ease_in" | "ease_out" | "ease_in_out"; x?: number; y?: number; scale?: number; rotationDeg?: number; opacity?: number; shape?: MorphShape;
 };
 type LessonCaption = { startMs: number; endMs: number; text: string };
 type LessonInteraction = { type: "single_choice" | "multiple_choice" | "true_false" | "ordering" | "predict_next_state"; prompt: string; options: string[]; correctOptionIndices: number[]; explanation: string; hint?: string; allowRetry?: boolean; maxAttempts?: number; };
@@ -26,8 +27,8 @@ type Scene = {
   durationMs: number; timeline?: TimelineAction[]; captions?: LessonCaption[]; interaction?: LessonInteraction;
   visual?: { label?: string; items?: string[]; connections?: {from:string;to:string;label?:string}[]; equation?:string; steps?:string[] };
 };
-type TimelineDraft = { action: TimelineAction["action"]; atMs: number; targetIndex: number; durationMs: number; easing: NonNullable<TimelineAction["easing"]>; value: number; secondary: number };
-const DEFAULT_TIMELINE_DRAFT: TimelineDraft = { action: "reveal_step", atMs: 500, targetIndex: 0, durationMs: 600, easing: "ease_in_out", value: 1.25, secondary: 0 };
+type TimelineDraft = { action: TimelineAction["action"]; atMs: number; targetIndex: number; durationMs: number; easing: NonNullable<TimelineAction["easing"]>; value: number; secondary: number; shape: MorphShape };
+const DEFAULT_TIMELINE_DRAFT: TimelineDraft = { action: "reveal_step", atMs: 500, targetIndex: 0, durationMs: 600, easing: "ease_in_out", value: 1.25, secondary: 0, shape: "pill" };
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(API + path, {
     ...init,
@@ -229,6 +230,7 @@ export default function AdminLessonStudio() {
         ...(draft.action === "scale_item" ? { scale: draft.value } : {}),
         ...(draft.action === "rotate_item" ? { rotationDeg: draft.value } : {}),
         ...(draft.action === "fade_item" ? { opacity: draft.value } : {}),
+        ...(draft.action === "morph_item" ? { shape: draft.shape } : {}),
       };
       const candidate = [...(scene.timeline ?? []), action].sort((a, b) => a.atMs - b.atMs);
       scene.timeline = candidate;
@@ -438,7 +440,7 @@ export default function AdminLessonStudio() {
               <div className="lesson-scene-top"><strong>Animation timeline</strong><small>{scene.timeline?.length ?? 0} cues</small></div>
               <div className="admin-two-col">
                 <label>Animation action<select aria-label={`Scene ${index + 1} animation action`} value={(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).action} onChange={e => updateTimelineDraft(index, { action: e.target.value as TimelineAction["action"] })}>
-                  <option value="reveal_item">Reveal diagram item</option><option value="highlight_item">Highlight diagram item</option><option value="reveal_step">Reveal step</option><option value="emphasize_text">Emphasize on-screen text</option><option value="move_item">Move diagram item</option><option value="scale_item">Scale diagram item</option><option value="rotate_item">Rotate diagram item</option><option value="fade_item">Fade diagram item</option>
+                  <option value="reveal_item">Reveal diagram item</option><option value="highlight_item">Highlight diagram item</option><option value="reveal_step">Reveal step</option><option value="emphasize_text">Emphasize on-screen text</option><option value="move_item">Move diagram item</option><option value="scale_item">Scale diagram item</option><option value="rotate_item">Rotate diagram item</option><option value="fade_item">Fade diagram item</option><option value="morph_item">Morph diagram item shape</option>
                 </select></label>
                 <label>Start time (ms)<input aria-label={`Scene ${index + 1} cue start`} type="number" min={0} max={Math.max(0, (scene.durationMs || 2500) - 1)} value={(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).atMs} onChange={e => updateTimelineDraft(index, { atMs: Number(e.target.value) })}/></label>
                 {(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).action !== "emphasize_text" && <label>Target index (0-based)<input aria-label={`Scene ${index + 1} cue target`} type="number" min={0} max={11} value={(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).targetIndex} onChange={e => updateTimelineDraft(index, { targetIndex: Number(e.target.value) })}/></label>}
@@ -446,6 +448,7 @@ export default function AdminLessonStudio() {
                 <label>Motion easing<select aria-label={`Scene ${index + 1} cue easing`} value={(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).easing} onChange={e => updateTimelineDraft(index, { easing: e.target.value as TimelineDraft["easing"] })}><option value="linear">Linear</option><option value="ease_in">Ease in</option><option value="ease_out">Ease out</option><option value="ease_in_out">Ease in and out</option></select></label>
                 {["move_item","scale_item","rotate_item","fade_item"].includes((timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).action) && <label>{(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).action === "move_item" ? "X offset (px)" : (timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).action === "scale_item" ? "Scale" : (timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).action === "rotate_item" ? "Rotation (degrees)" : "Opacity (0–1)"}<input aria-label={`Scene ${index + 1} cue value`} type="number" step="0.1" value={(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).value} onChange={e => updateTimelineDraft(index, { value: Number(e.target.value) })}/></label>}
                 {(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).action === "move_item" && <label>Y offset (px)<input aria-label={`Scene ${index + 1} cue secondary value`} type="number" step="1" value={(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).secondary} onChange={e => updateTimelineDraft(index, { secondary: Number(e.target.value) })}/></label>}
+                {(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).action === "morph_item" && <label>Target shape<select aria-label={`Scene ${index + 1} morph target shape`} value={(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).shape} onChange={e => updateTimelineDraft(index, { shape: e.target.value as MorphShape })}><option value="square">Square</option><option value="rounded">Rounded</option><option value="pill">Pill</option></select></label>}
               </div>
               <button type="button" className="button button-secondary" aria-label={`Add Scene ${index + 1} animation cue`} disabled={busy || selectedStatus !== "DRAFT"} onClick={() => addTimelineAction(index)}>Add animation cue</button>
               <button type="button" className="button button-secondary" aria-label={`Paste cue into Scene ${index + 1}`} disabled={busy || selectedStatus !== "DRAFT" || !copiedTimelineAction || (copiedTimelineAction.targetIndex !== undefined && (copiedTimelineAction.action === "reveal_step" ? !(scene.visual?.steps?.length) : !(scene.visual?.items?.length)))} onClick={() => pasteTimelineAction(index)}>Paste cue</button>

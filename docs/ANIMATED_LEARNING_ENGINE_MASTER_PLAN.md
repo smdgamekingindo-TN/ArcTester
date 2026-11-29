@@ -1,6 +1,6 @@
 # ArcTester Animated Learning Engine — Master Plan
 
-**Status:** Deterministic timeline playback, four diagram motion primitives, private Google Drive package delivery, package-first web/mobile student playback, a visual keyframe editor, timed caption authoring/playback, and verified narration bundling into immutable lesson versions are implemented. The editor supports object selection, keyframe creation, scrubbing, timing changes, duration/easing edits and caption cue editing. Mobile offline lesson-content persistence and offline catalog fallback are now in progress; narration/media file caching is still pending. This is foundational authoring, not a complete production studio; waveform editing, full audio-clock synchronization, asset registry, expanded interactions and the full Admin MCP authoring surface remain planned.
+**Status:** Deterministic timeline playback, four diagram motion primitives, private Google Drive package delivery, package-first web/mobile student playback, a visual keyframe editor, timed caption authoring/playback, and verified narration bundling into immutable lesson versions are implemented. The editor supports object selection, keyframe creation, scrubbing, timing changes, duration/easing edits and caption cue editing. Mobile offline lesson-content persistence, offline catalog fallback, account-scoped narration downloads, SHA-256 verification, and local narration playback are implemented. Current work is hardening manifest/download validation and regression coverage. Cross-scene seeking, waveform editing, asset registry, expanded interactions and the full Admin MCP authoring surface remain planned. This is foundational authoring, not a complete production studio; waveform editing, full audio-clock synchronization, asset registry, expanded interactions and the full Admin MCP authoring surface remain planned.
 **Target:** AP ECET CSE first; reusable across subjects  
 **Production decision:** No LLM or TTS inference in ArcTester production. Lesson authoring and media generation run locally on the creator workstation. Reviewed static lesson packages are published to Google Drive and loaded by ArcTester.
 
@@ -247,9 +247,9 @@ Captions/transcript; keyboard and screen-reader semantics; touch targets; contra
 
 ### Offline
 - Cache published lesson scripts and visual scenes in account-scoped SQLite.
-- Download immutable narration audio to app-private storage with SHA-256 verification and per-file/lesson size limits.
+- Download immutable narration audio to account-scoped app-private storage with SHA-256 verification and per-file/lesson size limits; validate unique asset/scene metadata and declared download lengths before persisting.
 - Apply the selected narration playback rate to the actual audio player and use frequent playback status updates so the visual timeline follows audio time closely.
-- Persist local audio paths with the cached lesson; play local audio without network access and clean up files when a lesson is removed.
+- Persist local audio paths with the cached lesson; play local audio without network access and clean up files when a lesson is removed. Keep each account's narration directory isolated so one account cannot delete another account's cached media.
 - Roll back partial audio downloads and retain transcript/static-scene fallback when media is unavailable.
 
 ## 13. Rust/WASM boundary

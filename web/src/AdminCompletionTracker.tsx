@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import "./AdminCompletionTracker.css";
 
 type Status = "Done" | "In progress" | "Not started";
 type WorkItem = { id: string; area: string; title: string; points: number; status: Status; evidence: string };

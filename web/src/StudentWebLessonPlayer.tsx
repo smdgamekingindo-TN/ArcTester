@@ -48,6 +48,12 @@ type LessonPackagePayload = {
   scenes: { sceneId: string; position: number; scene: Scene }[];
 };
 
+function revokeLessonObjectUrl(url: string) {
+  if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+    revokeLessonObjectUrl(url);
+  }
+}
+
 export default function StudentWebLessonPlayer() {
   const [lessons, setLessons] = useState<LessonSummary[]>([]);
   const [active, setActive] = useState<Lesson | null>(null);
@@ -91,7 +97,7 @@ export default function StudentWebLessonPlayer() {
     return () => {
       audio?.pause();
       if (objectUrl) {
-        URL.revokeObjectURL(objectUrl);
+        revokeLessonObjectUrl(objectUrl);
         if (audioUrlRef.current === objectUrl) audioUrlRef.current = null;
       }
     };

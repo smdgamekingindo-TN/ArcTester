@@ -463,6 +463,7 @@ export default function AdminLessonStudio() {
                   {action.action === "scale_item" && <label>Scale<input type="number" min={0.1} max={4} step={0.1} value={action.scale ?? 1} onChange={e => updateTimelineAction(index, actionIndex, { scale: Number(e.target.value) })}/></label>}
                   {action.action === "rotate_item" && <label>Rotation<input type="number" min={-360} max={360} value={action.rotationDeg ?? 0} onChange={e => updateTimelineAction(index, actionIndex, { rotationDeg: Number(e.target.value) })}/></label>}
                   {action.action === "fade_item" && <label>Opacity<input type="number" min={0} max={1} step={0.1} value={action.opacity ?? 1} onChange={e => updateTimelineAction(index, actionIndex, { opacity: Number(e.target.value) })}/></label>}
+                  {action.action === "morph_item" && <label>Target shape<select aria-label={"Scene " + (index + 1) + " cue " + (actionIndex + 1) + " morph shape"} value={action.shape ?? "pill"} onChange={e => updateTimelineAction(index, actionIndex, { shape: e.target.value as MorphShape })}><option value="square">Square</option><option value="rounded">Rounded</option><option value="pill">Pill</option></select></label>}
                 </div>
                 <div className="lesson-timeline-cue-actions">
                   <button type="button" className="button button-secondary" aria-label={"Copy Scene " + (index + 1) + " cue " + (actionIndex + 1)} disabled={busy || selectedStatus !== "DRAFT"} onClick={() => copyTimelineAction(index, actionIndex)}>Copy cue</button>

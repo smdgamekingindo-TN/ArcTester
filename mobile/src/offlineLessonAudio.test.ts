@@ -152,6 +152,25 @@ describe("offline lesson narration cache", () => {
     expect(files.writeAsStringAsync).not.toHaveBeenCalled();
   });
 
+
+  it("preserves narration files retained by a replacement lesson version", async () => {
+    const retained = "file:///documents/arctester-offline-audio/shared.mp3";
+    const obsolete = "file:///documents/arctester-offline-audio/old.mp3";
+    await removeLessonAudioAssets({
+      ...lesson,
+      package: {
+        ...lesson.package,
+        audioAssets: [
+          { ...lesson.package.audioAssets[0], localUri: retained },
+          { ...lesson.package.audioAssets[0], assetId: "old", localUri: obsolete },
+        ],
+      },
+    }, new Set([retained]));
+    expect(files.deleteAsync).toHaveBeenCalledTimes(1);
+    expect(files.deleteAsync).toHaveBeenCalledWith(obsolete, { idempotent: true });
+    expect(files.deleteAsync).not.toHaveBeenCalledWith(retained, { idempotent: true });
+  });
+
   it("removes only local audio files inside the app-owned cache directory", async () => {
     await removeLessonAudioAssets({
       ...lesson,

@@ -4,4 +4,4 @@ Allow: /
 # API endpoints are not public search content.
 Disallow: /api/
 
-Sitemap: https://arctester.in/sitemap.xml
+Sitemap: https://www.arctester.in/sitemap.xml

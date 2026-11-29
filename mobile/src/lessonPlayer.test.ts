@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getLessonPositionAtTime, getSceneAnimationState, getActiveLessonCaption, getNextLessonPlaybackRate, type LessonScene, type LessonStoryboard, type PublishedLesson } from "./lessonPlayer";
+import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getLessonPositionAtTime, getSceneAnimationState, getActiveLessonCaption, getNextLessonPlaybackRate, shouldUseNarrationClock, type LessonScene, type LessonStoryboard, type PublishedLesson } from "./lessonPlayer";
 
 const storyboard: LessonStoryboard = {
   scenes: [
@@ -10,6 +10,12 @@ const storyboard: LessonStoryboard = {
 };
 
 describe("lesson player timeline helpers", () => {
+  it("keeps the narration clock authoritative while loaded audio is paused or buffering", () => {
+    expect(shouldUseNarrationClock(true, true)).toBe(true);
+    expect(shouldUseNarrationClock(false, true)).toBe(false);
+    expect(shouldUseNarrationClock(true, false)).toBe(false);
+    expect(shouldUseNarrationClock(false, false)).toBe(false);
+  });
   it("selects timed caption cues and preserves narration fallback for legacy scenes", () => {
     const scene = { ...storyboard.scenes[0], captions: [
       { startMs: 0, endMs: 1200, text: "First cue" },

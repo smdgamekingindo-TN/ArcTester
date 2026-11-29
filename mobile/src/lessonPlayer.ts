@@ -176,6 +176,11 @@ export function canAdvanceLessonScene(interactionRequired: boolean, feedback: Le
   return !interactionRequired || feedback?.correct === true || feedback?.canRetry === false;
 }
 
+/** Once narration is loaded for this scene, its clock remains authoritative even while paused or buffering. */
+export function shouldUseNarrationClock(sceneMatches: boolean, audioLoaded: boolean): boolean {
+  return sceneMatches && audioLoaded;
+}
+
 export const LESSON_PLAYBACK_RATES = [0.75, 1, 1.25, 1.5] as const;
 
 export function getNextLessonPlaybackRate(currentRate: number): (typeof LESSON_PLAYBACK_RATES)[number] {

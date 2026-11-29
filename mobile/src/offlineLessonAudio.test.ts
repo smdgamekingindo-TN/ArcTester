@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const files = vi.hoisted(() => ({
   documentDirectory: "file:///documents/",
   makeDirectoryAsync: vi.fn(async () => undefined),
+  getInfoAsync: vi.fn(async () => ({ exists: false, size: 0 })),
   writeAsStringAsync: vi.fn(async () => undefined),
   deleteAsync: vi.fn(async () => undefined),
 }));
@@ -10,6 +11,7 @@ const files = vi.hoisted(() => ({
 vi.mock("expo-file-system/legacy", () => ({
   documentDirectory: files.documentDirectory,
   makeDirectoryAsync: files.makeDirectoryAsync,
+  getInfoAsync: files.getInfoAsync,
   writeAsStringAsync: files.writeAsStringAsync,
   deleteAsync: files.deleteAsync,
   EncodingType: { Base64: "base64" },
@@ -38,6 +40,8 @@ const lesson = {
 afterEach(() => {
   vi.restoreAllMocks();
   files.makeDirectoryAsync.mockClear();
+  files.getInfoAsync.mockReset();
+  files.getInfoAsync.mockResolvedValue({ exists: false, size: 0 });
   files.writeAsStringAsync.mockClear();
   files.deleteAsync.mockClear();
 });
@@ -58,6 +62,33 @@ describe("offline lesson narration cache", () => {
       "AQI=",
       { encoding: "base64" },
     );
+  });
+
+  it("preserves an existing verified file when a later asset download fails", async () => {
+    files.getInfoAsync.mockResolvedValue({ exists: true, size: 2 });
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: { get: () => "2" },
+        arrayBuffer: async () => new Uint8Array([1, 2]).buffer,
+      })
+      .mockResolvedValueOnce({ ok: false, status: 503 }));
+
+    const lessonWithTwoAssets = {
+      ...lesson,
+      package: {
+        ...lesson.package,
+        audioAssets: [
+          lesson.package.audioAssets[0],
+          { ...lesson.package.audioAssets[0], assetId: "asset-2", sceneId: "scene_2" },
+        ],
+      },
+    };
+    await expect(cacheLessonAudioAssets(lessonWithTwoAssets, "https://api.example.test", "token"))
+      .rejects.toThrow("Could not download narration audio (503).");
+    expect(files.writeAsStringAsync).not.toHaveBeenCalled();
+    expect(files.deleteAsync).not.toHaveBeenCalled();
   });
 
   it("rejects a checksum mismatch and does not leave a partial file", async () => {

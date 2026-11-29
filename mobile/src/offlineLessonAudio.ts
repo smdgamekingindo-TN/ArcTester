@@ -43,12 +43,17 @@ export async function cacheLessonAudioAssets(
   lesson: PublishedLesson,
   apiBaseUrl: string,
   authToken: string,
+  accountId: string,
 ): Promise<PublishedLessonAudioAsset[]> {
   const assets = lesson.package?.audioAssets ?? [];
   if (assets.length === 0) return [];
+  if (!accountId.trim()) throw new Error("A signed-in account is required to cache lesson narration.");
   if (!FileSystem.documentDirectory) throw new Error("Local storage is unavailable on this device.");
 
-  const directory = FileSystem.documentDirectory + AUDIO_DIRECTORY;
+  // Audio files are private to the account that downloaded them. Without this
+  // segment, signing out and removing a lesson in another account could delete
+  // a file still referenced by the first account's SQLite catalog.
+  const directory = FileSystem.documentDirectory + AUDIO_DIRECTORY + safeSegment(accountId) + "/";
   await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
   const savedUris: string[] = [];
   let totalBytes = 0;

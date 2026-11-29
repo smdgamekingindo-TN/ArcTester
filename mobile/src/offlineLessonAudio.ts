@@ -57,7 +57,7 @@ export async function cacheLessonAudioAssets(
   for (const asset of assets) {
     if (
       typeof asset.assetId !== "string" || !asset.assetId.trim() ||
-      typeof asset.sceneId !== "string" || !/^scene_\\d+$/.test(asset.sceneId) ||
+      typeof asset.sceneId !== "string" || !/^scene_\d+$/.test(asset.sceneId) ||
       !supportedMimeTypes.has(asset.mimeType) ||
       typeof asset.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(asset.sha256) ||
       assetIds.has(asset.assetId) || sceneIds.has(asset.sceneId)

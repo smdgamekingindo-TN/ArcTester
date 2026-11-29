@@ -14,6 +14,7 @@ export type LessonScene = {
     steps: string[];
   };
   timeline?: LessonTimelineAction[];
+  captions?: { startMs: number; endMs: number; text: string }[];
   interaction?: { type: "single_choice" | "multiple_choice" | "true_false" | "ordering" | "predict_next_state"; prompt: string; options: string[]; correctOptionIndices: number[]; explanation: string; hint?: string; allowRetry?: boolean; maxAttempts?: number };
 };
 
@@ -82,6 +83,12 @@ export function getLessonPositionAtTime(storyboard: LessonStoryboard, timeMs: nu
     remaining -= duration;
   }
   return { sceneIndex: scenes.length - 1, sceneTimeMs: Math.max(0, scenes[scenes.length - 1].durationMs) };
+}
+
+export function getActiveLessonCaption(scene: LessonScene, timeMs: number): string {
+  if (!Array.isArray(scene.captions) || scene.captions.length === 0) return scene.narration;
+  const safeTime = Number.isFinite(timeMs) ? Math.max(0, Math.min(scene.durationMs, timeMs)) : 0;
+  return scene.captions.find((caption) => safeTime >= caption.startMs && safeTime < caption.endMs)?.text ?? "";
 }
 
 export function clampSceneTime(timeMs: number, durationMs: number): number {

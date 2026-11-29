@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getLessonPositionAtTime, getSceneAnimationState, getNextLessonPlaybackRate, type LessonScene, type LessonStoryboard, type PublishedLesson } from "./lessonPlayer";
+import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getLessonPositionAtTime, getSceneAnimationState, getActiveLessonCaption, getNextLessonPlaybackRate, type LessonScene, type LessonStoryboard, type PublishedLesson } from "./lessonPlayer";
 
 const storyboard: LessonStoryboard = {
   scenes: [
@@ -10,6 +10,18 @@ const storyboard: LessonStoryboard = {
 };
 
 describe("lesson player timeline helpers", () => {
+  it("selects timed caption cues and preserves narration fallback for legacy scenes", () => {
+    const scene = { ...storyboard.scenes[0], captions: [
+      { startMs: 0, endMs: 1200, text: "First cue" },
+      { startMs: 1200, endMs: 2400, text: "Second cue" },
+    ] };
+    expect(getActiveLessonCaption(scene, 0)).toBe("First cue");
+    expect(getActiveLessonCaption(scene, 1199)).toBe("First cue");
+    expect(getActiveLessonCaption(scene, 1200)).toBe("Second cue");
+    expect(getActiveLessonCaption(scene, 2400)).toBe("");
+    expect(getActiveLessonCaption({ ...storyboard.scenes[0], captions: undefined }, 500)).toBe("Welcome to this lesson.");
+  });
+
   it("cycles supported narration playback rates and recovers from an unknown rate", () => {
     expect(getNextLessonPlaybackRate(1)).toBe(1.25);
     expect(getNextLessonPlaybackRate(1.25)).toBe(1.5);

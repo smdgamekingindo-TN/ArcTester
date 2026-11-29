@@ -3,7 +3,7 @@ import { ActivityIndicator, Animated, Easing, StyleSheet, Text, TouchableOpacity
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { getLocalValue, setLocalValue } from "../localSettings";
-import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getLessonPositionAtTime, getActiveLessonCaption, getNextLessonPlaybackRate, getSceneAnimationState, type PublishedLesson } from "../lessonPlayer";
+import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getLessonPositionAtTime, getActiveLessonCaption, getNextLessonPlaybackRate, getSceneAnimationState, shouldUseNarrationClock, type PublishedLesson } from "../lessonPlayer";
 import { mobilePalette, radius, spacing, typeScale } from "../design/tokens";
 
 export type PublishedLessonSummary = {
@@ -127,7 +127,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
 
   useEffect(() => {
     if (!playing || !activeLesson || !scene) return;
-    if (voiceSceneKey === audioSceneKey && audioStatus.isLoaded && audioStatus.playing) return;
+    if (shouldUseNarrationClock(voiceSceneKey === audioSceneKey, audioStatus.isLoaded)) return;
     const startedAt = Date.now();
     const startOffset = timelineRef.current;
     const timer = setInterval(() => {

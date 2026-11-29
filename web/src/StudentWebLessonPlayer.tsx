@@ -48,6 +48,12 @@ type LessonPackagePayload = {
   scenes: { sceneId: string; position: number; scene: Scene }[];
 };
 
+function revokeLessonObjectUrl(url: string) {
+  if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export default function StudentWebLessonPlayer() {
   const [lessons, setLessons] = useState<LessonSummary[]>([]);
   const [active, setActive] = useState<Lesson | null>(null);
@@ -84,10 +90,17 @@ export default function StudentWebLessonPlayer() {
     }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
-  useEffect(() => () => {
-    audio?.pause();
-    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
-    audioUrlRef.current = null;
+  useEffect(() => {
+    // Capture the URL owned by this audio instance. Reading the mutable ref in
+    // cleanup can revoke a newer URL created just before React runs this effect.
+    const objectUrl = audioUrlRef.current;
+    return () => {
+      audio?.pause();
+      if (objectUrl) {
+        revokeLessonObjectUrl(objectUrl);
+        if (audioUrlRef.current === objectUrl) audioUrlRef.current = null;
+      }
+    };
   }, [audio]);
 
   useEffect(() => {

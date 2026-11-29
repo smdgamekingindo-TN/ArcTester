@@ -12,6 +12,7 @@ import AdminResultsAnalytics, { type AdminExamResult } from "./AdminResultsAnaly
 import AdminPaperBuilder, { type AdminPaperDraft, type AdminPaperQuestion, type AdminPaperDifficultyMix, type AdminPaperSubjectScoring } from "./AdminPaperBuilder";
 import AdminQuestionImport, { type AdminImportReport } from "./AdminQuestionImport";
 import AdminOverview from "./AdminOverview";
+import AdminCompletionTracker from "./AdminCompletionTracker";
 import AdminMcpAssistant from "./AdminMcpAssistant";
 import AdminModelLab from "./AdminModelLab";
 import AdminDriveFiles from "./AdminDriveFiles";
@@ -196,7 +197,7 @@ export default function AdminWorkspace(p:Props){
  function toggleSelected(id:number){setSelected(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);}
  const stats=useMemo(()=>({subjects:catalog.length,topics:catalog.reduce((n,s)=>n+s.topics.length,0),questions:catalog.reduce((n,s)=>n+s.count,0)}),[catalog]);
  const navGroups=[
-  {label:"Workspace",items:[["overview","Overview","⌂"],["model-lab","Model Lab","✧"],["questions","Question bank","▤"],["add","Add question","＋"],["import","Import questions","⇧"]]},
+  {label:"Workspace",items:[["overview","Overview","⌂"],["completion-tracker","Completion tracker","◴"],["model-lab","Model Lab","✧"],["questions","Question bank","▤"],["add","Add question","＋"],["import","Import questions","⇧"]]},
   {label:"Exams",items:[["builder","Mock test builder","✦"],["exams","Exam management","▣"],["results","Results & analytics","◉"],["live-monitor","Live invigilation","◉"],["attendance","Attendance","▤"]]},
   {label:"Students & content",items:[["students","Students","♙"],["subjects","Subjects & topics","◫"],["review-queue","Review queue","✓"],["study-materials","Study materials","▧"],["lesson-studio","Lesson Studio","✦"],["announcements","Announcements","◈"],["notifications","Notification health","♧"]]},
   {label:"System",items:[["system-monitor","Server monitor","▥"],["drive-files","Google Drive files","▤"],["api-handling","API Handling","⌘"]]},{label:"Account",items:[["account-security","Account","♙"]]}
@@ -273,6 +274,7 @@ export default function AdminWorkspace(p:Props){
    </section>}
    {tab==="model-lab"&&<AdminModelLab />}
    {tab==="api-handling"&&<AdminMcpAssistant />}
+   {tab==="completion-tracker"&&<AdminCompletionTracker />}
    {tab==="overview"&&<AdminOverview
     stats={stats}
     exams={exams}

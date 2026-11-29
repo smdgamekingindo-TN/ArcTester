@@ -51,6 +51,21 @@ afterEach(() => {
 });
 
 describe("offline lesson narration cache", () => {
+  it("stores identical lesson audio in separate account directories", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => "2" },
+      arrayBuffer: async () => new Uint8Array([1, 2]).buffer,
+    })));
+
+    const first = await cacheLessonAudioAssets(lesson, "https://api.example.test", "token", "user-1");
+    const second = await cacheLessonAudioAssets(lesson, "https://api.example.test", "token", "user-2");
+    expect(first[0].localUri).toContain("/arctester-offline-audio/user-1/");
+    expect(second[0].localUri).toContain("/arctester-offline-audio/user-2/");
+    expect(first[0].localUri).not.toBe(second[0].localUri);
+  });
+
   it("verifies downloaded bytes before persisting a local audio file", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({
       ok: true,
@@ -59,7 +74,7 @@ describe("offline lesson narration cache", () => {
       arrayBuffer: async () => new Uint8Array([1, 2]).buffer,
     })));
 
-    const cached = await cacheLessonAudioAssets(lesson, "https://api.example.test/", "token");
+    const cached = await cacheLessonAudioAssets(lesson, "https://api.example.test/", "token", "user-1");
     expect(cached[0].localUri).toContain("offline-audio-lesson-scene_1");
     expect(files.writeAsStringAsync).toHaveBeenCalledWith(
       expect.stringContaining(".mp3"),
@@ -78,7 +93,7 @@ describe("offline lesson narration cache", () => {
       arrayBuffer: async () => new Uint8Array([1, 2]).buffer,
     })));
 
-    const cached = await cacheLessonAudioAssets(lesson, "https://api.example.test", "token");
+    const cached = await cacheLessonAudioAssets(lesson, "https://api.example.test", "token", "user-1");
     expect(cached[0].localUri).toContain("offline-audio-lesson-scene_1");
     expect(files.readAsStringAsync).toHaveBeenCalledWith(
       expect.stringContaining(".mp3"),
@@ -98,7 +113,7 @@ describe("offline lesson narration cache", () => {
       arrayBuffer: async () => new Uint8Array([1, 2]).buffer,
     })));
 
-    await cacheLessonAudioAssets(lesson, "https://api.example.test", "token");
+    await cacheLessonAudioAssets(lesson, "https://api.example.test", "token", "user-1");
     expect(files.deleteAsync).toHaveBeenCalledWith(
       expect.stringContaining(".mp3"),
       { idempotent: true },
@@ -132,7 +147,7 @@ describe("offline lesson narration cache", () => {
         ],
       },
     };
-    await expect(cacheLessonAudioAssets(lessonWithTwoAssets, "https://api.example.test", "token"))
+    await expect(cacheLessonAudioAssets(lessonWithTwoAssets, "https://api.example.test", "token", "user-1"))
       .rejects.toThrow("Could not download narration audio (503).");
     expect(files.writeAsStringAsync).not.toHaveBeenCalled();
     expect(files.deleteAsync).not.toHaveBeenCalled();
@@ -148,7 +163,7 @@ describe("offline lesson narration cache", () => {
     await expect(cacheLessonAudioAssets({
       ...lesson,
       package: { ...lesson.package, audioAssets: [{ ...lesson.package.audioAssets[0], sha256: "0".repeat(64) }] },
-    }, "https://api.example.test", "token")).rejects.toThrow("integrity check failed");
+    }, "https://api.example.test", "token", "user-1")).rejects.toThrow("integrity check failed");
     expect(files.writeAsStringAsync).not.toHaveBeenCalled();
   });
 

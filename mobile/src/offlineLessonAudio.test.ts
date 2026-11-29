@@ -4,6 +4,7 @@ const files = vi.hoisted(() => ({
   documentDirectory: "file:///documents/",
   makeDirectoryAsync: vi.fn(async () => undefined),
   getInfoAsync: vi.fn(async () => ({ exists: false, size: 0 })),
+  readAsStringAsync: vi.fn(async () => ""),
   writeAsStringAsync: vi.fn(async () => undefined),
   deleteAsync: vi.fn(async () => undefined),
 }));
@@ -12,6 +13,7 @@ vi.mock("expo-file-system/legacy", () => ({
   documentDirectory: files.documentDirectory,
   makeDirectoryAsync: files.makeDirectoryAsync,
   getInfoAsync: files.getInfoAsync,
+  readAsStringAsync: files.readAsStringAsync,
   writeAsStringAsync: files.writeAsStringAsync,
   deleteAsync: files.deleteAsync,
   EncodingType: { Base64: "base64" },
@@ -42,6 +44,8 @@ afterEach(() => {
   files.makeDirectoryAsync.mockClear();
   files.getInfoAsync.mockReset();
   files.getInfoAsync.mockResolvedValue({ exists: false, size: 0 });
+  files.readAsStringAsync.mockReset();
+  files.readAsStringAsync.mockResolvedValue("");
   files.writeAsStringAsync.mockClear();
   files.deleteAsync.mockClear();
 });
@@ -64,8 +68,51 @@ describe("offline lesson narration cache", () => {
     );
   });
 
+  it("reuses an existing cache file only when its stored bytes match the verified download", async () => {
+    files.getInfoAsync.mockResolvedValue({ exists: true, size: 2 });
+    files.readAsStringAsync.mockResolvedValue("AQI=");
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => "2" },
+      arrayBuffer: async () => new Uint8Array([1, 2]).buffer,
+    })));
+
+    const cached = await cacheLessonAudioAssets(lesson, "https://api.example.test", "token");
+    expect(cached[0].localUri).toContain("offline-audio-lesson-scene_1");
+    expect(files.readAsStringAsync).toHaveBeenCalledWith(
+      expect.stringContaining(".mp3"),
+      { encoding: "base64" },
+    );
+    expect(files.writeAsStringAsync).not.toHaveBeenCalled();
+    expect(files.deleteAsync).not.toHaveBeenCalled();
+  });
+
+  it("replaces a same-size corrupted cache file instead of reusing it", async () => {
+    files.getInfoAsync.mockResolvedValue({ exists: true, size: 2 });
+    files.readAsStringAsync.mockResolvedValue("AgE=");
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => "2" },
+      arrayBuffer: async () => new Uint8Array([1, 2]).buffer,
+    })));
+
+    await cacheLessonAudioAssets(lesson, "https://api.example.test", "token");
+    expect(files.deleteAsync).toHaveBeenCalledWith(
+      expect.stringContaining(".mp3"),
+      { idempotent: true },
+    );
+    expect(files.writeAsStringAsync).toHaveBeenCalledWith(
+      expect.stringContaining(".mp3"),
+      "AQI=",
+      { encoding: "base64" },
+    );
+  });
+
   it("preserves an existing verified file when a later asset download fails", async () => {
     files.getInfoAsync.mockResolvedValue({ exists: true, size: 2 });
+    files.readAsStringAsync.mockResolvedValue("AQI=");
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce({
         ok: true,

@@ -38,3 +38,17 @@ describe("mobile scene animation timeline", () => {
     expect(getSceneAnimationState({ ...animatedScene, timeline: [] }, 0).visibleSteps.size).toBe(2);
   });
 });
+
+
+describe("lesson diagram shape morphing", () => {
+  it("interpolates the target shape using the deterministic scene clock", () => {
+    const scene: LessonScene = {
+      sceneType: "diagram", title: "Morph", narration: "A node changes shape.", onScreenText: "", durationMs: 3000,
+      visual: { label: "", items: ["A", "B"], connections: [], equation: "", steps: [] },
+      timeline: [{ atMs: 500, action: "morph_item", targetIndex: 0, shape: "pill", durationMs: 1000 }],
+    };
+    expect(getSceneAnimationState(scene, 1000).itemMotion[0].borderRadius).toBe(505.5);
+    expect(getSceneAnimationState(scene, 1800).itemMotion[0].borderRadius).toBe(999);
+    expect(getSceneAnimationState(scene, 0, true).itemMotion[0].borderRadius).toBe(999);
+  });
+});

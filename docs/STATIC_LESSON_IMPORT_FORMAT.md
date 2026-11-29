@@ -66,7 +66,9 @@ A scene may include `timeline`; older packages without it remain valid and rende
 - `scale_item` targets a diagram item and animates `scale` (0.1 to 4; 1 is original size).
 - `rotate_item` targets a diagram item and animates `rotationDeg` (−360 to 360).
 - `fade_item` targets a diagram item and animates `opacity` (0 to 1).
-- Item motion actions are valid only in `diagram` scenes. Values are absolute targets relative to the item's base layout; the player interpolates them deterministically from cue start to end.
+- `morph_item` targets a diagram item and smoothly morphs its corner geometry to `shape`: `square`, `rounded`, or `pill`. The player interpolates the corner radius from the scene clock; later morph cues start from the previous target shape.
+- Item motion and shape-morph actions are valid only in `diagram` scenes. Values are absolute targets relative to the item's base layout; the player interpolates them deterministically from cue start to end.
+- A morph cue must include exactly one supported `shape` value. Other action types must not include `shape`.
 - `durationMs` controls transient highlight/emphasis time; it defaults to 600 ms and must be 100–10000 ms.
 - `easing` supports `linear`, `ease_in`, `ease_out`, and `ease_in_out`.
 - A timeline may contain at most 48 actions. Every cue must start before `durationMs` for the scene.

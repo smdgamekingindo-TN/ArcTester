@@ -89,3 +89,16 @@ describe("LessonAnimationPreview", () => {
     expect(onTimelineChange).toHaveBeenCalledWith([second]);
   });
 });
+
+
+it("renders a morph cue as an interpolated diagram shape", () => {
+  const onTimelineChange = vi.fn<(timeline: TimelineAction[]) => void>();
+  render(<LessonAnimationPreview scene={{
+    durationMs: 2000, visual: { items: ["Node"] },
+    timeline: [{ atMs: 0, action: "morph_item", targetIndex: 0, shape: "pill", durationMs: 1000 }],
+  }} sceneNumber={3} onTimelineChange={onTimelineChange} />);
+  const node = screen.getByRole("button", { name: "Select object 1: Node" });
+  expect(node).toHaveStyle({ borderRadius: "12px" });
+  fireEvent.change(screen.getByLabelText("Scene 3 preview timeline"), { target: { value: "500" } });
+  expect(node).toHaveStyle({ borderRadius: "505.5px" });
+});

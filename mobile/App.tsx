@@ -30,6 +30,7 @@ import StudentConceptLibrary from "./src/StudentConceptLibrary";
 import StudentLessonLibrary from "./src/components/StudentLessonLibrary";
 import type { LessonScene, PublishedLesson } from "./src/lessonPlayer";
 import { cacheLessonAudioAssets, removeLessonAudioAssets } from "./src/offlineLessonAudio";
+import { mergeLessonCatalogWithOffline } from "./src/offlineLessonCatalog";
 import { clearOfflineLearningPackage, getOfflineLearningPackage, saveOfflineLearningPackage, getOfflinePublishedLesson, listOfflinePublishedLessonIds, listOfflinePublishedLessons, removeOfflinePublishedLesson, saveOfflinePublishedLesson, type OfflineLearningPackage } from "./src/learningStore";
 import OfflinePracticeLibrary from "./src/OfflinePracticeLibrary";
 import { mobilePalette, radius, spacing, typeScale } from "./src/design/tokens";
@@ -380,21 +381,27 @@ export default function App() {
   }
 
   async function loadLessonCatalog(): Promise<LessonSummary[]> {
-    try {
+    if (!user) {
       const catalog = await api<{ ok: boolean; lessons: LessonSummary[] }>("/lessons");
       return catalog.lessons ?? [];
+    }
+    try {
+      const catalog = await api<{ ok: boolean; lessons: LessonSummary[] }>("/lessons");
+      let cached: Awaited<ReturnType<typeof listOfflinePublishedLessons>> = [];
+      try {
+        cached = await listOfflinePublishedLessons(String(user.id));
+      } catch {
+        // A damaged local cache must not hide lessons available from the server.
+      }
+      return mergeLessonCatalogWithOffline(catalog.lessons ?? [], cached);
     } catch (networkError) {
-      if (!user) throw networkError;
-      const cached = await listOfflinePublishedLessons(String(user.id));
-      if (cached.length === 0) throw networkError;
-      return cached.map(({ lesson, versionId, downloadedAt }) => ({
-        id: lesson.id,
-        title: lesson.title,
-        subject: lesson.subject,
-        topic: lesson.topic,
-        updatedAt: downloadedAt,
-        package: versionId ? { versionId, version: 1, schemaVersion: 1, manifestSha256: "" } : null,
-      }));
+      try {
+        const cached = await listOfflinePublishedLessons(String(user.id));
+        if (cached.length > 0) return mergeLessonCatalogWithOffline([], cached);
+      } catch {
+        // Preserve the original network error when the local catalog is also unavailable.
+      }
+      throw networkError;
     }
   }
 

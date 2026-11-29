@@ -102,8 +102,6 @@ export async function clearOfflineLearningPackage(userId: string): Promise<void>
   await db.runAsync("DELETE FROM offline_learning_package WHERE id = 1");
 }
 
-
-
 export type OfflinePublishedLesson = {
   lesson: PublishedLesson;
   versionId: string | null;
@@ -116,6 +114,24 @@ function validateOfflinePublishedLesson(value: unknown): OfflinePublishedLesson 
   }
   const item = value as Partial<OfflinePublishedLesson>;
   const lesson = item.lesson;
+  const audioAssets = lesson?.package?.audioAssets;
+  const assetIds = new Set<string>();
+  const audioSceneIds = new Set<string>();
+  const audioMetadataInvalid = audioAssets !== undefined && (
+    !Array.isArray(audioAssets) || audioAssets.some((asset) => {
+      if (
+        !asset || typeof asset.assetId !== "string" || !asset.assetId.trim() ||
+        typeof asset.sceneId !== "string" || !/^scene_\\d+$/.test(asset.sceneId) ||
+        typeof asset.mimeType !== "string" || !asset.mimeType.startsWith("audio/") ||
+        typeof asset.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(asset.sha256) ||
+        (asset.localUri !== undefined && (typeof asset.localUri !== "string" || !asset.localUri.startsWith("file://")))
+      ) return true;
+      if (assetIds.has(asset.assetId) || audioSceneIds.has(asset.sceneId)) return true;
+      assetIds.add(asset.assetId);
+      audioSceneIds.add(asset.sceneId);
+      return false;
+    })
+  );
   if (
     !lesson || typeof lesson !== "object" ||
     typeof lesson.id !== "string" || !lesson.id.trim() ||
@@ -129,8 +145,12 @@ function validateOfflinePublishedLesson(value: unknown): OfflinePublishedLesson 
       !Number.isInteger(scene.durationMs) || scene.durationMs <= 0 ||
       !scene.visual || !Array.isArray(scene.visual.items) || !Array.isArray(scene.visual.steps)
     ) ||
-    !(item.versionId === null || typeof item.versionId === "string") ||
-    (lesson.package?.audioAssets !== undefined && (!Array.isArray(lesson.package.audioAssets) || lesson.package.audioAssets.some((asset) => !asset || typeof asset.assetId !== "string" || typeof asset.sceneId !== "string" || typeof asset.mimeType !== "string" || typeof asset.sha256 !== "string" || (asset.localUri !== undefined && typeof asset.localUri !== "string")))) ||
+    !(item.versionId === null || (typeof item.versionId === "string" && !!item.versionId.trim())) ||
+    item.versionId !== (lesson.package?.versionId ?? null) ||
+    (lesson.package !== undefined && (
+      !lesson.package || typeof lesson.package.versionId !== "string" || !lesson.package.versionId.trim()
+    )) ||
+    audioMetadataInvalid ||
     typeof item.downloadedAt !== "string" || !Number.isFinite(Date.parse(item.downloadedAt))
   ) {
     throw new Error("The saved lesson package has an unsupported or incomplete format.");

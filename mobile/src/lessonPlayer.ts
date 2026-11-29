@@ -67,6 +67,23 @@ export function getElapsedBeforeScene(storyboard: LessonStoryboard, sceneIndex: 
   return storyboard.scenes.slice(0, safeIndex).reduce((total, scene) => total + Math.max(0, scene.durationMs), 0);
 }
 
+export type LessonScenePosition = { sceneIndex: number; sceneTimeMs: number };
+
+export function getLessonPositionAtTime(storyboard: LessonStoryboard, timeMs: number): LessonScenePosition {
+  const scenes = storyboard.scenes;
+  if (scenes.length === 0) return { sceneIndex: 0, sceneTimeMs: 0 };
+  const total = getLessonDurationMs(storyboard);
+  let remaining = Math.max(0, Math.min(total, Number.isFinite(timeMs) ? timeMs : 0));
+  for (let index = 0; index < scenes.length; index += 1) {
+    const duration = Math.max(0, scenes[index].durationMs);
+    if (remaining < duration || index === scenes.length - 1) {
+      return { sceneIndex: index, sceneTimeMs: Math.min(duration, remaining) };
+    }
+    remaining -= duration;
+  }
+  return { sceneIndex: scenes.length - 1, sceneTimeMs: Math.max(0, scenes[scenes.length - 1].durationMs) };
+}
+
 export function clampSceneTime(timeMs: number, durationMs: number): number {
   if (!Number.isFinite(timeMs) || !Number.isFinite(durationMs)) return 0;
   return Math.max(0, Math.min(Math.max(0, durationMs), timeMs));

@@ -61,8 +61,8 @@ describe("offline lesson narration cache", () => {
 
     const first = await cacheLessonAudioAssets(lesson, "https://api.example.test", "token", "user-1");
     const second = await cacheLessonAudioAssets(lesson, "https://api.example.test", "token", "user-2");
-    expect(first[0].localUri).toContain("/arctester-offline-audio/user-1/");
-    expect(second[0].localUri).toContain("/arctester-offline-audio/user-2/");
+    expect(first[0].localUri).toContain("/arctester-offline-audio/75-73-65-72-2d-31/");
+    expect(second[0].localUri).toContain("/arctester-offline-audio/75-73-65-72-2d-32/");
     expect(first[0].localUri).not.toBe(second[0].localUri);
   });
 
@@ -106,6 +106,21 @@ describe("offline lesson narration cache", () => {
     await expect(cacheLessonAudioAssets(lesson, "https://api.example.test", "token", "user-1"))
       .rejects.toThrow(/invalid content length/i);
     expect(files.writeAsStringAsync).not.toHaveBeenCalled();
+  });
+
+  it("keeps distinct account IDs in separate directories even when their old escaped forms collided", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => "2" },
+      arrayBuffer: async () => new Uint8Array([1, 2]).buffer,
+    })));
+
+    const slashId = await cacheLessonAudioAssets(lesson, "https://api.example.test", "token", "a/b");
+    const escapedLookingId = await cacheLessonAudioAssets(lesson, "https://api.example.test", "token", "a_2Fb");
+    expect(slashId[0].localUri).toContain("/arctester-offline-audio/61-2f-62/");
+    expect(escapedLookingId[0].localUri).toContain("/arctester-offline-audio/61-5f-32-46-62/");
+    expect(slashId[0].localUri).not.toBe(escapedLookingId[0].localUri);
   });
 
   it("verifies downloaded bytes before persisting a local audio file", async () => {

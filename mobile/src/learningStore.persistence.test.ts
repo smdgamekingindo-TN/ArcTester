@@ -112,6 +112,31 @@ describe("offline learning persistence", () => {
     expect((await getOfflinePublishedLesson("lesson-audio-student", lesson.id))?.lesson.package?.audioAssets[0].localUri).toBe("file:///offline/scene-1.audio");
   });
 
+  it("rejects narration metadata with an invalid checksum or a non-local cached path", async () => {
+    const invalidChecksum = {
+      ...lesson,
+      package: { versionId: "v2", audioAssets: [{ assetId: "asset-2", sceneId: "scene_1", mimeType: "audio/mpeg", sha256: "not-a-sha256", localUri: "file:///offline/audio.mp3" }] },
+    };
+    await expect(saveOfflinePublishedLesson("lesson-invalid-hash", invalidChecksum)).rejects.toThrow("unsupported or incomplete format");
+
+    const remoteCachePath = {
+      ...lesson,
+      package: { versionId: "v2", audioAssets: [{ assetId: "asset-3", sceneId: "scene_1", mimeType: "audio/mpeg", sha256: "b".repeat(64), localUri: "https://example.com/audio.mp3" }] },
+    };
+    await expect(saveOfflinePublishedLesson("lesson-remote-cache", remoteCachePath)).rejects.toThrow("unsupported or incomplete format");
+  });
+
+  it("rejects duplicate narration asset IDs and scene references", async () => {
+    const duplicateAssets = {
+      ...lesson,
+      package: { versionId: "v3", audioAssets: [
+        { assetId: "asset-4", sceneId: "scene_1", mimeType: "audio/mpeg", sha256: "c".repeat(64) },
+        { assetId: "asset-4", sceneId: "scene_1", mimeType: "audio/mpeg", sha256: "d".repeat(64) },
+      ] },
+    };
+    await expect(saveOfflinePublishedLesson("lesson-duplicate-assets", duplicateAssets)).rejects.toThrow("unsupported or incomplete format");
+  });
+
   it("isolates lesson downloads by account and removes selected downloads", async () => {
     await saveOfflinePublishedLesson("lesson-student-2", lesson);
     expect(await getOfflinePublishedLesson("lesson-student-3", lesson.id)).toBeNull();

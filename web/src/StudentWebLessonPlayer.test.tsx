@@ -162,6 +162,44 @@ describe("StudentWebLessonPlayer", () => {
     ));
   });
 
+  it("keeps the active narration object URL alive until that audio instance is stopped", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, blob: async () => new Blob(["audio"]) });
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("URL", { createObjectURL: vi.fn(() => "blob:active-audio"), revokeObjectURL });
+    vi.stubGlobal("Audio", class {
+      currentTime = 0;
+      ontimeupdate: (() => void) | null = null;
+      onended: (() => void) | null = null;
+      play = vi.fn().mockResolvedValue(undefined);
+      pause = vi.fn();
+      constructor(public src: string) {}
+    });
+    const narratedPayload = {
+      ...packagePayload,
+      manifest: {
+        ...manifest,
+        assets: [{
+          assetId: "audio_scene_1", sceneId: "scene_1", role: "AUDIO",
+          objectKey: "lessons/lesson-1/audio.wav", mimeType: "audio/wav",
+          sizeBytes: 128, sha256: "a".repeat(64),
+        }],
+      },
+    };
+    mockedRequest.mockReset();
+    mockedRequest
+      .mockResolvedValueOnce({ ok: true, lessons: [summary] } as never)
+      .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
+      .mockResolvedValueOnce(narratedPayload as never);
+    render(<StudentWebLessonPlayer />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));
+    fireEvent.click(screen.getByRole("button", { name: "▶ Play narration" }));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await vi.waitFor(() => expect(revokeObjectURL).not.toHaveBeenCalled());
+    fireEvent.click(await screen.findByRole("button", { name: "Stop audio" }));
+    await vi.waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith("blob:active-audio"));
+  });
+
   it("falls back to legacy narration delivery when a published package has no audio asset", async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, blob: async () => new Blob(["audio"]) });
     vi.stubGlobal("fetch", fetchMock);

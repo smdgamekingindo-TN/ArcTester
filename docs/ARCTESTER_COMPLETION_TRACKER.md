@@ -55,7 +55,7 @@ These capabilities are already implemented and are included only in the full-roa
 
 - Done: 5 items / 28 effort points (P-01 and L-01 through L-04).
 - In progress: 1 item / 5 effort points (P-02).
-- Not started: 9 items / 65 effort points (L-05 through L-14).
+- Not started: 10 items / 65 effort points (L-05 through L-14).
 - Total currently scoped: 98 effort points.
 - Full-roadmap verified progress: 28 / 98 = 28.6%.
 - Remaining full-roadmap effort: 70 points.

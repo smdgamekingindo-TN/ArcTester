@@ -77,6 +77,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
   const animationState = scene ? getSceneAnimationState(scene, narrationTimelineMs, reduceMotion) : null;
   const lessonProgressPct = totalDuration > 0 ? Math.min(100, Math.max(0, (elapsed + narrationTimelineMs) / totalDuration * 100)) : 0;
   const progressWidth = `${lessonProgressPct}%` as `${number}%`;
+  const offlineNarrationReady = !!activeLesson?.offlineCached && !!activeLesson.package?.audioAssets.length && activeLesson.package.audioAssets.every((asset) => !!asset.localUri);
 
   const refresh = async () => {
     setLoading(true);
@@ -391,7 +392,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
             </View>
           ) : null}
           <Text style={[styles.narration, { color: palette.text }]}>{scene.narration}</Text>
-          {activeLesson.offlineCached ? <Text style={[styles.progressLabel, { color: palette.muted }]}>Offline lesson · narration requires an internet connection</Text> : null}
+          {activeLesson.offlineCached ? <Text style={[styles.progressLabel, { color: palette.muted }]}>{offlineNarrationReady ? "Offline lesson · narration available offline" : "Offline lesson · narration is not downloaded"}</Text> : null}
           <TouchableOpacity onPress={() => void listenToScene()} disabled={voiceLoading} accessibilityRole="button" accessibilityLabel={audioStatus.playing && voiceSceneKey === `${activeLesson.id}:${safeIndex}` ? "Pause narration" : "Listen to scene narration"} style={[styles.voiceButton, { borderColor: palette.border, backgroundColor: palette.surface }]}>
             <MaterialCommunityIcons name={voiceLoading || audioStatus.isBuffering ? "loading" : audioStatus.playing && voiceSceneKey === `${activeLesson.id}:${safeIndex}` ? "pause-circle" : "volume-high"} size={22} color={palette.primary} />
             <Text style={[styles.voiceButtonText, { color: palette.text }]}>{voiceLoading || audioStatus.isBuffering ? "Loading narration…" : audioStatus.playing && voiceSceneKey === `${activeLesson.id}:${safeIndex}` ? "Pause narration" : voiceSceneKey === `${activeLesson.id}:${safeIndex}` && audioStatus.didJustFinish ? "Replay narration" : "Listen to narration"}</Text>

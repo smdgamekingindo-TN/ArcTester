@@ -27,6 +27,7 @@ describe("administrator workspace navigation", () => {
 
     const workspaces = [
       ["Overview", "Build better exams."],
+      ["Completion tracker", "ArcTester completion"],
       ["Question bank", "Question bank"],
       ["Add question", "Add a question"],
       ["Import questions", "Upload question sets"],

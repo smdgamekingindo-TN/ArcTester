@@ -71,4 +71,15 @@ describe("static lesson content contracts", () => {
     expect(LessonSceneSchema.safeParse({ ...checkpoint, sceneType: "text_reveal" }).success).toBe(false);
     expect(LessonSceneSchema.safeParse({ ...checkpoint, interaction: { ...interaction, correctOptionIndices: [9] } }).success).toBe(false);
   });
+  it("validates diagram shape morph actions and requires a supported target shape", () => {
+    const scene = {
+      sceneType: "diagram", title: "Morph", narration: "Watch the node change shape over time.", onScreenText: "Shape morph", durationMs: 5000,
+      visual: { items: ["A", "B"], connections: [], equation: "", steps: [] },
+      timeline: [{ atMs: 500, action: "morph_item", targetIndex: 0, shape: "pill", durationMs: 900, easing: "ease_in_out" }],
+    };
+    expect(LessonSceneSchema.safeParse(scene).success).toBe(true);
+    expect(LessonSceneSchema.safeParse({ ...scene, timeline: [{ atMs: 500, action: "morph_item", targetIndex: 0 }] }).success).toBe(false);
+    expect(LessonSceneSchema.safeParse({ ...scene, timeline: [{ atMs: 500, action: "morph_item", targetIndex: 0, shape: "star" }] }).success).toBe(false);
+    expect(LessonSceneSchema.safeParse({ ...scene, timeline: [{ atMs: 500, action: "morph_item", targetIndex: 2, shape: "pill" }] }).success).toBe(false);
+  });
 });

@@ -76,6 +76,7 @@ export default function StudentWebLessonPlayer() {
   const [subjectFilter, setSubjectFilter] = useState("all");
   const [query, setQuery] = useState("");
   const audioUrlRef = useRef<string | null>(null);
+  const narrationRequestRef = useRef(0);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -153,8 +154,9 @@ export default function StudentWebLessonPlayer() {
   const animationState = scene ? getSceneAnimationState(scene, timelineMs, reducedMotion) : null;
   const activeCaption = scene?.captions?.find((caption) => timelineMs >= caption.startMs && timelineMs < caption.endMs)?.text ?? "";
 
-  const close = () => { audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); setActive(null); setActivePackage(null); setSceneIndex(0); setShowNotes(false); setAudioError(""); };
+  const close = () => { narrationRequestRef.current += 1; audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); setActive(null); setActivePackage(null); setSceneIndex(0); setShowNotes(false); setAudioError(""); };
   const chooseLesson = async (summary: LessonSummary) => {
+    narrationRequestRef.current += 1;
     setOpeningLessonId(summary.id);
     setError("");
     audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); animationBaseRef.current = 0; setShowNotes(false); setAudioError("");
@@ -194,44 +196,99 @@ export default function StudentWebLessonPlayer() {
   };
   const move = (next: number) => {
     if (!active) return;
+    narrationRequestRef.current += 1;
     audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); animationBaseRef.current = 0; setAudioError("");
     if (next >= active.storyboard.scenes.length) { close(); return; }
     setSceneIndex(Math.max(0, Math.min(next, active.storyboard.scenes.length - 1)));
   };
   const playNarration = async () => {
     if (!active || !scene) return;
-    setAudioBusy(true); setAudioError("");
-    setAnimationPlaying(false); setTimelineMs(0); animationBaseRef.current = 0;
+    const requestId = ++narrationRequestRef.current;
+    const sceneDuration = scene.durationMs;
+    setAudioBusy(true);
+    setAudioError("");
+    setAnimationPlaying(false);
+    setTimelineMs(0);
+    animationBaseRef.current = 0;
+    audio?.pause();
+
+    let player: HTMLAudioElement | null = null;
+    let objectUrl: string | null = null;
+    const isCurrent = () => narrationRequestRef.current === requestId;
+
     try {
-      audio?.pause();
       const packagedAsset = activePackage?.audioAssets.find((asset) => asset.sceneId === `scene_${sceneIndex + 1}`);
       const audioPath = packagedAsset && activePackage
         ? `/lessons/${encodeURIComponent(active.id)}/versions/${encodeURIComponent(activePackage.versionId)}/objects/${encodeURIComponent(packagedAsset.assetId)}`
         : `/lessons/${encodeURIComponent(active.id)}/scenes/${sceneIndex}/audio`;
       const response = await fetch(API + audioPath, { credentials: "include" });
+      if (!isCurrent()) return;
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
         throw new Error(typeof body.error === "string" ? body.error : "Narration is unavailable.");
       }
-      const url = URL.createObjectURL(await response.blob());
-      audioUrlRef.current = url;
-      const player = new Audio(url);
-      player.ontimeupdate = () => {
-        const current = Math.min(scene.durationMs, Math.max(0, player.currentTime * 1000));
+
+      objectUrl = URL.createObjectURL(await response.blob());
+      if (!isCurrent()) {
+        revokeLessonObjectUrl(objectUrl);
+        return;
+      }
+      audioUrlRef.current = objectUrl;
+      player = new Audio(objectUrl);
+
+      const syncTimeline = () => {
+        if (!isCurrent() || audioUrlRef.current !== objectUrl || !player) return;
+        const current = Math.min(sceneDuration, Math.max(0, player.currentTime * 1000));
         setTimelineMs(current);
         animationBaseRef.current = current;
       };
-      player.onended = () => {
-        setTimelineMs(scene.durationMs);
-        animationBaseRef.current = scene.durationMs;
-        URL.revokeObjectURL(url);
-        if (audioUrlRef.current === url) audioUrlRef.current = null;
+      const pauseVisualClock = () => {
+        syncTimeline();
+        if (isCurrent()) setAnimationPlaying(false);
       };
+
+      // The media element is the sole clock while narration is active. Buffering,
+      // interruptions and pause events must never let the RAF clock drift ahead.
+      player.ontimeupdate = syncTimeline;
+      player.onseeking = syncTimeline;
+      player.onseeked = syncTimeline;
+      player.onwaiting = pauseVisualClock;
+      player.onstalled = pauseVisualClock;
+      player.onpause = pauseVisualClock;
+      player.onplaying = () => {
+        syncTimeline();
+        if (isCurrent()) setAnimationPlaying(false);
+      };
+      player.onended = () => {
+        if (!isCurrent() || audioUrlRef.current !== objectUrl) return;
+        setTimelineMs(sceneDuration);
+        animationBaseRef.current = sceneDuration;
+        setAnimationPlaying(false);
+      };
+      player.onerror = () => {
+        if (!isCurrent() || audioUrlRef.current !== objectUrl) return;
+        setAudioError("Narration playback failed. Try playing it again.");
+        pauseVisualClock();
+      };
+
       setAudio(player);
       await player.play();
     } catch (cause) {
-      setAudioError(cause instanceof Error ? cause.message : "Could not play narration.");
-    } finally { setAudioBusy(false); }
+      if (isCurrent()) {
+        setAudioError(cause instanceof Error ? cause.message : "Could not play narration.");
+        setAnimationPlaying(false);
+        if (player) {
+          player.pause();
+          setAudio(null);
+        }
+        if (objectUrl) {
+          revokeLessonObjectUrl(objectUrl);
+          if (audioUrlRef.current === objectUrl) audioUrlRef.current = null;
+        }
+      }
+    } finally {
+      if (isCurrent()) setAudioBusy(false);
+    }
   };
 
   const toggleAnimation = () => {

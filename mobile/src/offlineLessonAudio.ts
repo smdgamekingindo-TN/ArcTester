@@ -31,6 +31,13 @@ function safeSegment(value: string): string {
   return encodeURIComponent(value).replace(/%/g, "_");
 }
 
+function safeAccountSegment(value: string): string {
+  // Hex-encode Unicode code points without lossy substitutions. Replacing
+  // percent signs with underscores can make distinct IDs such as "a/b" and
+  // "a_2Fb" resolve to the same directory.
+  return Array.from(value, (character) => character.codePointAt(0)!.toString(16)).join("-");
+}
+
 function audioUrl(apiBaseUrl: string, lesson: PublishedLesson, asset: PublishedLessonAudioAsset): string {
   if (!lesson.package?.versionId) throw new Error("The lesson has no immutable audio package.");
   return apiBaseUrl.replace(/\/+$/, "") +
@@ -69,7 +76,7 @@ export async function cacheLessonAudioAssets(
   // Audio files are private to the account that downloaded them. Without this
   // segment, signing out and removing a lesson in another account could delete
   // a file still referenced by the first account's SQLite catalog.
-  const directory = FileSystem.documentDirectory + AUDIO_DIRECTORY + safeSegment(accountId) + "/";
+  const directory = FileSystem.documentDirectory + AUDIO_DIRECTORY + safeAccountSegment(accountId) + "/";
   await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
   const savedUris: string[] = [];
   let totalBytes = 0;

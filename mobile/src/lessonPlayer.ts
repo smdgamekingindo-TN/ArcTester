@@ -120,7 +120,7 @@ function easeProgress(progress: number, easing: LessonTimelineAction["easing"] =
 }
 
 function morphRadius(actions: LessonTimelineAction[], now: number): number {
-  const radiusFor = { square: 12, rounded: 28, pill: 999 } as const;
+  const radiusFor: Record<NonNullable<LessonTimelineAction["shape"]>, number> = { square: 12, rounded: 28, pill: 999 };
   const keyframes = actions.filter((action) => action.action === "morph_item" && action.shape).sort((a, b) => a.atMs - b.atMs);
   let from = radiusFor.square;
   for (const action of keyframes) {

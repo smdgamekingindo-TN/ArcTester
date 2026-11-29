@@ -51,7 +51,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
   const [completedCheckpointIndices, setCompletedCheckpointIndices] = useState<Set<number>>(new Set());
   const pendingSeekRef = useRef<number | null>(null);
   const timelineRef = useRef(0);
-  const audioPlayer = useAudioPlayer(null, { downloadFirst: true });
+  const audioPlayer = useAudioPlayer(null, { downloadFirst: true, updateInterval: 100 });
   const audioStatus = useAudioPlayerStatus(audioPlayer);
   const loadLessonsRef = useRef(loadLessons);
   const loadLessonRef = useRef(loadLesson);
@@ -118,6 +118,10 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
   }, [activeLesson?.id, safeIndex, reduceMotion, sceneProgress]);
 
 
+
+  useEffect(() => {
+    audioPlayer.setPlaybackRate(playbackRate);
+  }, [audioPlayer, playbackRate]);
 
   useEffect(() => {
     if (!playing || !activeLesson || !scene) return;
@@ -231,6 +235,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     if (voiceSceneKey === key && audioStatus.isLoaded) {
       if (audioStatus.playing) audioPlayer.pause();
       else {
+        audioPlayer.setPlaybackRate(playbackRate);
         if (audioStatus.didJustFinish) audioPlayer.seekTo(0);
         audioPlayer.play();
       }
@@ -244,6 +249,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
         const audioUrl = `${apiBaseUrl}${getLessonNarrationPath(activeLesson, safeIndex)}`;
         audioPlayer.replace({ uri: audioUrl, headers: { authorization: `Bearer ${authToken}` } });
       }
+      audioPlayer.setPlaybackRate(playbackRate);
       setVoiceSceneKey(key);
       audioPlayer.play();
     } catch (cause) {

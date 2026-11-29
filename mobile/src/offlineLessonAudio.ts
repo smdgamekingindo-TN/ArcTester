@@ -49,6 +49,22 @@ export async function cacheLessonAudioAssets(
   if (assets.length === 0) return [];
   if (!accountId.trim()) throw new Error("A signed-in account is required to cache lesson narration.");
   if (!FileSystem.documentDirectory) throw new Error("Local storage is unavailable on this device.");
+  if (assets.length > 500) throw new Error("This lesson contains too many narration assets.");
+
+  const assetIds = new Set<string>();
+  const sceneIds = new Set<string>();
+  const supportedMimeTypes = new Set(["audio/mpeg", "audio/mp4", "audio/aac", "audio/wav", "audio/ogg", "audio/webm"]);
+  for (const asset of assets) {
+    if (
+      typeof asset.assetId !== "string" || !asset.assetId.trim() ||
+      typeof asset.sceneId !== "string" || !/^scene_\d+$/.test(asset.sceneId) ||
+      !supportedMimeTypes.has(asset.mimeType) ||
+      typeof asset.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(asset.sha256) ||
+      assetIds.has(asset.assetId) || sceneIds.has(asset.sceneId)
+    ) throw new Error("The lesson contains invalid or duplicate narration metadata.");
+    assetIds.add(asset.assetId);
+    sceneIds.add(asset.sceneId);
+  }
 
   // Audio files are private to the account that downloaded them. Without this
   // segment, signing out and removing a lesson in another account could delete
@@ -68,11 +84,20 @@ export async function cacheLessonAudioAssets(
         headers: { authorization: "Bearer " + authToken },
       });
       if (!response.ok) throw new Error("Could not download narration audio (" + response.status + ").");
-      const declaredLength = Number(response.headers.get("content-length") ?? 0);
-      if (declaredLength > MAX_AUDIO_ASSET_BYTES) throw new Error("A narration file is larger than the 15 MB offline limit.");
+      const contentLength = response.headers.get("content-length");
+      const declaredLength = contentLength === null ? null : Number(contentLength);
+      if (declaredLength !== null && (!Number.isSafeInteger(declaredLength) || declaredLength <= 0)) {
+        throw new Error("The narration server returned an invalid content length.");
+      }
+      if (declaredLength !== null && declaredLength > MAX_AUDIO_ASSET_BYTES) {
+        throw new Error("A narration file is larger than the 15 MB offline limit.");
+      }
       const bytes = new Uint8Array(await response.arrayBuffer());
       if (bytes.byteLength === 0 || bytes.byteLength > MAX_AUDIO_ASSET_BYTES) {
         throw new Error("A narration file is empty or larger than the 15 MB offline limit.");
+      }
+      if (declaredLength !== null && declaredLength !== bytes.byteLength) {
+        throw new Error("The narration download was incomplete. Try downloading the lesson again.");
       }
       totalBytes += bytes.byteLength;
       if (totalBytes > MAX_LESSON_AUDIO_BYTES) throw new Error("This lesson exceeds the 60 MB offline audio limit.");

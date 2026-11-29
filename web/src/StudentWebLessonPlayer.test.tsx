@@ -200,6 +200,83 @@ describe("StudentWebLessonPlayer", () => {
     await vi.waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith("blob:active-audio"));
   });
 
+  it("stops a pending narration request when the learner changes scenes", async () => {
+    let resolveAudio!: (value: { ok: boolean; blob: () => Promise<Blob> }) => void;
+    const fetchMock = vi.fn(() => new Promise<{ ok: boolean; blob: () => Promise<Blob> }>((resolve) => { resolveAudio = resolve; }));
+    const createObjectURL = vi.fn(() => "blob:stale-audio");
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("URL", { createObjectURL, revokeObjectURL: vi.fn() });
+    vi.stubGlobal("Audio", class {
+      currentTime = 0;
+      ontimeupdate: (() => void) | null = null;
+      onended: (() => void) | null = null;
+      play = vi.fn().mockResolvedValue(undefined);
+      pause = vi.fn();
+      constructor(public src: string) {}
+    });
+    const narratedPayload = {
+      ...packagePayload,
+      manifest: {
+        ...manifest,
+        assets: [{
+          assetId: "audio_scene_1", sceneId: "scene_1", role: "AUDIO",
+          objectKey: "lessons/lesson-1/audio.wav", mimeType: "audio/wav",
+          sizeBytes: 128, sha256: "a".repeat(64),
+        }],
+      },
+    };
+    mockedRequest.mockReset();
+    mockedRequest
+      .mockResolvedValueOnce({ ok: true, lessons: [summary] } as never)
+      .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
+      .mockResolvedValueOnce(narratedPayload as never);
+    render(<StudentWebLessonPlayer />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));
+    fireEvent.click(await screen.findByRole("button", { name: "▶ Play narration" }));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: /Next scene/ }));
+    resolveAudio({ ok: true, blob: async () => new Blob(["stale"]) });
+    await vi.waitFor(() => expect(screen.getByRole("heading", { name: "Array slots" })).toBeTruthy());
+    expect(createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it("cleans up narration audio when the browser rejects playback", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, blob: async () => new Blob(["audio"]) });
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("URL", { createObjectURL: vi.fn(() => "blob:rejected-audio"), revokeObjectURL });
+    vi.stubGlobal("Audio", class {
+      currentTime = 0;
+      ontimeupdate: (() => void) | null = null;
+      onended: (() => void) | null = null;
+      play = vi.fn().mockRejectedValue(new Error("Playback was blocked."));
+      pause = vi.fn();
+      constructor(public src: string) {}
+    });
+    const narratedPayload = {
+      ...packagePayload,
+      manifest: {
+        ...manifest,
+        assets: [{
+          assetId: "audio_scene_1", sceneId: "scene_1", role: "AUDIO",
+          objectKey: "lessons/lesson-1/audio.wav", mimeType: "audio/wav",
+          sizeBytes: 128, sha256: "a".repeat(64),
+        }],
+      },
+    };
+    mockedRequest.mockReset();
+    mockedRequest
+      .mockResolvedValueOnce({ ok: true, lessons: [summary] } as never)
+      .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
+      .mockResolvedValueOnce(narratedPayload as never);
+    render(<StudentWebLessonPlayer />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));
+    fireEvent.click(await screen.findByRole("button", { name: "▶ Play narration" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Playback was blocked.");
+    await vi.waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith("blob:rejected-audio"));
+    expect(screen.queryByRole("button", { name: "Stop audio" })).toBeNull();
+  });
+
   it("falls back to legacy narration delivery when a published package has no audio asset", async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, blob: async () => new Blob(["audio"]) });
     vi.stubGlobal("fetch", fetchMock);

@@ -181,6 +181,14 @@ export function shouldUseNarrationClock(sceneMatches: boolean, audioLoaded: bool
   return sceneMatches && audioLoaded;
 }
 
+/** Use the loaded media clock even when paused or buffering; never fall back to a running timer. */
+export function getNarrationTimelineMs(sceneMatches: boolean, audioLoaded: boolean, currentTimeSeconds: number, fallbackMs: number, durationMs: number): number {
+  const sourceMs = sceneMatches && audioLoaded && Number.isFinite(currentTimeSeconds)
+    ? currentTimeSeconds * 1000
+    : fallbackMs;
+  return clampSceneTime(sourceMs, durationMs);
+}
+
 export const LESSON_PLAYBACK_RATES = [0.75, 1, 1.25, 1.5] as const;
 
 export function getNextLessonPlaybackRate(currentRate: number): (typeof LESSON_PLAYBACK_RATES)[number] {

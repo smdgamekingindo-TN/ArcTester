@@ -16,13 +16,19 @@ describe("AdminCompletionTracker", () => {
     expect(screen.queryByText(/Estimated finish/)).not.toBeInTheDocument();
   });
 
-  it("filters work by milestone and status", () => {
+  it("filters roadmap tasks while keeping release-gate tasks pinned", () => {
     render(<AdminCompletionTracker />);
     fireEvent.change(screen.getByRole("combobox", { name: "Filter milestone" }), { target: { value: "Post-launch" } });
+
     expect(screen.getByText("Additional declarative primitives, transitions and deterministic cross-scene seeking")).toBeInTheDocument();
-    expect(screen.queryByText("Core student practice, question bank, exam, progress and admin workflows")).not.toBeInTheDocument();
+    // The release gate is intentionally rendered in a separate, always-visible section.
+    expect(screen.getByText("Core student practice, question bank, exam, progress and admin workflows")).toBeInTheDocument();
+
     fireEvent.change(screen.getByRole("combobox", { name: "Filter work items" }), { target: { value: "Not started" } });
     expect(screen.getByText("Additional declarative primitives, transitions and deterministic cross-scene seeking")).toBeInTheDocument();
-    expect(screen.queryByText("Waveform editing and robust audio-clock/timeline synchronization")).toBeInTheDocument();
+    expect(screen.getByText("Waveform editing and robust audio-clock/timeline synchronization")).toBeInTheDocument();
+    expect(screen.getByText("Complete and review one Stack or Queue vertical-slice lesson")).toBeInTheDocument();
+    // P-01 remains visible because it belongs to the pinned release-gate section.
+    expect(screen.getByText("Core student practice, question bank, exam, progress and admin workflows")).toBeInTheDocument();
   });
 });

@@ -79,6 +79,15 @@ export async function cacheLessonAudioAssets(
 
       const extension = asset.mimeType === "audio/mpeg" ? "mp3" : asset.mimeType === "audio/mp4" ? "m4a" : asset.mimeType === "audio/aac" ? "aac" : asset.mimeType === "audio/wav" ? "wav" : asset.mimeType === "audio/ogg" ? "ogg" : asset.mimeType === "audio/webm" ? "webm" : "bin";
       const uri = directory + safeSegment(lesson.id) + "-" + safeSegment(asset.sceneId) + "-" + asset.sha256.toLowerCase() + "." + extension;
+      const existing = await FileSystem.getInfoAsync(uri);
+      if (existing.exists && existing.size === bytes.byteLength) {
+        // Content-addressed files are immutable: reuse a complete prior download.
+        cached.push({ ...asset, localUri: uri });
+        continue;
+      }
+      if (existing.exists) await FileSystem.deleteAsync(uri, { idempotent: true });
+      // Track only files created by this attempt so rollback never deletes an older
+      // successful download that happens to use the same content hash.
       savedUris.push(uri);
       await FileSystem.writeAsStringAsync(uri, toBase64(bytes), { encoding: FileSystem.EncodingType.Base64 });
       cached.push({ ...asset, localUri: uri });

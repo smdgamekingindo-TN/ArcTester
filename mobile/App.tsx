@@ -461,7 +461,7 @@ export default function App() {
         .filter((uri): uri is string => typeof uri === "string") ?? [],
     );
     const lesson = await loadPublishedLessonFromNetwork(summary);
-    const audioAssets = await cacheLessonAudioAssets(lesson, API_URL, token);
+    const audioAssets = await cacheLessonAudioAssets(lesson, API_URL, token, accountId);
     const offlineLesson: PublishedLesson = lesson.package
       ? { ...lesson, package: { ...lesson.package, audioAssets } }
       : lesson;

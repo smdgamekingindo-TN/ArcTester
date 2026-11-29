@@ -193,7 +193,7 @@ describe("StudentWebLessonPlayer", () => {
       .mockResolvedValueOnce(narratedPayload as never);
     render(<StudentWebLessonPlayer />);
     fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));
-    fireEvent.click(screen.getByRole("button", { name: "▶ Play narration" }));
+    fireEvent.click(await screen.findByRole("button", { name: "▶ Play narration" }));
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
     await vi.waitFor(() => expect(revokeObjectURL).not.toHaveBeenCalled());
     fireEvent.click(await screen.findByRole("button", { name: "Stop audio" }));

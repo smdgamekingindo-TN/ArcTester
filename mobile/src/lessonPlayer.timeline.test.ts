@@ -9,6 +9,7 @@ const animatedScene: LessonScene = {
     { atMs: 1000, action: "reveal_item", targetIndex: 1 },
     { atMs: 2000, action: "highlight_item", targetIndex: 1, durationMs: 1000 },
     { atMs: 3000, action: "reveal_step", targetIndex: 0 },
+    { atMs: 4000, action: "highlight_step", targetIndex: 1, durationMs: 900 },
   ],
 };
 
@@ -19,6 +20,9 @@ describe("mobile scene animation timeline", () => {
     expect(getSceneAnimationState(animatedScene, 2500).highlightedItems.has(1)).toBe(true);
     expect(getSceneAnimationState(animatedScene, 3200).highlightedItems.has(1)).toBe(false);
     expect(getSceneAnimationState(animatedScene, 3000).visibleSteps.has(0)).toBe(true);
+    expect(getSceneAnimationState(animatedScene, 3999).highlightedSteps.has(1)).toBe(false);
+    expect(getSceneAnimationState(animatedScene, 4000).highlightedSteps.has(1)).toBe(true);
+    expect(getSceneAnimationState(animatedScene, 4900).highlightedSteps.has(1)).toBe(false);
   });
 
   it("uses easing curves and chains keyframes from the previous target", () => {
@@ -35,6 +39,7 @@ describe("mobile scene animation timeline", () => {
 
   it("renders all content in reduced motion and for legacy scenes", () => {
     expect(getSceneAnimationState(animatedScene, 0, true).visibleItems.size).toBe(2);
+    expect(getSceneAnimationState(animatedScene, 0, true).highlightedSteps.size).toBe(0);
     expect(getSceneAnimationState({ ...animatedScene, timeline: [] }, 0).visibleSteps.size).toBe(2);
   });
 });

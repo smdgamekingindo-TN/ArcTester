@@ -397,7 +397,8 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
             <View style={[styles.visualPanel, { backgroundColor: palette.primarySoft }]}>
               {scene.visual.steps.map((step, index) => {
                 const visible = animationState?.visibleSteps.has(index) ?? true;
-                return <Animated.View key={`${step}-${index}`} accessibilityElementsHidden={!visible} importantForAccessibility={visible ? "auto" : "no-hide-descendants"} style={[styles.stepRow, { backgroundColor: palette.surface, opacity: visible ? 1 : 0 }]}><Text style={[styles.stepNumber, { color: palette.primary }]}>{index + 1}</Text><Text style={[styles.stepText, { color: palette.text }]}>{step}</Text></Animated.View>;
+                const highlighted = animationState?.highlightedSteps.has(index) ?? false;
+                return <Animated.View key={`${step}-${index}`} accessibilityElementsHidden={!visible} importantForAccessibility={visible ? "auto" : "no-hide-descendants"} style={[styles.stepRow, { backgroundColor: palette.surface, opacity: visible ? 1 : 0, borderWidth: highlighted ? 2 : 0, borderColor: palette.primary }]}><Text style={[styles.stepNumber, { color: palette.primary }]}>{index + 1}</Text><Text style={[styles.stepText, { color: palette.text, fontWeight: highlighted ? "900" : "600" }]}>{step}</Text></Animated.View>;
               })}
             </View>
           ) : null}

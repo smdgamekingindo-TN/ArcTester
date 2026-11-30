@@ -40,6 +40,24 @@ describe("mobile scene animation timeline", () => {
 });
 
 
+describe("mobile diagram connection timeline actions", () => {
+  const connectionScene: LessonScene = {
+    sceneType: "diagram", title: "Connections", narration: "Follow the directed connection.", onScreenText: "", durationMs: 4000,
+    visual: { label: "", items: ["A", "B"], connections: [{ from: "A", to: "B", label: "" }], equation: "", steps: [] },
+    timeline: [
+      { atMs: 800, action: "reveal_connection", targetIndex: 0 },
+      { atMs: 1800, action: "highlight_connection", targetIndex: 0, durationMs: 1000 },
+    ],
+  };
+  it("reveals and highlights diagram connections on the shared scene clock", () => {
+    expect(getSceneAnimationState(connectionScene, 799).visibleConnections.has(0)).toBe(false);
+    expect(getSceneAnimationState(connectionScene, 800).visibleConnections.has(0)).toBe(true);
+    expect(getSceneAnimationState(connectionScene, 2000).highlightedConnections.has(0)).toBe(true);
+    expect(getSceneAnimationState(connectionScene, 2800).highlightedConnections.has(0)).toBe(false);
+  });
+});
+
+
 describe("lesson diagram shape morphing", () => {
   it("interpolates the target shape using the deterministic scene clock", () => {
     const scene: LessonScene = {

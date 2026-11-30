@@ -20,10 +20,10 @@ function cloneScene<T extends EditableLessonScene>(scene: T): T {
 }
 
 /** Add a useful editable scene immediately before the required final checkpoint. */
-export function addLessonScene<T extends EditableLessonScene>(scenes: T[], scene: T): T[] {
+export function addLessonScene<T extends EditableLessonScene>(scenes: T[], scene: EditableLessonScene): T[] {
   if (scenes.length >= MAX_LESSON_SCENES) throw new RangeError("A lesson can contain at most 24 scenes.");
   const next = [...scenes];
-  next.splice(Math.max(0, next.length - 1), 0, cloneScene(scene));
+  next.splice(Math.max(0, next.length - 1), 0, cloneScene(scene) as T);
   return next;
 }
 

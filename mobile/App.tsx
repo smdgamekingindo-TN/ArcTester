@@ -1898,10 +1898,10 @@ export default function App() {
         )}
 
         {busy && <ActivityIndicator style={{ marginTop: 16 }} />}
-        <Text style={[styles.footer, darkMode && { color: "#64748b" }]}>ArcTester · Your progress, {user && !test && (
+        <Text style={[styles.footer, darkMode && { color: "#64748b" }]}>ArcTester · Your progress, across devices</Text>
+      </ScrollView>
+      {user && !test && (
         <ArcDock activeTab={activeTab} onSelect={setActiveTab} darkMode={darkMode} reduceMotion={reduceMotion} />
-      )}chableOpacity>
-        </Animated.View>
       )}
       {profileSuccessVisible ? (
         <View style={styles.profileChangeOverlay}>

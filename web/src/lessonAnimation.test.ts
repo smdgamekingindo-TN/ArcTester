@@ -8,6 +8,7 @@ const scene: AnimatedScene = {
     { atMs: 1000, action: "reveal_item", targetIndex: 1 },
     { atMs: 2000, action: "highlight_item", targetIndex: 1, durationMs: 1200 },
     { atMs: 3000, action: "reveal_step", targetIndex: 0 },
+    { atMs: 4000, action: "highlight_step", targetIndex: 1, durationMs: 900 },
     { atMs: 5000, action: "emphasize_text", durationMs: 800 },
   ],
 };
@@ -18,6 +19,9 @@ describe("deterministic lesson scene timeline", () => {
     expect(getSceneAnimationState(scene, 1000).visibleItems.has(1)).toBe(true);
     expect(getSceneAnimationState(scene, 2999).visibleSteps.has(0)).toBe(false);
     expect(getSceneAnimationState(scene, 3000).visibleSteps.has(0)).toBe(true);
+    expect(getSceneAnimationState(scene, 3999).highlightedSteps.has(1)).toBe(false);
+    expect(getSceneAnimationState(scene, 4000).highlightedSteps.has(1)).toBe(true);
+    expect(getSceneAnimationState(scene, 4900).highlightedSteps.has(1)).toBe(false);
   });
 
   it("holds highlights and text emphasis only for their cue duration", () => {
@@ -31,6 +35,7 @@ describe("deterministic lesson scene timeline", () => {
     const state = getSceneAnimationState(scene, 0, true);
     expect(state.visibleItems.size).toBe(2);
     expect(state.visibleSteps.size).toBe(2);
+    expect(state.highlightedSteps.size).toBe(0);
     expect(state.highlightedItems.size).toBe(0);
     expect(state.emphasizeText).toBe(false);
   });

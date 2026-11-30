@@ -38,6 +38,12 @@ describe("lesson scene authoring operations", () => {
     expect(moveLessonScene(scenes, 0, -1)).toBe(scenes);
   });
 
+  it("duplicates the final checkpoint before the pinned final checkpoint", () => {
+    const duplicated = duplicateLessonScene(scenes, scenes.length - 1);
+    expect(duplicated[duplicated.length - 1].title).toBe("Review");
+    expect(duplicated[duplicated.length - 2].title).toBe("Review");
+  });
+
   it("refuses to remove the final checkpoint", () => {
     expect(() => removeLessonScene(scenes, 3)).toThrow(/final checkpoint/i);
   });

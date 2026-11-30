@@ -6,7 +6,7 @@ type PreviewScene = {
   durationMs: number;
   onScreenText?: string;
   timeline?: TimelineAction[];
-  visual?: { items?: string[]; steps?: string[]; equation?: string };
+  visual?: { items?: string[]; steps?: string[]; equation?: string; connections?: { from: string; to: string; label?: string }[] };
 };
 
 type TrackProperty = "move_item" | "scale_item" | "rotate_item" | "fade_item";
@@ -24,6 +24,7 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
   const duration = Math.max(1, Number(scene.durationMs) || 1);
   const items = useMemo(() => scene.visual?.items ?? [], [scene.visual?.items]);
   const steps = useMemo(() => scene.visual?.steps ?? [], [scene.visual?.steps]);
+  const connections = useMemo(() => scene.visual?.connections ?? [], [scene.visual?.connections]);
   const [timeMs, setTimeMs] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [selectedItem, setSelectedItem] = useState(0);
@@ -72,7 +73,7 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
   const animation = getSceneAnimationState({
     durationMs: duration,
     timeline: scene.timeline,
-    visual: { items, steps },
+    visual: { items, steps, connections },
   }, timeMs);
   const selectedMotion = animation.itemMotion[selectedItem];
   const currentTrackValue = selectedMotion
@@ -147,8 +148,9 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
         const motion = animation.itemMotion[index];
         return <button type="button" key={index} aria-pressed={selectedItem === index} aria-label={`Select object ${index + 1}: ${item}`} className={`lesson-animation-preview-item${animation.highlightedItems.has(index) ? " is-highlighted" : ""}${selectedItem === index ? " is-selected" : ""}`} style={{ opacity: animation.visibleItems.has(index) ? motion.opacity : 0, borderRadius: `${motion.borderRadius}px`, transform: `translate(${motion.x}px, ${motion.y}px) scale(${motion.scale}) rotate(${motion.rotationDeg}deg)` }} onClick={() => setSelectedItem(index)}>{item}</button>;
       })}</div>}
+      {connections.length > 0 && <ul className="lesson-animation-preview-connections">{connections.map((connection, index) => animation.visibleConnections.has(index) ? <li key={index} className={animation.highlightedConnections.has(index) ? "is-highlighted" : ""}>{connection.from} → {connection.to}{connection.label ? ` · ${connection.label}` : ""}</li> : null)}</ul>}
       {steps.length > 0 && <ol className="lesson-animation-preview-steps">{steps.map((step, index) => <li key={index} className={animation.visibleSteps.has(index) ? "is-visible" : ""}>{step}</li>)}</ol>}
-      {!scene.onScreenText && !scene.visual?.equation && !items.length && !steps.length && <p className="muted">Add on-screen text, diagram items, an equation, or steps to preview this scene.</p>}
+      {!scene.onScreenText && !scene.visual?.equation && !items.length && !steps.length && !connections.length && <p className="muted">Add on-screen text, diagram items, connections, an equation, or steps to preview this scene.</p>}
     </div>
     {items.length > 0 && <div className="lesson-animation-track-editor">
       <div className="lesson-animation-track-heading"><strong>Object tracks</strong><small>{items.length} selectable objects · {scene.timeline?.length ?? 0} keyframes/cues</small></div><div className="lesson-animation-multitrack" aria-label={`Scene ${sceneNumber} multi-track timeline`}>

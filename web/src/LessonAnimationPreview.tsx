@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getSceneAnimationState, type TimelineAction } from "./lessonAnimation";
+import { duplicateTimelineCue, moveTimelineCue, removeTimelineCue, sortTimelineCues, updateTimelineCue } from "./lessonTimelineEditor";
 import "./LessonAnimationPreview.css";
 
 type PreviewScene = {
@@ -110,32 +111,19 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
         ...(trackProperty === "rotate_item" ? { rotationDeg: numeric } : {}),
         ...(trackProperty === "fade_item" ? { opacity: Math.max(0, Math.min(1, numeric)) } : {}),
       };
-    onTimelineChange([...(scene.timeline ?? []), action].sort((a, b) => a.atMs - b.atMs));
+    onTimelineChange(sortTimelineCues([...(scene.timeline ?? []), action]));
   }
 
   function removeKeyframe(targetIndex: number) {
-    const timeline = scene.timeline ?? [];
-    onTimelineChange(timeline.filter((_, candidateIndex) => candidateIndex !== targetIndex));
+    onTimelineChange(removeTimelineCue(scene.timeline ?? [], targetIndex));
   }
 
   function moveKeyframeTime(targetIndex: number, nextTime: number) {
-    const timeline = scene.timeline ?? [];
-    if (!timeline[targetIndex]) return;
-    const updated = timeline.map((action, index) => index === targetIndex
-      ? { ...action, atMs: Math.max(0, Math.min(duration - 1, Math.round(nextTime))) }
-      : action);
-    onTimelineChange(updated.map((action, index) => ({ action, index }))
-      .sort((a, b) => a.action.atMs - b.action.atMs || a.index - b.index)
-      .map(entry => entry.action));
+    onTimelineChange(moveTimelineCue(scene.timeline ?? [], targetIndex, nextTime, duration));
   }
 
   function updateKeyframeSettings(targetIndex: number, patch: Partial<Pick<TimelineAction, "durationMs" | "easing">>) {
-    const timeline = scene.timeline ?? [];
-    if (!timeline[targetIndex]) return;
-    const updated = timeline.map((action, index) => index === targetIndex
-      ? { ...action, ...patch }
-      : action);
-    onTimelineChange(updated);
+    onTimelineChange(updateTimelineCue(scene.timeline ?? [], targetIndex, patch));
   }
 
   const propertyLabel = trackProperty === "camera_transform" ? `Camera ${cameraAxis === "scale" ? "zoom" : cameraAxis.toUpperCase()}`
@@ -204,7 +192,10 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
               </select>
             </label>
           </div>
-          <button type="button" className="button button-danger" aria-label={`Remove keyframe ${index + 1} for ${trackProperty === "camera_transform" ? "camera" : `object ${selectedItem + 1}`}`} onClick={() => removeKeyframe(timelineIndex)}>Remove</button>
+          <div className="lesson-animation-keyframe-actions">
+            <button type="button" className="button button-secondary" aria-label={`Duplicate keyframe ${index + 1} for ${trackProperty === "camera_transform" ? "camera" : `object ${selectedItem + 1}`}`} onClick={() => onTimelineChange(duplicateTimelineCue(scene.timeline ?? [], timelineIndex, duration))}>Duplicate</button>
+            <button type="button" className="button button-danger" aria-label={`Remove keyframe ${index + 1} for ${trackProperty === "camera_transform" ? "camera" : `object ${selectedItem + 1}`}`} onClick={() => removeKeyframe(timelineIndex)}>Remove</button>
+          </div>
         </div>)}
         {!((scene.timeline ?? []).some(action => trackProperty === "camera_transform" ? action.action === "camera_transform" : action.targetIndex === selectedItem && ["move_item","scale_item","rotate_item","fade_item"].includes(action.action))) && <small className="muted">No keyframes for this track yet.</small>}
       </div>

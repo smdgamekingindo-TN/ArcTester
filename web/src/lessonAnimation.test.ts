@@ -9,8 +9,8 @@ const scene: AnimatedScene = {
     { atMs: 2000, action: "highlight_item", targetIndex: 1, durationMs: 1200 },
     { atMs: 3000, action: "reveal_step", targetIndex: 0 },
     { atMs: 4000, action: "highlight_step", targetIndex: 1, durationMs: 900 },
-    { atMs: 6000, action: "pulse_item", targetIndex: 0, durationMs: 1200 },
     { atMs: 5000, action: "emphasize_text", durationMs: 800 },
+    { atMs: 6000, action: "pulse_item", targetIndex: 0, durationMs: 1200 },
   ],
 };
 

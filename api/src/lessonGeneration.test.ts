@@ -42,6 +42,21 @@ describe("static lesson content contracts", () => {
     expect(LessonSceneSchema.safeParse({ ...base, timeline: [{ atMs: 500, action: "move_item", targetIndex: 1, x: 10, easing: "bounce" }] }).success).toBe(false);
   });
 
+  it("validates connection reveal/highlight timeline targets", () => {
+    const scene = {
+      sceneType: "diagram", title: "Connections", narration: "Follow the directed connection between the nodes.", onScreenText: "", durationMs: 5000,
+      visual: { items: ["A", "B"], connections: [{ from: "A", to: "B", label: "next" }], equation: "", steps: [] },
+      timeline: [
+        { atMs: 500, action: "reveal_connection", targetIndex: 0 },
+        { atMs: 1800, action: "highlight_connection", targetIndex: 0, durationMs: 900 },
+      ],
+    };
+    expect(LessonSceneSchema.safeParse(scene).success).toBe(true);
+    expect(LessonSceneSchema.safeParse({ ...scene, timeline: [{ atMs: 500, action: "reveal_connection", targetIndex: 1 }] }).success).toBe(false);
+    expect(LessonSceneSchema.safeParse({ ...scene, timeline: [{ atMs: 500, action: "highlight_connection" }] }).success).toBe(false);
+    expect(LessonSceneSchema.safeParse({ ...scene, sceneType: "text_reveal" }).success).toBe(false);
+  });
+
   it("validates ordered timed captions and rejects overlaps or out-of-scene cues", () => {
     const scene = { sceneType: "title_card", title: "Captions", narration: "Follow the timed words on screen.", onScreenText: "", durationMs: 5000, visual: {}, captions: [
       { startMs: 0, endMs: 1800, text: "A pointer stores an address." },

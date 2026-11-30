@@ -14,7 +14,7 @@ export type TimelineDiagnosticCue = {
 export type TimelineDiagnosticScene = {
   sceneType: string;
   durationMs: number;
-  visual?: { items?: string[]; steps?: string[] };
+  visual?: { items?: string[]; steps?: string[]; connections?: { from: string; to: string; label?: string }[] };
   timeline?: TimelineDiagnosticCue[];
 };
 
@@ -23,8 +23,10 @@ export function diagnoseSceneTimeline(scene: TimelineDiagnosticScene): string[] 
   const timeline = scene.timeline ?? [];
   const items = scene.visual?.items ?? [];
   const steps = scene.visual?.steps ?? [];
+  const connections = scene.visual?.connections ?? [];
   const issues: string[] = [];
   const itemTargets = new Set(["reveal_item", "highlight_item", "move_item", "scale_item", "rotate_item", "fade_item", "morph_item"]);
+  const connectionTargets = new Set(["reveal_connection", "highlight_connection"]);
   const motionActions = new Set(["move_item", "scale_item", "rotate_item", "fade_item", "morph_item"]);
 
   for (let index = 0; index < timeline.length; index += 1) {
@@ -39,6 +41,13 @@ export function diagnoseSceneTimeline(scene: TimelineDiagnosticScene): string[] 
       issues.push(label + " has a duration outside the supported 100–10000 ms range.");
     } else if (Number.isFinite(cue.atMs) && cue.atMs + duration > scene.durationMs) {
       issues.push(label + " finishes after the scene ends.");
+    }
+
+    if (connectionTargets.has(cue.action)) {
+      if (cue.targetIndex === undefined || !Number.isInteger(cue.targetIndex) || cue.targetIndex < 0 || cue.targetIndex >= connections.length) {
+        issues.push(label + " targets a diagram connection that does not exist.");
+      }
+      if (scene.sceneType !== "diagram") issues.push(label + " uses a connection action outside a diagram scene.");
     }
 
     if (cue.action === "reveal_step") {

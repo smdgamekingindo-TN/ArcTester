@@ -2,6 +2,7 @@ import AdminStudentPicker from "./AdminStudentPicker";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AP_DIPLOMA_BRANCHES } from "./polytechnicCatalog";
 import { diagnoseSceneTimeline } from "./lessonTimelineDiagnostics";
+import type { MorphShape, TimelineAction } from "./lessonAnimation";
 import LessonAnimationPreview from "./LessonAnimationPreview";
 
 const API = (import.meta.env.VITE_API_URL || "https://arctester.onrender.com").replace(/\/+$/, "");
@@ -14,11 +15,6 @@ type DraftSummary = {
 };
 type DraftRecord = DraftSummary & {
   sourceTitle: string; sourceText: string; scriptJson: string; storyboardJson: string;
-};
-type MorphShape = "square" | "rounded" | "pill";
-type TimelineAction = {
-  atMs: number; action: "reveal_item" | "highlight_item" | "reveal_step" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item" | "morph_item";
-  targetIndex?: number; durationMs?: number; easing?: "linear" | "ease_in" | "ease_out" | "ease_in_out"; x?: number; y?: number; scale?: number; rotationDeg?: number; opacity?: number; shape?: MorphShape;
 };
 type LessonCaption = { startMs: number; endMs: number; text: string };
 type LessonInteraction = { type: "single_choice" | "multiple_choice" | "true_false" | "ordering" | "predict_next_state"; prompt: string; options: string[]; correctOptionIndices: number[]; explanation: string; hint?: string; allowRetry?: boolean; maxAttempts?: number; };
@@ -279,11 +275,15 @@ export default function AdminLessonStudio() {
     if (!scene) return;
     const targetCount = copiedTimelineAction.action === "reveal_step"
       ? scene.visual?.steps?.length ?? 0
-      : scene.visual?.items?.length ?? 0;
+      : copiedTimelineAction.action === "reveal_connection" || copiedTimelineAction.action === "highlight_connection"
+        ? scene.visual?.connections?.length ?? 0
+        : scene.visual?.items?.length ?? 0;
     if (copiedTimelineAction.targetIndex !== undefined && targetCount === 0) {
       setError(copiedTimelineAction.action === "reveal_step"
         ? "Add at least one step to this scene before pasting this cue."
-        : "Add at least one diagram item to this scene before pasting this cue.");
+        : copiedTimelineAction.action === "reveal_connection" || copiedTimelineAction.action === "highlight_connection"
+          ? "Add at least one diagram connection to this scene before pasting this cue."
+          : "Add at least one diagram item to this scene before pasting this cue.");
       return;
     }
     const pasted: TimelineAction = {
@@ -440,7 +440,7 @@ export default function AdminLessonStudio() {
               <div className="lesson-scene-top"><strong>Animation timeline</strong><small>{scene.timeline?.length ?? 0} cues</small></div>
               <div className="admin-two-col">
                 <label>Animation action<select aria-label={`Scene ${index + 1} animation action`} value={(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).action} onChange={e => updateTimelineDraft(index, { action: e.target.value as TimelineAction["action"] })}>
-                  <option value="reveal_item">Reveal diagram item</option><option value="highlight_item">Highlight diagram item</option><option value="reveal_step">Reveal step</option><option value="emphasize_text">Emphasize on-screen text</option><option value="move_item">Move diagram item</option><option value="scale_item">Scale diagram item</option><option value="rotate_item">Rotate diagram item</option><option value="fade_item">Fade diagram item</option><option value="morph_item">Morph diagram item shape</option>
+                  <option value="reveal_item">Reveal diagram item</option><option value="highlight_item">Highlight diagram item</option><option value="reveal_step">Reveal step</option><option value="reveal_connection">Reveal diagram connection</option><option value="highlight_connection">Highlight diagram connection</option><option value="emphasize_text">Emphasize on-screen text</option><option value="move_item">Move diagram item</option><option value="scale_item">Scale diagram item</option><option value="rotate_item">Rotate diagram item</option><option value="fade_item">Fade diagram item</option><option value="morph_item">Morph diagram item shape</option>
                 </select></label>
                 <label>Start time (ms)<input aria-label={`Scene ${index + 1} cue start`} type="number" min={0} max={Math.max(0, (scene.durationMs || 2500) - 1)} value={(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).atMs} onChange={e => updateTimelineDraft(index, { atMs: Number(e.target.value) })}/></label>
                 {(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).action !== "emphasize_text" && <label>Target index (0-based)<input aria-label={`Scene ${index + 1} cue target`} type="number" min={0} max={11} value={(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).targetIndex} onChange={e => updateTimelineDraft(index, { targetIndex: Number(e.target.value) })}/></label>}
@@ -451,7 +451,7 @@ export default function AdminLessonStudio() {
                 {(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).action === "morph_item" && <label>Target shape<select aria-label={`Scene ${index + 1} morph target shape`} value={(timelineDrafts[index] ?? DEFAULT_TIMELINE_DRAFT).shape} onChange={e => updateTimelineDraft(index, { shape: e.target.value as MorphShape })}><option value="square">Square</option><option value="rounded">Rounded</option><option value="pill">Pill</option></select></label>}
               </div>
               <button type="button" className="button button-secondary" aria-label={`Add Scene ${index + 1} animation cue`} disabled={busy || selectedStatus !== "DRAFT"} onClick={() => addTimelineAction(index)}>Add animation cue</button>
-              <button type="button" className="button button-secondary" aria-label={`Paste cue into Scene ${index + 1}`} disabled={busy || selectedStatus !== "DRAFT" || !copiedTimelineAction || (copiedTimelineAction.targetIndex !== undefined && (copiedTimelineAction.action === "reveal_step" ? !(scene.visual?.steps?.length) : !(scene.visual?.items?.length)))} onClick={() => pasteTimelineAction(index)}>Paste cue</button>
+              <button type="button" className="button button-secondary" aria-label={`Paste cue into Scene ${index + 1}`} disabled={busy || selectedStatus !== "DRAFT" || !copiedTimelineAction || (copiedTimelineAction.targetIndex !== undefined && (copiedTimelineAction.action === "reveal_step" ? !(scene.visual?.steps?.length) : copiedTimelineAction.action === "reveal_connection" || copiedTimelineAction.action === "highlight_connection" ? !(scene.visual?.connections?.length) : !(scene.visual?.items?.length)))} onClick={() => pasteTimelineAction(index)}>Paste cue</button>
               {scene.timeline?.length ? <ol className="lesson-timeline-list">{scene.timeline.map((action, actionIndex) => <li key={actionIndex} className="lesson-timeline-cue">
                 <strong>Cue {actionIndex + 1} · {action.action}</strong>
                 <div className="lesson-timeline-cue-fields">

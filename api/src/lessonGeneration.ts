@@ -28,8 +28,8 @@ const VisualSchema = z.object({
 
 const SceneTimelineActionSchema = z.object({
   atMs: z.number().int().min(0).max(45000),
-  action: z.enum(["reveal_item", "highlight_item", "reveal_step", "emphasize_text", "move_item", "scale_item", "rotate_item", "fade_item", "morph_item"]),
-  targetIndex: z.number().int().min(0).max(11).optional(),
+  action: z.enum(["reveal_item", "highlight_item", "reveal_step", "reveal_connection", "highlight_connection", "emphasize_text", "move_item", "scale_item", "rotate_item", "fade_item", "morph_item"]),
+  targetIndex: z.number().int().min(0).max(15).optional(),
   durationMs: z.number().int().min(100).max(10000).default(600),
   easing: z.enum(["linear", "ease_in", "ease_out", "ease_in_out"]).default("linear"),
   x: z.number().min(-500).max(500).optional(),
@@ -39,7 +39,7 @@ const SceneTimelineActionSchema = z.object({
   opacity: z.number().min(0).max(1).optional(),
   shape: z.enum(["square", "rounded", "pill"]).optional(),
 }).strict().superRefine((action, ctx) => {
-  const needsTarget = ["reveal_item", "highlight_item", "reveal_step", "move_item", "scale_item", "rotate_item", "fade_item", "morph_item"].includes(action.action);
+  const needsTarget = ["reveal_item", "highlight_item", "reveal_step", "reveal_connection", "highlight_connection", "move_item", "scale_item", "rotate_item", "fade_item", "morph_item"].includes(action.action);
   if (needsTarget && action.targetIndex === undefined) {
     ctx.addIssue({ code: "custom", message: "This timeline action requires a target index.", path: ["targetIndex"] });
   }
@@ -102,6 +102,12 @@ export const LessonSceneSchema = z.object({
     }
     if (action.action === "reveal_step" && (action.targetIndex ?? -1) >= scene.visual.steps.length) {
       ctx.addIssue({ code: "custom", message: "Timeline step actions must target an existing step.", path: ["timeline", actionIndex, "targetIndex"] });
+    }
+    if (["reveal_connection", "highlight_connection"].includes(action.action) && (action.targetIndex ?? -1) >= scene.visual.connections.length) {
+      ctx.addIssue({ code: "custom", message: "Timeline connection actions must target an existing diagram connection.", path: ["timeline", actionIndex, "targetIndex"] });
+    }
+    if (["reveal_connection", "highlight_connection"].includes(action.action) && scene.sceneType !== "diagram") {
+      ctx.addIssue({ code: "custom", message: "Connection actions are supported only by diagram scenes.", path: ["timeline", actionIndex, "action"] });
     }
   });
   if (scene.interaction && scene.sceneType !== "checkpoint") {

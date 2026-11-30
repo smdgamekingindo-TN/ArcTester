@@ -96,6 +96,29 @@ describe("declarative shape morphing", () => {
 });
 
 
+describe("diagram connection timeline actions", () => {
+  const connectionScene: AnimatedScene = {
+    durationMs: 4000,
+    visual: { items: ["A", "B"], steps: [], connections: [{ from: "A", to: "B" }] },
+    timeline: [
+      { atMs: 800, action: "reveal_connection", targetIndex: 0 },
+      { atMs: 1800, action: "highlight_connection", targetIndex: 0, durationMs: 1000 },
+    ],
+  };
+  it("hides, reveals and temporarily highlights connections at exact cue times", () => {
+    expect(getSceneAnimationState(connectionScene, 799).visibleConnections.has(0)).toBe(false);
+    expect(getSceneAnimationState(connectionScene, 800).visibleConnections.has(0)).toBe(true);
+    expect(getSceneAnimationState(connectionScene, 2000).highlightedConnections.has(0)).toBe(true);
+    expect(getSceneAnimationState(connectionScene, 2800).highlightedConnections.has(0)).toBe(false);
+  });
+  it("keeps all connections visible when reduced motion is enabled", () => {
+    const state = getSceneAnimationState(connectionScene, 0, true);
+    expect(state.visibleConnections.has(0)).toBe(true);
+    expect(state.highlightedConnections.size).toBe(0);
+  });
+});
+
+
 describe("lesson-wide timeline seeking", () => {
   const scenes = [{ durationMs: 2500 }, { durationMs: 4000 }, { durationMs: 1500 }];
   it("maps timestamps to the correct scene and local clock", () => {

@@ -6,7 +6,7 @@ import { getDriveAccessToken } from "./googleDriveStorage.js";
 
 const DRIVE_API = "https://www.googleapis.com/drive/v3";
 const WORKSPACE_NAME = "ArcTester Admin Files";
-type DriveFile = { id: string; name: string; mimeType: string; size?: string; modifiedTime?: string; parents?: string[]; webViewLink?: string };
+type DriveFile = { id: string; name: string; mimeType: string; size?: string; modifiedTime?: string; parents?: string[]; webViewLink?: string; trashed?: boolean };
 async function driveJson<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(DRIVE_API + path, { ...init, headers: { authorization: "Bearer " + token, accept: "application/json", ...init.headers } });
   const body = await response.json().catch(() => ({}));

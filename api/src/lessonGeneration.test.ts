@@ -38,6 +38,22 @@ describe("static lesson content contracts", () => {
     }).success).toBe(true);
   });
 
+  it("rejects overlapping cues for the same animated property but allows independent properties", () => {
+    const scene = {
+      sceneType: "diagram", title: "Overlapping motion", narration: "Watch the node move and resize independently.", onScreenText: "", durationMs: 6000,
+      visual: { label: "", items: ["A", "B"], connections: [], equation: "", steps: [] },
+      timeline: [
+        { atMs: 500, action: "move_item", targetIndex: 1, x: 100, durationMs: 1200 },
+        { atMs: 1000, action: "move_item", targetIndex: 1, x: 200, durationMs: 600 },
+      ],
+    };
+    expect(LessonSceneSchema.safeParse(scene).success).toBe(false);
+    expect(LessonSceneSchema.safeParse({ ...scene, timeline: [
+      { atMs: 500, action: "move_item", targetIndex: 1, x: 100, durationMs: 1200 },
+      { atMs: 1000, action: "move_item", targetIndex: 1, y: 80, durationMs: 600 },
+    ] }).success).toBe(true);
+  });
+
   it("validates diagram motion actions and rejects missing motion values", () => {
     const base = {
       sceneType: "diagram",

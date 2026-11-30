@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { request, API } from "./apiClient";
-import { getSceneAnimationState } from "./lessonAnimation";
+import { getLessonPositionAtTime, getSceneAnimationState } from "./lessonAnimation";
 
 type TimelineAction = {
   atMs: number;
@@ -202,6 +202,20 @@ export default function StudentWebLessonPlayer() {
     if (next >= active.storyboard.scenes.length) { close(); return; }
     setSceneIndex(Math.max(0, Math.min(next, active.storyboard.scenes.length - 1)));
   };
+  const seekLesson = (timeMs: number) => {
+    if (!active) return;
+    const position = getLessonPositionAtTime(active.storyboard.scenes, timeMs);
+    narrationRequestRef.current += 1;
+    audio?.pause();
+    setAudio(null);
+    setAudioBusy(false);
+    setAnimationPlaying(false);
+    setAudioError("");
+    animationBaseRef.current = position.sceneTimeMs;
+    setTimelineMs(position.sceneTimeMs);
+    setSceneIndex(position.sceneIndex);
+  };
+
   const playNarration = async () => {
     if (!active || !scene) return;
     const requestId = ++narrationRequestRef.current;
@@ -325,6 +339,10 @@ export default function StudentWebLessonPlayer() {
         <div><p className="eyebrow">{active.subject} · {active.topic}</p><h1>{active.title}</h1></div>
         <span className="pill">Scene {sceneIndex + 1} / {active.storyboard.scenes.length}</span>
       </header>
+      <label className="web-lesson-seek-control">Jump to any point in this lesson
+        <input type="range" aria-label="Seek lesson timeline" min={0} max={Math.max(1, duration)} step={100} value={Math.min(duration, elapsed + timelineMs)} onChange={(event) => seekLesson(Number(event.target.value))} />
+        <span className="muted">{Math.floor((elapsed + timelineMs) / 60000)}:{String(Math.floor((elapsed + timelineMs) / 1000) % 60).padStart(2, "0")} / {Math.floor(duration / 60000)}:{String(Math.floor(duration / 1000) % 60).padStart(2, "0")}</span>
+      </label>
       <div className="web-lesson-progress" role="progressbar" aria-label="Lesson timeline progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: progress + "%" }} /></div>
       <section className="panel web-lesson-scene" aria-live="polite">
         <div className="web-lesson-scene-meta"><span className="pill">{scene.sceneType.replace(/_/g, " ")}</span><span className="muted">{Math.ceil(scene.durationMs / 1000)} sec</span></div>

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Animated, BackHandler, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Animated, BackHandler, Pressable, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 type StudentTab = "home" | "practice" | "exams" | "learn" | "profile" | "settings" | "security";
@@ -86,7 +86,7 @@ export default function ArcDock({ activeTab, onSelect, darkMode, reduceMotion }:
   };
 
   const renderButton = (
-    item: { id: StudentTab | "account"; label: string; icon: keyof typeof MaterialCommunityIcons.glyphMap; position: object },
+    item: { id: StudentTab | "account"; label: string; icon: keyof typeof MaterialCommunityIcons.glyphMap; position: StyleProp<ViewStyle> },
     selected: boolean,
     onPress: () => void,
     compact = false,

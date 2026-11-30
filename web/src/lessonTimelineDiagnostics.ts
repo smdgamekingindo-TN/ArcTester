@@ -1,19 +1,78 @@
-export type TimelineDiagnosticScene = { sceneType: string; durationMs: number; visual?: { items?: string[]; steps?: string[] }; timeline?: Array<{ atMs: number; action: string; targetIndex?: number; durationMs?: number }> };
+export type TimelineDiagnosticCue = {
+  atMs: number;
+  action: string;
+  targetIndex?: number;
+  durationMs?: number;
+  x?: number;
+  y?: number;
+  scale?: number;
+  rotationDeg?: number;
+  opacity?: number;
+  shape?: string;
+};
+
+export type TimelineDiagnosticScene = {
+  sceneType: string;
+  durationMs: number;
+  visual?: { items?: string[]; steps?: string[] };
+  timeline?: TimelineDiagnosticCue[];
+};
 
 /** Reports authoring-time timeline problems without changing the lesson package. */
 export function diagnoseSceneTimeline(scene: TimelineDiagnosticScene): string[] {
-  const timeline = scene.timeline ?? []; const items = scene.visual?.items ?? []; const steps = scene.visual?.steps ?? []; const issues: string[] = [];
+  const timeline = scene.timeline ?? [];
+  const items = scene.visual?.items ?? [];
+  const steps = scene.visual?.steps ?? [];
+  const issues: string[] = [];
+  const itemTargets = new Set(["reveal_item", "highlight_item", "move_item", "scale_item", "rotate_item", "fade_item", "morph_item"]);
+  const motionActions = new Set(["move_item", "scale_item", "rotate_item", "fade_item", "morph_item"]);
+
   for (let index = 0; index < timeline.length; index += 1) {
-    const cue = timeline[index]; const label = "Cue " + (index + 1);
-    if (cue.atMs < 0 || cue.atMs >= scene.durationMs) issues.push(label + " starts outside the scene duration.");
-    if (cue.atMs + (cue.durationMs ?? 600) > scene.durationMs) issues.push(label + " finishes after the scene ends.");
-    if (cue.action === "reveal_step" && (cue.targetIndex === undefined || cue.targetIndex < 0 || cue.targetIndex >= steps.length)) issues.push(label + " targets a step that does not exist.");
-    else if (["reveal_item", "highlight_item", "move_item", "scale_item", "rotate_item", "fade_item"].includes(cue.action)) {
-      if (cue.targetIndex === undefined || cue.targetIndex < 0 || cue.targetIndex >= items.length) issues.push(label + " targets a diagram item that does not exist.");
-      if (["move_item", "scale_item", "rotate_item", "fade_item"].includes(cue.action) && scene.sceneType !== "diagram") issues.push(label + " uses item motion outside a diagram scene.");
+    const cue = timeline[index];
+    const label = "Cue " + (index + 1);
+    const duration = cue.durationMs ?? 600;
+
+    if (!Number.isFinite(cue.atMs) || cue.atMs < 0 || cue.atMs >= scene.durationMs) {
+      issues.push(label + " starts outside the scene duration.");
     }
+    if (!Number.isFinite(duration) || duration < 100 || duration > 10000) {
+      issues.push(label + " has a duration outside the supported 100–10000 ms range.");
+    } else if (Number.isFinite(cue.atMs) && cue.atMs + duration > scene.durationMs) {
+      issues.push(label + " finishes after the scene ends.");
+    }
+
+    if (cue.action === "reveal_step") {
+      if (cue.targetIndex === undefined || !Number.isInteger(cue.targetIndex) || cue.targetIndex < 0 || cue.targetIndex >= steps.length) {
+        issues.push(label + " targets a step that does not exist.");
+      }
+    } else if (itemTargets.has(cue.action)) {
+      if (cue.targetIndex === undefined || !Number.isInteger(cue.targetIndex) || cue.targetIndex < 0 || cue.targetIndex >= items.length) {
+        issues.push(label + " targets a diagram item that does not exist.");
+      }
+      if (motionActions.has(cue.action) && scene.sceneType !== "diagram") {
+        issues.push(label + " uses item motion outside a diagram scene.");
+      }
+    }
+
+    if (cue.action === "move_item" && cue.x === undefined && cue.y === undefined) {
+      issues.push(label + " needs an X or Y offset.");
+    }
+    if (cue.action === "scale_item" && cue.scale === undefined) issues.push(label + " needs a scale value.");
+    if (cue.action === "rotate_item" && cue.rotationDeg === undefined) issues.push(label + " needs a rotation value.");
+    if (cue.action === "fade_item" && cue.opacity === undefined) issues.push(label + " needs an opacity value.");
+    if (cue.action === "morph_item" && !["square", "rounded", "pill"].includes(cue.shape ?? "")) {
+      issues.push(label + " needs a supported target shape.");
+    }
+
+    if (cue.x !== undefined && (!Number.isFinite(cue.x) || cue.x < -500 || cue.x > 500)) issues.push(label + " has an X offset outside the supported range.");
+    if (cue.y !== undefined && (!Number.isFinite(cue.y) || cue.y < -500 || cue.y > 500)) issues.push(label + " has a Y offset outside the supported range.");
+    if (cue.scale !== undefined && (!Number.isFinite(cue.scale) || cue.scale < 0.1 || cue.scale > 4)) issues.push(label + " has a scale outside the supported 0.1–4 range.");
+    if (cue.rotationDeg !== undefined && (!Number.isFinite(cue.rotationDeg) || cue.rotationDeg < -360 || cue.rotationDeg > 360)) issues.push(label + " has a rotation outside the supported range.");
+    if (cue.opacity !== undefined && (!Number.isFinite(cue.opacity) || cue.opacity < 0 || cue.opacity > 1)) issues.push(label + " has an opacity outside the supported 0–1 range.");
+
     if (index > 0 && cue.atMs < timeline[index - 1].atMs) issues.push("Animation cues are not ordered by start time.");
     if (index > 0 && cue.atMs === timeline[index - 1].atMs) issues.push("Two animation cues share the same start time; verify their intended order.");
   }
+
   return [...new Set(issues)];
 }

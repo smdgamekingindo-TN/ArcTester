@@ -4,7 +4,7 @@ import { getLessonPositionRespectingCheckpoints, getSceneAnimationState } from "
 
 type TimelineAction = {
   atMs: number;
-  action: "reveal_item" | "highlight_item" | "reveal_step" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item" | "morph_item";
+  action: "reveal_item" | "highlight_item" | "reveal_step" | "reveal_connection" | "highlight_connection" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item" | "morph_item";
   targetIndex?: number;
   durationMs?: number;
   easing?: "linear" | "ease_in" | "ease_out" | "ease_in_out";
@@ -366,7 +366,11 @@ export default function StudentWebLessonPlayer() {
             const transform = `translate(${motion?.x ?? 0}px, ${motion?.y ?? 0}px) scale(${motion?.scale ?? 1}) rotate(${motion?.rotationDeg ?? 0}deg)`;
             return <div className={`web-lesson-diagram-item${visible ? "" : " is-hidden"}${highlighted ? " is-highlighted" : ""}`} key={item} aria-hidden={!visible || visualOpacity < 0.05} style={{ opacity: visualOpacity, transform, borderRadius: `${motion?.borderRadius ?? 12}px` }}><span>{index + 1}</span><strong>{item}</strong></div>;
           })}
-          {scene.visual.connections.length ? <ul>{scene.visual.connections.map((connection, index) => <li key={index}>{connection.from} <span aria-hidden="true">→</span> {connection.to}{connection.label ? <small> · {connection.label}</small> : null}</li>)}</ul> : null}
+          {scene.visual.connections.length ? <ul>{scene.visual.connections.map((connection, index) => {
+            const visible = animationState?.visibleConnections.has(index) ?? true;
+            const highlighted = animationState?.highlightedConnections.has(index) ?? false;
+            return <li className={visible ? (highlighted ? "is-highlighted" : "") : "is-hidden"} aria-hidden={!visible} key={index}>{connection.from} <span aria-hidden="true">→</span> {connection.to}{connection.label ? <small> · {connection.label}</small> : null}</li>;
+          })}</ul> : null}
         </div> : null}
         {scene.sceneType === "equation" && scene.visual.equation ? <div className="web-lesson-equation">{scene.visual.equation}</div> : null}
         {scene.sceneType === "step_sequence" && scene.visual.steps.length ? <ol className="web-lesson-steps">{scene.visual.steps.map((step, index) => {

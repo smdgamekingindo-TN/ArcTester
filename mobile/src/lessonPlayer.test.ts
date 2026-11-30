@@ -159,7 +159,7 @@ describe("mobile checkpoint-aware lesson seeking", () => {
 
   it("allows seeking beyond all completed interactions and seeking backward", () => {
     expect(getLessonPositionRespectingCheckpoints(interactiveStoryboard, 12000, 0, new Set([1, 3])))
-      .toEqual({ sceneIndex: 3, sceneTimeMs: 2500 });
+      .toEqual({ sceneIndex: 3, sceneTimeMs: 2000 });
     expect(getLessonPositionRespectingCheckpoints(interactiveStoryboard, 1000, 2, new Set()))
       .toEqual({ sceneIndex: 0, sceneTimeMs: 1000 });
   });

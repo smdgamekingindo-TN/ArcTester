@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getLessonPositionAtTime, getSceneAnimationState, type AnimatedScene } from "./lessonAnimation";
+import { getLessonPositionAtTime, getLessonPositionRespectingCheckpoints, getSceneAnimationState, type AnimatedScene } from "./lessonAnimation";
 
 const scene: AnimatedScene = {
   durationMs: 8000,
@@ -114,5 +114,30 @@ describe("lesson-wide timeline seeking", () => {
     expect(getLessonPositionAtTime([], 100)).toEqual({ sceneIndex: 0, sceneTimeMs: 0 });
     expect(getLessonPositionAtTime([{ durationMs: 0 }, { durationMs: 100 }], 0)).toEqual({ sceneIndex: 1, sceneTimeMs: 0 });
     expect(getLessonPositionAtTime([{ durationMs: -10 }, { durationMs: 0 }], 10)).toEqual({ sceneIndex: 1, sceneTimeMs: 0 });
+  });
+});
+
+
+describe("checkpoint-aware lesson seeking", () => {
+  const scenes = [
+    { durationMs: 2000 },
+    { durationMs: 3000, interaction: { type: "single_choice" } },
+    { durationMs: 2500 },
+    { durationMs: 1500, interaction: { type: "multiple_choice" } },
+  ];
+  it("stops at the first unanswered checkpoint when seeking forward", () => {
+    expect(getLessonPositionRespectingCheckpoints(scenes, 7000, 0, new Set())).toEqual({ sceneIndex: 1, sceneTimeMs: 0 });
+    expect(getLessonPositionRespectingCheckpoints(scenes, 9000, 1, new Set())).toEqual({ sceneIndex: 1, sceneTimeMs: 0 });
+  });
+  it("allows seeking after each crossed checkpoint is completed", () => {
+    expect(getLessonPositionRespectingCheckpoints(scenes, 7000, 0, new Set([1]))).toEqual({ sceneIndex: 2, sceneTimeMs: 2000 });
+    expect(getLessonPositionRespectingCheckpoints(scenes, 9000, 1, new Set([1, 3]))).toEqual({ sceneIndex: 3, sceneTimeMs: 1500 });
+  });
+  it("allows backward and same-scene seeking without checkpoint gating", () => {
+    expect(getLessonPositionRespectingCheckpoints(scenes, 1000, 2, new Set())).toEqual({ sceneIndex: 0, sceneTimeMs: 1000 });
+    expect(getLessonPositionRespectingCheckpoints(scenes, 3500, 1, new Set())).toEqual({ sceneIndex: 1, sceneTimeMs: 1500 });
+  });
+  it("does not treat non-interactive scenes as checkpoint barriers", () => {
+    expect(getLessonPositionRespectingCheckpoints([{ durationMs: 1000 }, { durationMs: 1000 }], 1500, 0, new Set())).toEqual({ sceneIndex: 1, sceneTimeMs: 500 });
   });
 });

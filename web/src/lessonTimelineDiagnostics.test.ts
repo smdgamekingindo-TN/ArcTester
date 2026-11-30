@@ -66,6 +66,26 @@ describe("diagnoseSceneTimeline", () => {
     ]);
   });
 
+
+  it("reports properties that are not supported by the selected action", () => {
+    expect(diagnoseSceneTimeline({ sceneType: "diagram", durationMs: 5000, visual: { items: ["A"], steps: [] }, timeline: [
+      { atMs: 500, action: "reveal_item", targetIndex: 0, x: 20 },
+      { atMs: 1200, action: "move_item", targetIndex: 0, x: 40, opacity: 0.5 },
+      { atMs: 2000, action: "pulse_item", targetIndex: 0, scale: 1.5 },
+    ] })).toEqual([
+      "Cue 1 uses x which is not supported by reveal_item.",
+      "Cue 2 uses opacity which is not supported by move_item.",
+      "Cue 3 uses scale which is not supported by pulse_item.",
+    ]);
+  });
+
+  it("allows the properties supported by camera and morph actions", () => {
+    expect(diagnoseSceneTimeline({ sceneType: "diagram", durationMs: 5000, visual: { items: ["A"], steps: [] }, timeline: [
+      { atMs: 500, action: "camera_transform", x: 20, y: -10, scale: 1.5 },
+      { atMs: 1800, action: "morph_item", targetIndex: 0, shape: "pill" },
+    ] })).toEqual([]);
+  });
+
   it("reports unsupported cue durations", () => {
     expect(diagnoseSceneTimeline({ sceneType: "diagram", durationMs: 5000, visual: { items: ["A"], steps: [] }, timeline: [{ atMs: 100, action: "highlight_item", targetIndex: 0, durationMs: 0 }] })).toEqual(["Cue 1 has a duration outside the supported 100–10000 ms range."]);
   });

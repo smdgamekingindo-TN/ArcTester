@@ -51,6 +51,7 @@ export function diagnoseSceneTimeline(scene: TimelineDiagnosticScene): string[] 
     }
 
     if (cue.action === "reveal_step" || cue.action === "highlight_step") {
+      if (cue.action === "highlight_step" && scene.sceneType !== "step_sequence") issues.push(label + " uses a step highlight outside a step-sequence scene.");
       if (cue.targetIndex === undefined || !Number.isInteger(cue.targetIndex) || cue.targetIndex < 0 || cue.targetIndex >= steps.length) {
         issues.push(label + " targets a step that does not exist.");
       }

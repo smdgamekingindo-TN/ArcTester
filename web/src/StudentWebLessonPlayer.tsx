@@ -74,6 +74,7 @@ export default function StudentWebLessonPlayer() {
   const [interactionAttempts, setInteractionAttempts] = useState(0);
   const [interactionFeedback, setInteractionFeedback] = useState<{ correct: boolean; canRetry: boolean; hint: string; explanation: string } | null>(null);
   const animationBaseRef = useRef(0);
+  const pendingSeekTimeRef = useRef<number | null>(null);
   const [subjectFilter, setSubjectFilter] = useState("all");
   const [query, setQuery] = useState("");
   const audioUrlRef = useRef<string | null>(null);
@@ -115,8 +116,10 @@ export default function StudentWebLessonPlayer() {
   }, []);
 
   useEffect(() => {
-    setTimelineMs(0);
-    animationBaseRef.current = 0;
+    const initialTime = pendingSeekTimeRef.current ?? 0;
+    pendingSeekTimeRef.current = null;
+    setTimelineMs(initialTime);
+    animationBaseRef.current = initialTime;
     setAnimationPlaying(false);
     setInteractionSelection([]);
     setInteractionAttempts(0);
@@ -211,6 +214,7 @@ export default function StudentWebLessonPlayer() {
     setAudioBusy(false);
     setAnimationPlaying(false);
     setAudioError("");
+    pendingSeekTimeRef.current = position.sceneTimeMs;
     animationBaseRef.current = position.sceneTimeMs;
     setTimelineMs(position.sceneTimeMs);
     setSceneIndex(position.sceneIndex);

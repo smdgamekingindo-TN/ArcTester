@@ -90,5 +90,29 @@ export function diagnoseSceneTimeline(scene: TimelineDiagnosticScene): string[] 
     if (index > 0 && cue.atMs === timeline[index - 1].atMs) issues.push("Two animation cues share the same start time; verify their intended order.");
   }
 
+  const animatedProperties: Record<string, string[]> = {
+    move_item: ["x", "y"], scale_item: ["scale"], rotate_item: ["rotationDeg"],
+    fade_item: ["opacity"], morph_item: ["shape"], pulse_item: ["pulse"],
+    camera_transform: ["x", "y", "scale"],
+  };
+  for (let currentIndex = 0; currentIndex < timeline.length; currentIndex += 1) {
+    const current = timeline[currentIndex];
+    const properties = animatedProperties[current.action] ?? [];
+    for (let previousIndex = 0; previousIndex < currentIndex; previousIndex += 1) {
+      const previous = timeline[previousIndex];
+      if (previous.action !== current.action || previous.targetIndex !== current.targetIndex) continue;
+      const shared = properties.filter((property) =>
+        property === "pulse" || (property === "shape"
+          ? previous.shape !== undefined && current.shape !== undefined
+          : typeof previous[property as keyof TimelineDiagnosticCue] === "number" && typeof current[property as keyof TimelineDiagnosticCue] === "number"),
+      );
+      if (shared.length === 0) continue;
+      if (current.atMs < previous.atMs + (previous.durationMs ?? 600) && previous.atMs < current.atMs + (current.durationMs ?? 600)) {
+        issues.push("Cue " + (currentIndex + 1) + " overlaps another cue for the same animated property.");
+        break;
+      }
+    }
+  }
+
   return [...new Set(issues)];
 }

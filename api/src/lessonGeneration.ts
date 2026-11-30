@@ -125,6 +125,29 @@ export const LessonSceneSchema = z.object({
       ctx.addIssue({ code: "custom", message: "Connection actions are supported only by diagram scenes.", path: ["timeline", actionIndex, "action"] });
     }
   });
+  const animatedProperties: Record<string, string[]> = {
+    move_item: ["x", "y"], scale_item: ["scale"], rotate_item: ["rotationDeg"],
+    fade_item: ["opacity"], morph_item: ["shape"], pulse_item: ["pulse"],
+    camera_transform: ["x", "y", "scale"],
+  };
+  for (let currentIndex = 0; currentIndex < scene.timeline.length; currentIndex += 1) {
+    const current = scene.timeline[currentIndex];
+    const properties = animatedProperties[current.action] ?? [];
+    for (let previousIndex = 0; previousIndex < currentIndex; previousIndex += 1) {
+      const previous = scene.timeline[previousIndex];
+      if (previous.action !== current.action || previous.targetIndex !== current.targetIndex) continue;
+      const shared = properties.filter((property) =>
+        property === "pulse" || (property === "shape"
+          ? previous.shape !== undefined && current.shape !== undefined
+          : typeof previous[property as keyof typeof previous] === "number" && typeof current[property as keyof typeof current] === "number"),
+      );
+      if (shared.length === 0) continue;
+      if (current.atMs < previous.atMs + previous.durationMs && previous.atMs < current.atMs + current.durationMs) {
+        ctx.addIssue({ code: "custom", message: "Animation cues for the same target and property must not overlap.", path: ["timeline", currentIndex] });
+        break;
+      }
+    }
+  }
   if (scene.interaction && scene.sceneType !== "checkpoint") {
     ctx.addIssue({ code: "custom", message: "Interactive questions are supported only in checkpoint scenes.", path: ["interaction"] });
   }

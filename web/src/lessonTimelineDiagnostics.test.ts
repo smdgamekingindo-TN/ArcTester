@@ -21,6 +21,18 @@ describe("diagnoseSceneTimeline", () => {
     expect(diagnoseSceneTimeline({ sceneType: "diagram", durationMs: 5000, visual: { items: ["A"], steps: [] }, timeline: [{ atMs: 700, action: "pulse_item", targetIndex: 1 }] })).toEqual(["Cue 1 targets a diagram item that does not exist."]);
   });
 
+  it("reports overlapping motion cues for the same property but permits independent properties", () => {
+    const scene = { sceneType: "diagram", durationMs: 5000, visual: { items: ["A", "B"], steps: [] }, timeline: [
+      { atMs: 500, action: "move_item", targetIndex: 1, x: 100, durationMs: 1200 },
+      { atMs: 1000, action: "move_item", targetIndex: 1, x: 200, durationMs: 600 },
+    ] };
+    expect(diagnoseSceneTimeline(scene)).toEqual(["Cue 2 overlaps another cue for the same animated property."]);
+    expect(diagnoseSceneTimeline({ ...scene, timeline: [
+      { atMs: 500, action: "move_item", targetIndex: 1, x: 100, durationMs: 1200 },
+      { atMs: 1000, action: "move_item", targetIndex: 1, y: 80, durationMs: 600 },
+    ] })).toEqual([]);
+  });
+
   it("accepts a valid ordered timeline", () => {
     expect(diagnoseSceneTimeline({ sceneType: "step_sequence", durationMs: 5000, visual: { items: [], steps: ["One", "Two"] }, timeline: [{ atMs: 500, durationMs: 600, action: "reveal_step", targetIndex: 0 }] })).toEqual([]);
   });

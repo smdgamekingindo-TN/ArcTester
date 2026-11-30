@@ -1,0 +1,37 @@
+export type LessonAudioCaption = { startMs: number; endMs: number; text: string };
+export type WaveformPeak = { min: number; max: number };
+
+export function buildWaveformPeaks(channels: Float32Array[], bucketCount = 96): WaveformPeak[] {
+  if (!Number.isInteger(bucketCount) || bucketCount < 1 || channels.length === 0) return [];
+  const sampleCount = Math.max(0, ...channels.map((channel) => channel.length));
+  if (sampleCount === 0) return Array.from({ length: bucketCount }, () => ({ min: 0, max: 0 }));
+  return Array.from({ length: bucketCount }, (_, bucket) => {
+    const start = Math.floor(bucket * sampleCount / bucketCount);
+    const end = Math.max(start + 1, Math.floor((bucket + 1) * sampleCount / bucketCount));
+    let min = 0;
+    let max = 0;
+    for (const channel of channels) {
+      for (let index = start; index < Math.min(end, channel.length); index += 1) {
+        const sample = Number.isFinite(channel[index]) ? channel[index] : 0;
+        min = Math.min(min, sample);
+        max = Math.max(max, sample);
+      }
+    }
+    return { min, max };
+  });
+}
+
+export function waveformPositionToMs(clientX: number, left: number, width: number, durationMs: number): number {
+  if (![clientX, left, width, durationMs].every(Number.isFinite) || width <= 0 || durationMs <= 0) return 0;
+  return Math.round(Math.max(0, Math.min(1, (clientX - left) / width)) * durationMs);
+}
+
+export function getCaptionWaveformSegments(captions: LessonAudioCaption[], durationMs: number) {
+  if (!Number.isFinite(durationMs) || durationMs <= 0) return [];
+  return captions.flatMap((caption, index) => {
+    const startMs = Math.max(0, Math.min(durationMs, Number(caption.startMs) || 0));
+    const endMs = Math.max(startMs, Math.min(durationMs, Number(caption.endMs) || 0));
+    if (endMs <= startMs) return [];
+    return [{ index, leftPct: startMs / durationMs * 100, widthPct: (endMs - startMs) / durationMs * 100, text: caption.text }];
+  });
+}

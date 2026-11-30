@@ -1,0 +1,76 @@
+import { useEffect, useRef, useState } from "react";
+import "./LessonAudioWaveform.css";
+import { buildWaveformPeaks, getCaptionWaveformSegments, waveformPositionToMs, type LessonAudioCaption } from "./lessonAudioWaveform";
+
+type Props = { sceneDurationMs: number; captions: LessonAudioCaption[] };
+
+export default function LessonAudioWaveform({ sceneDurationMs, captions }: Props) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const waveformRef = useRef<HTMLDivElement>(null);
+  const [audioUrl, setAudioUrl] = useState("");
+  const [peaks, setPeaks] = useState<{ min: number; max: number }[]>([]);
+  const [audioDurationMs, setAudioDurationMs] = useState(0);
+  const [currentMs, setCurrentMs] = useState(0);
+  const [error, setError] = useState("");
+
+  useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
+
+  async function loadAudio(file?: File) {
+    setError("");
+    setPeaks([]);
+    setCurrentMs(0);
+    setAudioDurationMs(0);
+    setAudioUrl("");
+    if (!file) return;
+    if (!file.type.startsWith("audio/")) { setError("Choose an audio file."); return; }
+    const url = URL.createObjectURL(file);
+    setAudioUrl(url);
+    let context: AudioContext | null = null;
+    try {
+      context = new AudioContext();
+      const decoded = await context.decodeAudioData(await file.arrayBuffer());
+      const channels = Array.from({ length: decoded.numberOfChannels }, (_, index) => decoded.getChannelData(index));
+      setPeaks(buildWaveformPeaks(channels));
+      setAudioDurationMs(decoded.duration * 1000);
+    } catch {
+      URL.revokeObjectURL(url);
+      setAudioUrl("");
+      setError("This audio file could not be decoded by the browser.");
+    } finally {
+      await context?.close().catch(() => undefined);
+    }
+  }
+
+  function seek(clientX: number) {
+    const bounds = waveformRef.current?.getBoundingClientRect();
+    const audio = audioRef.current;
+    if (!bounds || !audio || !audioDurationMs) return;
+    const position = waveformPositionToMs(clientX, bounds.left, bounds.width, audioDurationMs);
+    audio.currentTime = position / 1000;
+    setCurrentMs(position);
+  }
+
+  const segments = getCaptionWaveformSegments(captions, Math.max(sceneDurationMs, audioDurationMs));
+  const playheadPct = audioDurationMs > 0 ? Math.min(100, currentMs / audioDurationMs * 100) : 0;
+
+  return <section className="lesson-audio-waveform" aria-label="Narration waveform editor">
+    <div className="lesson-scene-top"><strong>Narration waveform</strong><small>{peaks.length ? "Local preview · not uploaded" : "Load audio to inspect timing"}</small></div>
+    <label>Audio file for waveform preview<input aria-label="Load narration audio for waveform" type="file" accept="audio/*" onChange={event => void loadAudio(event.target.files?.[0])}/></label>
+    {error && <p className="error" role="alert">{error}</p>}
+    {audioUrl && <>
+      <audio ref={audioRef} src={audioUrl} controls preload="metadata" onTimeUpdate={event => setCurrentMs(event.currentTarget.currentTime * 1000)} onLoadedMetadata={event => setAudioDurationMs(event.currentTarget.duration * 1000)} />
+      <div ref={waveformRef} className="lesson-audio-waveform-track" role="slider" tabIndex={0} aria-label="Narration waveform seek" aria-valuemin={0} aria-valuemax={Math.round(audioDurationMs)} aria-valuenow={Math.round(currentMs)} onClick={event => seek(event.clientX)} onKeyDown={event => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        const audio = audioRef.current;
+        if (!audio) return;
+        audio.currentTime = Math.max(0, Math.min(audio.duration || 0, audio.currentTime + (event.key === "ArrowRight" ? 1 : -1)));
+      }}>
+        {peaks.map((peak, index) => <span key={index} className="lesson-audio-waveform-bar" style={{ height: Math.max(3, (peak.max - peak.min) * 100) + "%" }} />)}
+        {segments.map(segment => <span key={segment.index} className="lesson-audio-caption-region" style={{ left: segment.leftPct + "%", width: segment.widthPct + "%" }} title={segment.text || "Caption cue"} />)}
+        <span className="lesson-audio-waveform-playhead" style={{ left: playheadPct + "%" }} />
+      </div>
+      <small className="muted">Audio {Math.round(audioDurationMs)} ms · Scene {sceneDurationMs} ms · Click waveform to seek. Caption regions are shown for timing reference.</small>
+    </>}
+  </section>;
+}

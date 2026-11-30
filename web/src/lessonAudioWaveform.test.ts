@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { buildWaveformPeaks, getCaptionWaveformSegments, waveformPositionToMs } from "./lessonAudioWaveform";
+
+describe("lesson audio waveform helpers", () => {
+  it("builds bounded peak buckets across mono and stereo channels", () => {
+    const roundPeaks = (peaks: ReturnType<typeof buildWaveformPeaks>) =>
+      peaks.map(({ min, max }) => ({ min: Number(min.toFixed(6)), max: Number(max.toFixed(6)) }));
+
+    expect(roundPeaks(buildWaveformPeaks([new Float32Array([-1, 0.2, 0.8, -0.4])], 2))).toEqual([
+      { min: -1, max: 0.2 }, { min: -0.4, max: 0.8 },
+    ]);
+    expect(roundPeaks(buildWaveformPeaks([new Float32Array([-0.5, 0.1]), new Float32Array([0.7, -0.9])], 1))).toEqual([
+      { min: -0.9, max: 0.7 },
+    ]);
+  });
+
+  it("handles empty, invalid and non-finite samples safely", () => {
+    expect(buildWaveformPeaks([], 2)).toEqual([]);
+    expect(buildWaveformPeaks([new Float32Array()], 2)).toEqual([{ min: 0, max: 0 }, { min: 0, max: 0 }]);
+    expect(buildWaveformPeaks([new Float32Array([Number.NaN, Infinity])], 1)).toEqual([{ min: 0, max: 0 }]);
+    expect(buildWaveformPeaks([new Float32Array([1])], 0)).toEqual([]);
+  });
+
+  it("maps pointer positions to clamped audio timestamps", () => {
+    expect(waveformPositionToMs(150, 100, 100, 10000)).toBe(5000);
+    expect(waveformPositionToMs(50, 100, 100, 10000)).toBe(0);
+    expect(waveformPositionToMs(250, 100, 100, 10000)).toBe(10000);
+    expect(waveformPositionToMs(120, 100, 0, 10000)).toBe(0);
+  });
+
+  it("maps caption cue intervals onto the waveform without out-of-range regions", () => {
+    expect(getCaptionWaveformSegments([
+      { startMs: 1000, endMs: 2500, text: "A" },
+      { startMs: -100, endMs: 500, text: "B" },
+      { startMs: 9000, endMs: 12000, text: "C" },
+      { startMs: 800, endMs: 800, text: "Empty" },
+    ], 10000)).toEqual([
+      { index: 0, leftPct: 10, widthPct: 15, text: "A" },
+      { index: 1, leftPct: 0, widthPct: 5, text: "B" },
+      { index: 2, leftPct: 90, widthPct: 10, text: "C" },
+    ]);
+  });
+});

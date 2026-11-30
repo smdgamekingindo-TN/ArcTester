@@ -20,7 +20,7 @@ export type LessonScene = {
 
 export type LessonTimelineAction = {
   atMs: number;
-  action: "reveal_item" | "highlight_item" | "reveal_step" | "highlight_step" | "reveal_connection" | "highlight_connection" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item" | "morph_item" | "pulse_item";
+  action: "reveal_item" | "highlight_item" | "reveal_step" | "highlight_step" | "reveal_connection" | "highlight_connection" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item" | "morph_item" | "pulse_item" | "camera_transform";
   targetIndex?: number;
   durationMs?: number;
   easing?: "linear" | "ease_in" | "ease_out" | "ease_in_out";
@@ -112,6 +112,7 @@ export type SceneAnimationState = {
   highlightedConnections: Set<number>;
   emphasizeText: boolean;
   itemMotion: ItemMotion[];
+  camera: { x: number; y: number; scale: number };
 };
 
 function easeProgress(progress: number, easing: LessonTimelineAction["easing"] = "linear"): number {
@@ -165,6 +166,11 @@ export function getSceneAnimationState(scene: LessonScene, timeMs: number, reduc
   const highlightedConnections = new Set<number>();
   const timeline = scene.timeline ?? [];
   const now = reducedMotion ? scene.durationMs : Math.max(0, Math.min(scene.durationMs, Number.isFinite(timeMs) ? timeMs : 0));
+  const camera = reducedMotion ? { x: 0, y: 0, scale: 1 } : {
+    x: keyframedValue(timeline, now, "camera_transform", "x", 0),
+    y: keyframedValue(timeline, now, "camera_transform", "y", 0),
+    scale: keyframedValue(timeline, now, "camera_transform", "scale", 1),
+  };
   const itemMotion = scene.visual.items.map((_, index): ItemMotion => {
     const actions = timeline.filter((action) => action.targetIndex === index);
     return {
@@ -178,7 +184,7 @@ export function getSceneAnimationState(scene: LessonScene, timeMs: number, reduc
     };
   });
   if (reducedMotion || timeline.length === 0) {
-    return { visibleItems, highlightedItems, visibleSteps, highlightedSteps, visibleConnections, highlightedConnections, emphasizeText: false, itemMotion };
+    return { visibleItems, highlightedItems, visibleSteps, highlightedSteps, visibleConnections, highlightedConnections, emphasizeText: false, itemMotion, camera };
   }
 
   const revealItems = new Set(timeline.filter((action) => action.action === "reveal_item").map((action) => action.targetIndex));
@@ -200,7 +206,7 @@ export function getSceneAnimationState(scene: LessonScene, timeMs: number, reduc
     if (action.action === "highlight_item" && active && action.targetIndex !== undefined) highlightedItems.add(action.targetIndex);
     if (action.action === "emphasize_text" && active) emphasizeText = true;
   }
-  return { visibleItems, highlightedItems, visibleSteps, highlightedSteps, visibleConnections, highlightedConnections, emphasizeText, itemMotion };
+  return { visibleItems, highlightedItems, visibleSteps, highlightedSteps, visibleConnections, highlightedConnections, emphasizeText, itemMotion, camera };
 }
 
 export type LessonCheckpointFeedback = { correct: boolean; canRetry: boolean } | null;

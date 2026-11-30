@@ -179,3 +179,19 @@ describe("checkpoint-aware lesson seeking", () => {
     expect(getLessonPositionRespectingCheckpoints([{ durationMs: 1000 }, { durationMs: 1000 }], 1500, 0, new Set())).toEqual({ sceneIndex: 1, sceneTimeMs: 500 });
   });
 });
+
+ 
+describe("diagram camera timeline transforms", () => {
+  const cameraScene: AnimatedScene = {
+    durationMs: 4000,
+    visual: { items: ["A", "B"], steps: [] },
+    timeline: [{ atMs: 1000, action: "camera_transform", x: 120, y: -40, scale: 1.8, durationMs: 1000, easing: "linear" }],
+  };
+  it("interpolates and holds camera pan and zoom on the scene clock", () => {
+    expect(getSceneAnimationState(cameraScene, 1500).camera).toEqual({ x: 60, y: -20, scale: 1.4 });
+    expect(getSceneAnimationState(cameraScene, 2200).camera).toEqual({ x: 120, y: -40, scale: 1.8 });
+  });
+  it("keeps the camera static when reduced motion is enabled", () => {
+    expect(getSceneAnimationState(cameraScene, 0, true).camera).toEqual({ x: 0, y: 0, scale: 1 });
+  });
+});

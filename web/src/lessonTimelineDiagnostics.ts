@@ -27,7 +27,7 @@ export function diagnoseSceneTimeline(scene: TimelineDiagnosticScene): string[] 
   const issues: string[] = [];
   const itemTargets = new Set(["reveal_item", "highlight_item", "move_item", "scale_item", "rotate_item", "fade_item", "morph_item", "pulse_item"]);
   const connectionTargets = new Set(["reveal_connection", "highlight_connection"]);
-  const motionActions = new Set(["move_item", "scale_item", "rotate_item", "fade_item", "morph_item", "pulse_item"]);
+  const motionActions = new Set(["move_item", "scale_item", "rotate_item", "fade_item", "morph_item", "pulse_item", "camera_transform"]);
 
   for (let index = 0; index < timeline.length; index += 1) {
     const cue = timeline[index];
@@ -64,6 +64,12 @@ export function diagnoseSceneTimeline(scene: TimelineDiagnosticScene): string[] 
       }
     }
 
+    if (cue.action === "camera_transform") {
+      if (scene.sceneType !== "diagram") issues.push(label + " uses camera motion outside a diagram scene.");
+      if (cue.targetIndex !== undefined) issues.push(label + " must not target an individual diagram item.");
+      if (cue.x === undefined && cue.y === undefined && cue.scale === undefined) issues.push(label + " needs an X offset, Y offset, or zoom value.");
+      if (cue.scale !== undefined && (!Number.isFinite(cue.scale) || cue.scale < 0.5 || cue.scale > 3)) issues.push(label + " has a camera zoom outside the supported 0.5–3 range.");
+    }
     if (cue.action === "move_item" && cue.x === undefined && cue.y === undefined) {
       issues.push(label + " needs an X or Y offset.");
     }
@@ -76,7 +82,7 @@ export function diagnoseSceneTimeline(scene: TimelineDiagnosticScene): string[] 
 
     if (cue.x !== undefined && (!Number.isFinite(cue.x) || cue.x < -500 || cue.x > 500)) issues.push(label + " has an X offset outside the supported range.");
     if (cue.y !== undefined && (!Number.isFinite(cue.y) || cue.y < -500 || cue.y > 500)) issues.push(label + " has a Y offset outside the supported range.");
-    if (cue.scale !== undefined && (!Number.isFinite(cue.scale) || cue.scale < 0.1 || cue.scale > 4)) issues.push(label + " has a scale outside the supported 0.1–4 range.");
+    if (cue.action !== "camera_transform" && cue.scale !== undefined && (!Number.isFinite(cue.scale) || cue.scale < 0.1 || cue.scale > 4)) issues.push(label + " has a scale outside the supported 0.1–4 range.");
     if (cue.rotationDeg !== undefined && (!Number.isFinite(cue.rotationDeg) || cue.rotationDeg < -360 || cue.rotationDeg > 360)) issues.push(label + " has a rotation outside the supported range.");
     if (cue.opacity !== undefined && (!Number.isFinite(cue.opacity) || cue.opacity < 0 || cue.opacity > 1)) issues.push(label + " has an opacity outside the supported 0–1 range.");
 

@@ -1,7 +1,7 @@
 export type MorphShape = "square" | "rounded" | "pill";
 export type TimelineAction = {
   atMs: number;
-  action: "reveal_item" | "highlight_item" | "reveal_step" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item" | "morph_item";
+  action: "reveal_item" | "highlight_item" | "reveal_step" | "reveal_connection" | "highlight_connection" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item" | "morph_item";
   targetIndex?: number;
   durationMs?: number;
   easing?: "linear" | "ease_in" | "ease_out" | "ease_in_out";
@@ -16,7 +16,7 @@ export type TimelineAction = {
 export type AnimatedScene = {
   durationMs: number;
   timeline?: TimelineAction[];
-  visual: { items: string[]; steps: string[] };
+  visual: { items: string[]; steps: string[]; connections?: { from: string; to: string; label?: string }[] };
 };
 
 
@@ -64,6 +64,8 @@ export type SceneAnimationState = {
   visibleItems: Set<number>;
   highlightedItems: Set<number>;
   visibleSteps: Set<number>;
+  visibleConnections: Set<number>;
+  highlightedConnections: Set<number>;
   emphasizeText: boolean;
   itemMotion: ItemMotion[];
 };
@@ -107,6 +109,9 @@ export function getSceneAnimationState(scene: AnimatedScene, timeMs: number, red
   const visibleItems = new Set(scene.visual.items.map((_, index) => index));
   const highlightedItems = new Set<number>();
   const visibleSteps = new Set(scene.visual.steps.map((_, index) => index));
+  const connectionCount = scene.visual.connections?.length ?? 0;
+  const visibleConnections = new Set(Array.from({ length: connectionCount }, (_, index) => index));
+  const highlightedConnections = new Set<number>();
   const timeline = scene.timeline ?? [];
   const now = reducedMotion ? scene.durationMs : Math.max(0, Math.min(scene.durationMs, Number.isFinite(timeMs) ? timeMs : 0));
   const itemMotion = scene.visual.items.map((_, index): ItemMotion => {
@@ -121,11 +126,13 @@ export function getSceneAnimationState(scene: AnimatedScene, timeMs: number, red
     };
   });
   if (reducedMotion || timeline.length === 0) {
-    return { visibleItems, highlightedItems, visibleSteps, emphasizeText: false, itemMotion };
+    return { visibleItems, highlightedItems, visibleSteps, visibleConnections, highlightedConnections, emphasizeText: false, itemMotion };
   }
 
   const revealItems = new Set(timeline.filter((action) => action.action === "reveal_item").map((action) => action.targetIndex));
   const revealSteps = new Set(timeline.filter((action) => action.action === "reveal_step").map((action) => action.targetIndex));
+  const revealConnections = new Set(timeline.filter((action) => action.action === "reveal_connection").map((action) => action.targetIndex));
+  for (const index of revealConnections) if (index !== undefined) visibleConnections.delete(index);
   for (const index of revealItems) if (index !== undefined) visibleItems.delete(index);
   for (const index of revealSteps) if (index !== undefined) visibleSteps.delete(index);
 
@@ -135,8 +142,10 @@ export function getSceneAnimationState(scene: AnimatedScene, timeMs: number, red
     const active = started && now < action.atMs + (action.durationMs ?? 600);
     if (action.action === "reveal_item" && started && action.targetIndex !== undefined) visibleItems.add(action.targetIndex);
     if (action.action === "reveal_step" && started && action.targetIndex !== undefined) visibleSteps.add(action.targetIndex);
+    if (action.action === "reveal_connection" && started && action.targetIndex !== undefined) visibleConnections.add(action.targetIndex);
+    if (action.action === "highlight_connection" && active && action.targetIndex !== undefined) highlightedConnections.add(action.targetIndex);
     if (action.action === "highlight_item" && active && action.targetIndex !== undefined) highlightedItems.add(action.targetIndex);
     if (action.action === "emphasize_text" && active) emphasizeText = true;
   }
-  return { visibleItems, highlightedItems, visibleSteps, emphasizeText, itemMotion };
+  return { visibleItems, highlightedItems, visibleSteps, visibleConnections, highlightedConnections, emphasizeText, itemMotion };
 }

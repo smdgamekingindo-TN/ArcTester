@@ -35,6 +35,7 @@ import { clearOfflineLearningPackage, getOfflineLearningPackage, saveOfflineLear
 import OfflinePracticeLibrary from "./src/OfflinePracticeLibrary";
 import { mobilePalette, radius, spacing, typeScale } from "./src/design/tokens";
 import ArcTesterMascot from "./src/components/ArcTesterMascot";
+import ArcDock from "./src/components/ArcDock";
 import { triggerHapticFeedback } from "./src/feedback";
 import { filterResultReview } from "./src/resultReview";
 import { clearPendingPracticeProgress, getPendingPracticeProgress, markPracticeProgressSynced, queuePracticeProgress } from "./src/offlineProgressQueue";
@@ -1897,24 +1898,9 @@ export default function App() {
         )}
 
         {busy && <ActivityIndicator style={{ marginTop: 16 }} />}
-        <Text style={[styles.footer, darkMode && { color: "#64748b" }]}>ArcTester · Your progress, across devices</Text>
-      </ScrollView>
-      {user && !test && (
-        <Animated.View style={[styles.bottomNav, animatedEntrance(entrance), darkMode && { backgroundColor: "#111c2e", borderColor: "#334155" }]}>
-          <TouchableOpacity accessibilityRole="tab" accessibilityState={{ selected: activeTab === "home" }} accessibilityLabel="Home tab" style={styles.navItem} onPress={() => setActiveTab("home")}>
-            <MaterialCommunityIcons name="view-dashboard" size={23} color={activeTab === "home" ? "#2563eb" : "#8993a5"} />
-            <Text style={[styles.navLabel, activeTab === "home" && styles.navLabelActive]}>Home</Text>
-          </TouchableOpacity>
-          <TouchableOpacity accessibilityRole="tab" accessibilityState={{ selected: activeTab === "practice" }} accessibilityLabel="Practice tab" style={styles.navItem} onPress={() => setActiveTab("practice")}><MaterialCommunityIcons name="pencil-box-multiple" size={23} color={activeTab === "practice" ? "#2563eb" : "#8993a5"} /><Text style={[styles.navLabel, activeTab === "practice" && styles.navLabelActive]}>Practice</Text></TouchableOpacity>
-
-          <TouchableOpacity accessibilityRole="tab" accessibilityState={{ selected: activeTab === "exams" }} accessibilityLabel="Exams tab" style={styles.navItem} onPress={() => setActiveTab("exams")}><MaterialCommunityIcons name="clipboard-text-outline" size={23} color={activeTab === "exams" ? "#2563eb" : "#8993a5"} /><Text style={[styles.navLabel, activeTab === "exams" && styles.navLabelActive]}>Exams</Text></TouchableOpacity>
-
-          <TouchableOpacity accessibilityRole="tab" accessibilityState={{ selected: activeTab === "learn" }} accessibilityLabel="Learn tab" style={styles.navItem} onPress={() => setActiveTab("learn")}><MaterialCommunityIcons name="book-open-page-variant" size={23} color={activeTab === "learn" ? "#2563eb" : "#8993a5"} /><Text style={[styles.navLabel, activeTab === "learn" && styles.navLabelActive]}>Learn</Text></TouchableOpacity>
-          <TouchableOpacity accessibilityRole="tab" accessibilityState={{ selected: activeTab === "settings" }} accessibilityLabel="Settings tab" style={styles.navItem} onPress={() => setActiveTab("settings")}><MaterialCommunityIcons name="cog" size={23} color={activeTab === "settings" ? "#2563eb" : "#8993a5"} /><Text style={[styles.navLabel, activeTab === "settings" && styles.navLabelActive]}>Settings</Text></TouchableOpacity>
-          <TouchableOpacity accessibilityRole="tab" accessibilityState={{ selected: activeTab === "profile" }} accessibilityLabel="Account tab" style={styles.navItem} onPress={() => setActiveTab("profile")}>
-            <MaterialCommunityIcons name="account-circle" size={23} color={activeTab === "profile" ? "#2563eb" : "#8993a5"} />
-            <Text style={[styles.navLabel, activeTab === "profile" && styles.navLabelActive]}>Account</Text>
-          </TouchableOpacity>
+        <Text style={[styles.footer, darkMode && { color: "#64748b" }]}>ArcTester · Your progress, {user && !test && (
+        <ArcDock activeTab={activeTab} onSelect={setActiveTab} darkMode={darkMode} reduceMotion={reduceMotion} />
+      )}chableOpacity>
         </Animated.View>
       )}
       {profileSuccessVisible ? (

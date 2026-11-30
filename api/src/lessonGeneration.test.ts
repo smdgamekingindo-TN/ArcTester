@@ -21,6 +21,23 @@ describe("static lesson content contracts", () => {
     expect(LessonStoryboardSchema.safeParse({ scenes: [{ ...base, sceneType: "script" }] }).success).toBe(false);
     expect(LessonStoryboardSchema.safeParse({ scenes: Array.from({ length: 3 }, () => ({ ...base, sceneType: "diagram" })) }).success).toBe(false);
   });
+  it("rejects timeline actions whose duration extends beyond the scene", () => {
+    const scene = {
+      sceneType: "diagram",
+      title: "Cue boundary",
+      narration: "Watch the final animation cue finish before the scene ends.",
+      onScreenText: "",
+      durationMs: 5000,
+      visual: { label: "", items: ["A", "B"], connections: [], equation: "", steps: [] },
+      timeline: [{ atMs: 4600, action: "move_item", targetIndex: 1, x: 40, durationMs: 600 }],
+    };
+    expect(LessonSceneSchema.safeParse(scene).success).toBe(false);
+    expect(LessonSceneSchema.safeParse({
+      ...scene,
+      timeline: [{ atMs: 4400, action: "move_item", targetIndex: 1, x: 40, durationMs: 600 }],
+    }).success).toBe(true);
+  });
+
   it("validates diagram motion actions and rejects missing motion values", () => {
     const base = {
       sceneType: "diagram",

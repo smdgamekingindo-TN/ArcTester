@@ -39,6 +39,26 @@ export function getLessonPositionAtTime(scenes: LessonTimelineScene[], timeMs: n
   return { sceneIndex: durations.length - 1, sceneTimeMs: durations[durations.length - 1] };
 }
 
+
+export type CheckpointSeekScene = LessonTimelineScene & { interaction?: unknown };
+
+/** Prevent timeline seeking from jumping over an unanswered interactive checkpoint. */
+export function getLessonPositionRespectingCheckpoints(
+  scenes: CheckpointSeekScene[],
+  timeMs: number,
+  currentSceneIndex: number,
+  completedCheckpointIndices: ReadonlySet<number>,
+): LessonTimelinePosition {
+  const requested = getLessonPositionAtTime(scenes, timeMs);
+  if (requested.sceneIndex <= currentSceneIndex) return requested;
+  for (let index = Math.max(0, currentSceneIndex); index <= requested.sceneIndex; index += 1) {
+    if (scenes[index]?.interaction && !completedCheckpointIndices.has(index)) {
+      return { sceneIndex: index, sceneTimeMs: 0 };
+    }
+  }
+  return requested;
+}
+
 export type ItemMotion = { x: number; y: number; scale: number; rotationDeg: number; opacity: number; borderRadius: number };
 export type SceneAnimationState = {
   visibleItems: Set<number>;

@@ -126,6 +126,33 @@ describe("AdminLessonStudio", () => {
     expect(fetchMock.mock.calls.some((call) => String(call[0]).includes("/admin/lesson-drafts/generate"))).toBe(false);
   });
 
+  it("authors diagram camera pan and zoom cues without an item target", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/admin/lesson-drafts" && (!init?.method || init.method === "GET")) return response({ drafts: [draft] });
+      if (url.pathname === "/admin/lesson-drafts/draft-1" && (!init?.method || init.method === "GET")) return response({ draft });
+      return response({ error: "Unexpected test request" }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<AdminLessonStudio />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open draft" }));
+    expect(await screen.findByRole("heading", { name: "Review lesson draft" })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Scene 2 type"), { target: { value: "diagram" } });
+    fireEvent.change(screen.getByLabelText("Scene 2 animation action"), { target: { value: "camera_transform" } });
+    expect(screen.queryByLabelText("Scene 2 cue target")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Scene 2 cue value"), { target: { value: "120" } });
+    fireEvent.change(screen.getByLabelText("Scene 2 cue secondary value"), { target: { value: "-40" } });
+    fireEvent.change(screen.getByLabelText("Scene 2 camera zoom"), { target: { value: "1.6" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add Scene 2 animation cue" }));
+
+    expect(screen.getByText("Cue 1 · camera_transform")).toBeInTheDocument();
+    expect(screen.getByText("Camera X")).toBeInTheDocument();
+    expect(screen.getByText("Camera Y")).toBeInTheDocument();
+    expect(screen.getByText("Camera zoom")).toBeInTheDocument();
+    expect(screen.queryByText(/camera motion outside a diagram scene/i)).not.toBeInTheDocument();
+  });
+
   it("copies an animation cue between scenes and clamps its target to the destination", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));

@@ -121,4 +121,17 @@ describe("static lesson content contracts", () => {
     expect(LessonSceneSchema.safeParse({ ...scene, timeline: [{ atMs: 500, action: "morph_item", targetIndex: 0, shape: "star" }] }).success).toBe(false);
     expect(LessonSceneSchema.safeParse({ ...scene, timeline: [{ atMs: 500, action: "morph_item", targetIndex: 2, shape: "pill" }] }).success).toBe(false);
   });
+  it("validates diagram camera transforms without item targets", () => {
+    const scene = {
+      sceneType: "diagram", title: "Camera", narration: "Zoom and pan across the diagram to follow the data flow.", onScreenText: "", durationMs: 5000,
+      visual: { label: "Camera", items: ["A", "B"], connections: [], equation: "", steps: [] },
+      timeline: [{ atMs: 500, action: "camera_transform", x: 120, y: -40, scale: 1.8, durationMs: 1000, easing: "ease_in_out" }],
+    };
+    expect(LessonSceneSchema.safeParse(scene).success).toBe(true);
+    expect(LessonSceneSchema.safeParse({ ...scene, timeline: [{ atMs: 500, action: "camera_transform" }] }).success).toBe(false);
+    expect(LessonSceneSchema.safeParse({ ...scene, timeline: [{ atMs: 500, action: "camera_transform", targetIndex: 0, scale: 1.2 }] }).success).toBe(false);
+    expect(LessonSceneSchema.safeParse({ ...scene, timeline: [{ atMs: 500, action: "camera_transform", scale: 4 }] }).success).toBe(false);
+    expect(LessonSceneSchema.safeParse({ ...scene, sceneType: "text_reveal" }).success).toBe(false);
+  });
+
 });

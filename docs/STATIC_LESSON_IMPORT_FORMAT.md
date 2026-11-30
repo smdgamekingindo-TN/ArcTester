@@ -91,3 +91,10 @@ Interactions are optional and valid only on `checkpoint` scenes. Supported types
 - Never include executable markup, scripts, external URLs, or private student data in lesson content.
 
 The file is imported into the database. Do not rely on Render's local filesystem for persistent uploaded lessons.
+
+
+## Lesson Studio scene authoring
+
+After importing a package, the visual storyboard editor supports adding a new diagram scene, duplicating an existing scene, moving scenes earlier or later, and deleting scenes from an unpublished draft. Scene operations preserve independent nested timeline/visual data when duplicating.
+
+The editor enforces the package's 3–24 scene range, keeps the final checkpoint pinned, and prevents deleting the only diagram or step-sequence scene. Save the draft to run the authoritative API schema validation before publishing. These controls edit the same storyboard JSON used by import, MCP authoring, and the student playback package; they do not create a second lesson format.

@@ -3,10 +3,15 @@ import { buildWaveformPeaks, getCaptionWaveformSegments, waveformPositionToMs } 
 
 describe("lesson audio waveform helpers", () => {
   it("builds bounded peak buckets across mono and stereo channels", () => {
-    expect(buildWaveformPeaks([new Float32Array([-1, 0.2, 0.8, -0.4])], 2)).toEqual([
+    const roundPeaks = (peaks: ReturnType<typeof buildWaveformPeaks>) =>
+      peaks.map(({ min, max }) => ({ min: Number(min.toFixed(6)), max: Number(max.toFixed(6)) }));
+
+    expect(roundPeaks(buildWaveformPeaks([new Float32Array([-1, 0.2, 0.8, -0.4])], 2))).toEqual([
       { min: -1, max: 0.2 }, { min: -0.4, max: 0.8 },
     ]);
-    expect(buildWaveformPeaks([new Float32Array([-0.5, 0.1]), new Float32Array([0.7, -0.9])], 1)).toEqual([{ min: -0.9, max: 0.7 }]);
+    expect(roundPeaks(buildWaveformPeaks([new Float32Array([-0.5, 0.1]), new Float32Array([0.7, -0.9])], 1))).toEqual([
+      { min: -0.9, max: 0.7 },
+    ]);
   });
 
   it("handles empty, invalid and non-finite samples safely", () => {

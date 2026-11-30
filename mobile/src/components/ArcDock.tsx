@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Animated, BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, BackHandler, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 type StudentTab = "home" | "practice" | "exams" | "learn" | "profile" | "settings" | "security";
+type ParentGroup = "exams" | "account";
 type Props = {
   activeTab: StudentTab;
   onSelect: (tab: StudentTab) => void;
@@ -10,24 +11,42 @@ type Props = {
   reduceMotion: boolean;
 };
 
-const tabs: { id: StudentTab; label: string; icon: keyof typeof MaterialCommunityIcons.glyphMap }[] = [
-  { id: "home", label: "Home", icon: "view-dashboard" },
-  { id: "practice", label: "Practice", icon: "pencil-box-multiple" },
-  { id: "exams", label: "Exams", icon: "clipboard-text-outline" },
-  { id: "learn", label: "Learn", icon: "book-open-page-variant" },
-  { id: "settings", label: "Settings", icon: "cog-outline" },
-  { id: "profile", label: "Account", icon: "account-circle-outline" },
+const mainItems = [
+  { id: "home" as const, label: "Dashboard", icon: "view-dashboard-outline" as const, position: styles.dashboardPosition },
+  { id: "exams" as const, label: "Exams", icon: "clipboard-text-outline" as const, position: styles.examsPosition },
+  { id: "learn" as const, label: "Lessons", icon: "book-open-page-variant" as const, position: styles.lessonsPosition },
+  { id: "account" as const, label: "Account", icon: "account-circle-outline" as const, position: styles.accountPosition },
 ];
 
-const arcLift = [0, -17, -25, -25, -17, 0];
+const examItems = [
+  { id: "practice" as const, label: "Practice", icon: "pencil-box-multiple-outline" as const, position: styles.outerLeft },
+  { id: "exams" as const, label: "Assigned Exams", icon: "clipboard-check-outline" as const, position: styles.outerRight },
+];
+
+const accountItems = [
+  { id: "profile" as const, label: "Profile", icon: "account-outline" as const, position: styles.accountLeft },
+  { id: "settings" as const, label: "Settings", icon: "cog-outline" as const, position: styles.accountCenter },
+  { id: "security" as const, label: "Security", icon: "shield-lock-outline" as const, position: styles.accountRight },
+];
+
+function parentFor(tab: StudentTab): "home" | ParentGroup | "learn" {
+  if (tab === "practice" || tab === "exams") return "exams";
+  if (tab === "profile" || tab === "settings" || tab === "security") return "account";
+  return tab;
+}
 
 export default function ArcDock({ activeTab, onSelect, darkMode, reduceMotion }: Props) {
   const [open, setOpen] = useState(false);
+  const [activeGroup, setActiveGroup] = useState<ParentGroup | null>(null);
   const progress = useRef(new Animated.Value(0)).current;
+  const submenuProgress = useRef(new Animated.Value(0)).current;
+  const { width } = useWindowDimensions();
+  const dockWidth = Math.min(width - 16, 360);
   const surface = darkMode ? "#101b2d" : "#f8fbff";
   const foreground = darkMode ? "#e6f3ff" : "#17243a";
   const muted = darkMode ? "#91a6bf" : "#64748b";
   const accent = "#38bdf8";
+  const activeParent = activeGroup ?? parentFor(activeTab);
 
   useEffect(() => {
     if (reduceMotion) {
@@ -36,7 +55,7 @@ export default function ArcDock({ activeTab, onSelect, darkMode, reduceMotion }:
     }
     Animated.spring(progress, {
       toValue: open ? 1 : 0,
-      damping: 17,
+      damping: 18,
       stiffness: 190,
       mass: 0.72,
       useNativeDriver: true,
@@ -44,15 +63,126 @@ export default function ArcDock({ activeTab, onSelect, darkMode, reduceMotion }:
   }, [open, progress, reduceMotion]);
 
   useEffect(() => {
+    if (reduceMotion) {
+      submenuProgress.setValue(activeGroup ? 1 : 0);
+      return;
+    }
+    Animated.spring(submenuProgress, {
+      toValue: activeGroup ? 1 : 0,
+      damping: 17,
+      stiffness: 205,
+      mass: 0.68,
+      useNativeDriver: true,
+    }).start();
+  }, [activeGroup, submenuProgress, reduceMotion]);
+
+  useEffect(() => {
     if (!open) return;
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      setOpen(false);
+      if (activeGroup) {
+        setActiveGroup(null);
+      } else {
+        setOpen(false);
+      }
       return true;
     });
     return () => subscription.remove();
-  }, [open]);
+  }, [open, activeGroup]);
 
-  const close = () => setOpen(false);
+  const close = () => {
+    setActiveGroup(null);
+    setOpen(false);
+  };
+
+  const toggleGroup = (group: ParentGroup) => {
+    setActiveGroup(current => current === group ? null : group);
+  };
+
+  const selectTab = (tab: StudentTab) => {
+    onSelect(tab);
+    close();
+  };
+
+  const renderButton = (
+    item: { id: StudentTab | "account"; label: string; icon: keyof typeof MaterialCommunityIcons.glyphMap; position: object },
+    selected: boolean,
+    onPress: () => void,
+    compact = false,
+  ) => (
+    <Pressable
+      key={item.id}
+      accessibilityRole="tab"
+      accessibilityLabel={item.label}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.actionButton,
+        compact && styles.compactActionButton,
+        {
+          backgroundColor: selected
+            ? (darkMode ? "rgba(34,211,238,0.22)" : "rgba(14,165,233,0.16)")
+            : (darkMode ? "rgba(14,31,52,0.94)" : "rgba(248,251,255,0.96)"),
+          borderColor: selected ? "#67e8f9" : (darkMode ? "rgba(125,190,232,0.48)" : "rgba(14,116,180,0.30)"),
+          shadowColor: selected ? "#22d3ee" : "#0ea5e9",
+        },
+        item.position,
+        pressed && styles.pressed,
+      ]}
+    >
+      <MaterialCommunityIcons name={item.icon} size={compact ? 19 : 21} color={selected ? accent : muted} />
+      <Text numberOfLines={1} style={[styles.actionLabel, compact && styles.compactLabel, { color: selected ? accent : foreground }]}>
+        {item.label}
+      </Text>
+      {selected ? <View style={styles.activeDot} /> : null}
+    </Pressable>
+  );
+
+  const parentButtons = mainItems.map(item => {
+    const selected = activeParent === item.id;
+    return (
+      <Animated.View
+        key={item.id}
+        pointerEvents={open ? "auto" : "none"}
+        style={[
+          styles.animatedAction,
+          item.position,
+          {
+            opacity: progress,
+            transform: [
+              { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [48, 0] }) },
+              { scale: progress.interpolate({ inputRange: [0, 0.75, 1], outputRange: [0.68, 1.06, 1] }) },
+            ],
+          },
+        ]}
+      >
+        {renderButton(item, selected, () => {
+          if (item.id === "exams" || item.id === "account") toggleGroup(item.id);
+          else selectTab(item.id);
+        })}
+      </Animated.View>
+    );
+  });
+
+  const childItems = activeGroup === "exams" ? examItems : activeGroup === "account" ? accountItems : [];
+  const childButtons = childItems.map(item => (
+    <Animated.View
+      key={item.id}
+      pointerEvents={open && !!activeGroup ? "auto" : "none"}
+      style={[
+        styles.animatedAction,
+        item.position,
+        {
+          opacity: submenuProgress,
+          transform: [
+            { translateY: submenuProgress.interpolate({ inputRange: [0, 1], outputRange: [26, 0] }) },
+            { scale: submenuProgress.interpolate({ inputRange: [0, 0.75, 1], outputRange: [0.78, 1.05, 1] }) },
+          ],
+        },
+      ]}
+    >
+      {renderButton(item, activeTab === item.id, () => selectTab(item.id), true)}
+    </Animated.View>
+  ));
 
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
@@ -65,68 +195,45 @@ export default function ArcDock({ activeTab, onSelect, darkMode, reduceMotion }:
         />
       ) : null}
 
-      <View pointerEvents="box-none" style={styles.dockArea}>
+      <View pointerEvents="box-none" style={[styles.dockArea, { width: dockWidth }]}>
         <Animated.View
           pointerEvents="none"
           style={[
             styles.dome,
-            { backgroundColor: surface, borderColor: darkMode ? "rgba(103,232,249,0.34)" : "rgba(14,165,233,0.25)" },
+            { width: dockWidth, backgroundColor: surface, borderColor: darkMode ? "rgba(103,232,249,0.42)" : "rgba(14,165,233,0.32)" },
             {
               opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }),
               transform: [
-                { scaleX: progress.interpolate({ inputRange: [0, 1], outputRange: [0.34, 1] }) },
-                { scaleY: progress.interpolate({ inputRange: [0, 1], outputRange: [0.36, 1] }) },
-                { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [58, 0] }) },
+                { scaleX: progress.interpolate({ inputRange: [0, 1], outputRange: [0.30, 1] }) },
+                { scaleY: progress.interpolate({ inputRange: [0, 1], outputRange: [0.34, 1] }) },
+                { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [64, 0] }) },
               ],
             },
           ]}
         />
 
-        <View pointerEvents="box-none" style={styles.itemsRow}>
-          {tabs.map((tab, index) => {
-            const selected = activeTab === tab.id;
-            const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [54, arcLift[index]] });
-            const scale = progress.interpolate({ inputRange: [0, 0.72, 1], outputRange: [0.35, 1.08, 1] });
-            const opacity = progress.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, 0, 1] });
-            return (
-              <Animated.View
-                key={tab.id}
-                pointerEvents={open ? "auto" : "none"}
-                style={[styles.itemSlot, { opacity, transform: [{ translateY }, { scale }] }]}
-              >
-                <Pressable
-                  accessibilityRole="tab"
-                  accessibilityLabel={tab.label}
-                  accessibilityState={{ selected }}
-                  onPress={() => {
-                    onSelect(tab.id);
-                    close();
-                  }}
-                  style={[
-                    styles.tabButton,
-                    selected && styles.tabButtonActive,
-                    { backgroundColor: selected ? (darkMode ? "rgba(34,211,238,0.18)" : "rgba(14,165,233,0.12)") : "transparent" },
-                  ]}
-                >
-                  <MaterialCommunityIcons name={tab.icon} size={23} color={selected ? accent : muted} />
-                  <Text numberOfLines={1} style={[styles.tabLabel, { color: selected ? accent : foreground }]}>{tab.label}</Text>
-                  {selected ? <View style={styles.activeDot} /> : null}
-                </Pressable>
-              </Animated.View>
-            );
-          })}
-        </View>
+        {parentButtons}
+        {childButtons}
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={open ? "Close navigation" : "Open navigation"}
-          accessibilityHint="Opens the Arc Dock with Home, Practice, Exams, Learn, Settings and Account"
+          accessibilityLabel={open ? (activeGroup ? "Back to main navigation" : "Close navigation") : "Open navigation"}
+          accessibilityHint="Opens Dashboard, Exams, Lessons and Account navigation"
           accessibilityState={{ expanded: open }}
-          onPress={() => setOpen(value => !value)}
-          style={({ pressed }) => [styles.coreButton, { backgroundColor: darkMode ? "#0b1728" : "#ffffff" }, pressed && styles.pressed]}
+          onPress={() => {
+            if (!open) setOpen(true);
+            else if (activeGroup) setActiveGroup(null);
+            else setOpen(false);
+          }}
+          style={({ pressed }) => [
+            styles.coreButton,
+            { backgroundColor: darkMode ? "#0b1728" : "#ffffff", borderColor: "#67e8f9" },
+            pressed && styles.pressed,
+          ]}
         >
           <View style={styles.coreGlow} />
-          <MaterialCommunityIcons name={open ? "close" : "apps"} size={27} color={accent} />
+          <MaterialCommunityIcons name={!open ? "apps" : activeGroup ? "arrow-left" : "close"} size={31} color={accent} />
+          <Text style={[styles.coreLabel, { color: foreground }]}>{!open ? "ARC DOCK" : activeGroup ? "BACK" : "CLOSE"}</Text>
           <View style={styles.coreIndicator} />
         </Pressable>
       </View>
@@ -135,46 +242,68 @@ export default function ArcDock({ activeTab, onSelect, darkMode, reduceMotion }:
 }
 
 const styles = StyleSheet.create({
-  scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(2, 8, 23, 0.14)" },
-  dockArea: { position: "absolute", left: 0, right: 0, bottom: 0, height: 174, alignItems: "center", justifyContent: "flex-end" },
+  scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(2, 8, 23, 0.16)" },
+  dockArea: { position: "absolute", left: 0, right: 0, bottom: 0, height: 224, alignSelf: "center", alignItems: "center", justifyContent: "flex-end" },
   dome: {
     position: "absolute",
-    width: 350,
-    maxWidth: "112%",
-    height: 178,
-    bottom: -88,
-    borderRadius: 180,
-    borderWidth: 1,
-    borderTopWidth: 1.5,
+    height: 204,
+    bottom: -102,
+    borderTopLeftRadius: 190,
+    borderTopRightRadius: 190,
+    borderWidth: 1.4,
+    borderBottomWidth: 0,
     shadowColor: "#0ea5e9",
-    shadowOpacity: 0.2,
-    shadowRadius: 24,
+    shadowOpacity: 0.24,
+    shadowRadius: 25,
     shadowOffset: { width: 0, height: -5 },
     elevation: 16,
   },
-  itemsRow: { position: "absolute", left: 2, right: 2, bottom: 58, height: 72, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-evenly" },
-  itemSlot: { width: "16.4%", alignItems: "center", justifyContent: "center" },
-  tabButton: { width: "100%", minHeight: 58, borderRadius: 18, alignItems: "center", justifyContent: "center", paddingHorizontal: 1, paddingTop: 6, gap: 3 },
-  tabButtonActive: { borderWidth: 1, borderColor: "rgba(56,189,248,0.48)" },
-  tabLabel: { fontSize: 9, fontWeight: "700", letterSpacing: 0.1 },
-  activeDot: { position: "absolute", top: 3, width: 4, height: 4, borderRadius: 2, backgroundColor: "#67e8f9" },
-  coreButton: {
-    position: "absolute",
-    bottom: 12,
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    borderWidth: 1.5,
-    borderColor: "rgba(56,189,248,0.72)",
+  animatedAction: { position: "absolute", width: "22%", height: 66, alignItems: "stretch" },
+  actionButton: {
+    flex: 1,
+    borderWidth: 1.4,
+    borderRadius: 19,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#0ea5e9",
-    shadowOpacity: 0.45,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 12,
+    paddingHorizontal: 4,
+    paddingTop: 5,
+    gap: 3,
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: -2 },
+    elevation: 8,
   },
-  coreGlow: { ...StyleSheet.absoluteFillObject, borderRadius: 29, backgroundColor: "rgba(34,211,238,0.07)" },
-  coreIndicator: { position: "absolute", bottom: 7, width: 13, height: 2, borderRadius: 2, backgroundColor: "#67e8f9" },
+  compactActionButton: { borderRadius: 18, paddingTop: 3 },
+  actionLabel: { fontSize: 10, fontWeight: "800", letterSpacing: 0.1 },
+  compactLabel: { fontSize: 9.5 },
+  activeDot: { position: "absolute", top: 4, width: 5, height: 5, borderRadius: 3, backgroundColor: "#67e8f9" },
+  dashboardPosition: { left: "3%", bottom: 56 },
+  examsPosition: { left: "25%", bottom: 91 },
+  lessonsPosition: { right: "25%", bottom: 91 },
+  accountPosition: { right: "3%", bottom: 56 },
+  outerLeft: { left: "1%", bottom: 150, width: "48%", height: 58 },
+  outerRight: { right: "1%", bottom: 150, width: "48%", height: 58 },
+  accountLeft: { left: "1%", bottom: 150, width: "31%", height: 58 },
+  accountCenter: { left: "34.5%", bottom: 150, width: "31%", height: 58 },
+  accountRight: { right: "1%", bottom: 150, width: "31%", height: 58 },
+  coreButton: {
+    position: "absolute",
+    bottom: 3,
+    width: 88,
+    height: 70,
+    borderRadius: 36,
+    borderWidth: 1.7,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingTop: 4,
+    shadowColor: "#0ea5e9",
+    shadowOpacity: 0.5,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 15,
+  },
+  coreGlow: { ...StyleSheet.absoluteFillObject, borderRadius: 36, backgroundColor: "rgba(34,211,238,0.08)" },
+  coreLabel: { fontSize: 7.5, fontWeight: "900", letterSpacing: 1.2, marginTop: -1 },
+  coreIndicator: { position: "absolute", bottom: 5, width: 20, height: 2.5, borderRadius: 3, backgroundColor: "#67e8f9" },
   pressed: { transform: [{ scale: 0.94 }] },
 });

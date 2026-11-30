@@ -31,3 +31,18 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.lesson-animation-keyframe-actions {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lesson-animation-keyframe-actions button {
+  min-width: 0;
+}

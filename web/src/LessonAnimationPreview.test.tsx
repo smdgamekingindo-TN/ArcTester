@@ -80,6 +80,16 @@ describe("LessonAnimationPreview", () => {
     ]);
   });
 
+
+  it("duplicates a selected keyframe at the next snapped time without changing the source cue", () => {
+    const onTimelineChange = vi.fn<(timeline: TimelineAction[]) => void>();
+    const first: TimelineAction = { atMs: 500, action: "move_item", targetIndex: 0, x: 12 };
+    const second: TimelineAction = { atMs: 900, action: "scale_item", targetIndex: 0, scale: 2 };
+    render(<LessonAnimationPreview scene={{ durationMs: 2000, visual: { items: ["Box"] }, timeline: [first, second] }} sceneNumber={1} onTimelineChange={onTimelineChange}/>);
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate keyframe 1 for object 1" }));
+    expect(onTimelineChange).toHaveBeenCalledWith([first, { ...first, atMs: 550 }, second]);
+  });
+
   it("removes only the selected cue from the timeline", () => {
     const onTimelineChange = vi.fn<(timeline: TimelineAction[]) => void>();
     const first: TimelineAction = { atMs: 500, action: "move_item", targetIndex: 0, x: 12 };

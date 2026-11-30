@@ -171,39 +171,41 @@ export default function AdminLessonStudio() {
     } catch { /* Keep invalid JSON visible in the raw editor until corrected. */ }
   }
 
-  function updateSceneList(operation: (scenes: Scene[]) => Scene[]) {
+  function updateSceneList(operation: (scenes: Scene[]) => Scene[]): boolean {
     try {
       const value = JSON.parse(storyboardText) as { scenes: Scene[] };
       value.scenes = operation(value.scenes);
       commitStoryboardText(JSON.stringify(value, null, 2));
       setError("");
+      return true;
     } catch (e) {
       setError((e as Error).message || "Could not update lesson scenes.");
+      return false;
     }
   }
 
   function addScene() {
-    updateSceneList(scenes => addLessonScene(scenes, {
+    const updated = updateSceneList(scenes => addLessonScene(scenes, {
       sceneType: "diagram", title: "New visual scene", narration: "Explain the key idea in this scene.",
       onScreenText: "New concept", durationMs: 5000, visual: { label: "Concept", items: ["Main idea"] },
     } as Scene));
-    setNotice("New visual scene added before the final checkpoint. Review it and save the draft.");
+    if (updated) setNotice("New visual scene added before the final checkpoint. Review it and save the draft.");
   }
 
   function duplicateScene(index: number) {
-    updateSceneList(scenes => duplicateLessonScene(scenes, index));
-    setNotice("Scene duplicated. Edit its content and animation independently, then save the draft.");
+    const updated = updateSceneList(scenes => duplicateLessonScene(scenes, index));
+    if (updated) setNotice("Scene duplicated. Edit its content and animation independently, then save the draft.");
   }
 
   function moveScene(index: number, direction: -1 | 1) {
-    updateSceneList(scenes => moveLessonScene(scenes, index, direction));
-    setNotice("Scene order updated. The final checkpoint remains pinned.");
+    const updated = updateSceneList(scenes => moveLessonScene(scenes, index, direction));
+    if (updated) setNotice("Scene order updated. The final checkpoint remains pinned.");
   }
 
   function deleteScene(index: number) {
     if (!window.confirm("Delete this scene from the unpublished lesson draft?")) return;
-    updateSceneList(scenes => removeLessonScene(scenes, index));
-    setNotice("Scene removed. Save the draft to persist the change.");
+    const updated = updateSceneList(scenes => removeLessonScene(scenes, index));
+    if (updated) setNotice("Scene removed. Save the draft to persist the change.");
   }
 
   function updateSceneCaptions(index: number, captions: LessonCaption[]) {

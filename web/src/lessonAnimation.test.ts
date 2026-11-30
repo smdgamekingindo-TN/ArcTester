@@ -10,6 +10,7 @@ const scene: AnimatedScene = {
     { atMs: 3000, action: "reveal_step", targetIndex: 0 },
     { atMs: 4000, action: "highlight_step", targetIndex: 1, durationMs: 900 },
     { atMs: 5000, action: "emphasize_text", durationMs: 800 },
+    { atMs: 6000, action: "pulse_item", targetIndex: 0, durationMs: 1200 },
   ],
 };
 
@@ -22,6 +23,14 @@ describe("deterministic lesson scene timeline", () => {
     expect(getSceneAnimationState(scene, 3999).highlightedSteps.has(1)).toBe(false);
     expect(getSceneAnimationState(scene, 4000).highlightedSteps.has(1)).toBe(true);
     expect(getSceneAnimationState(scene, 4900).highlightedSteps.has(1)).toBe(false);
+  });
+
+  it("pulses diagram items deterministically and stops at the cue boundary", () => {
+    expect(getSceneAnimationState(scene, 5999).itemMotion[0].pulseScale).toBe(1);
+    expect(getSceneAnimationState(scene, 6300).itemMotion[0].pulseScale).toBeCloseTo(1.12);
+    expect(getSceneAnimationState(scene, 6600).itemMotion[0].pulseScale).toBeCloseTo(1);
+    expect(getSceneAnimationState(scene, 6900).itemMotion[0].pulseScale).toBeCloseTo(0.88);
+    expect(getSceneAnimationState(scene, 7200).itemMotion[0].pulseScale).toBe(1);
   });
 
   it("holds highlights and text emphasis only for their cue duration", () => {
@@ -37,6 +46,7 @@ describe("deterministic lesson scene timeline", () => {
     expect(state.visibleSteps.size).toBe(2);
     expect(state.highlightedSteps.size).toBe(0);
     expect(state.highlightedItems.size).toBe(0);
+    expect(state.itemMotion[0].pulseScale).toBe(1);
     expect(state.emphasizeText).toBe(false);
   });
 
@@ -70,8 +80,8 @@ describe("deterministic lesson scene timeline", () => {
         { atMs: 1000, action: "fade_item", targetIndex: 1, opacity: 0.2, durationMs: 800 },
       ],
     };
-    expect(getSceneAnimationState(motionScene, 1400).itemMotion[1]).toEqual({ x: 40, y: 10, scale: 1.3, rotationDeg: 30, opacity: 0.6, borderRadius: 12 });
-    expect(getSceneAnimationState(motionScene, 0, true).itemMotion[1]).toEqual({ x: 80, y: 20, scale: 1.6, rotationDeg: 60, opacity: 1, borderRadius: 12 });
+    expect(getSceneAnimationState(motionScene, 1400).itemMotion[1]).toEqual({ x: 40, y: 10, scale: 1.3, rotationDeg: 30, opacity: 0.6, borderRadius: 12, pulseScale: 1 });
+    expect(getSceneAnimationState(motionScene, 0, true).itemMotion[1]).toEqual({ x: 80, y: 20, scale: 1.6, rotationDeg: 60, opacity: 1, borderRadius: 12, pulseScale: 1 });
   });
 
 });

@@ -57,6 +57,18 @@ describe("static lesson content contracts", () => {
     expect(LessonSceneSchema.safeParse({ ...scene, sceneType: "text_reveal" }).success).toBe(false);
   });
 
+  it("validates timed item pulse targets and diagram-only usage", () => {
+    const scene = {
+      sceneType: "diagram", title: "Pulse", narration: "Watch the active node pulse to draw attention.", onScreenText: "", durationMs: 5000,
+      visual: { label: "", items: ["A", "B"], connections: [], equation: "", steps: [] },
+      timeline: [{ atMs: 700, action: "pulse_item", targetIndex: 1, durationMs: 1200 }],
+    };
+    expect(LessonSceneSchema.safeParse(scene).success).toBe(true);
+    expect(LessonSceneSchema.safeParse({ ...scene, timeline: [{ atMs: 700, action: "pulse_item" }] }).success).toBe(false);
+    expect(LessonSceneSchema.safeParse({ ...scene, timeline: [{ atMs: 700, action: "pulse_item", targetIndex: 2 }] }).success).toBe(false);
+    expect(LessonSceneSchema.safeParse({ ...scene, sceneType: "step_sequence" }).success).toBe(false);
+  });
+
   it("validates step highlight targets and rejects missing or out-of-range targets", () => {
     const scene = {
       sceneType: "step_sequence", title: "Step cues", narration: "Follow the steps and focus on the active one.", onScreenText: "", durationMs: 5000,

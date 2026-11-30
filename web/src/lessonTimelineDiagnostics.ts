@@ -25,9 +25,9 @@ export function diagnoseSceneTimeline(scene: TimelineDiagnosticScene): string[] 
   const steps = scene.visual?.steps ?? [];
   const connections = scene.visual?.connections ?? [];
   const issues: string[] = [];
-  const itemTargets = new Set(["reveal_item", "highlight_item", "move_item", "scale_item", "rotate_item", "fade_item", "morph_item"]);
+  const itemTargets = new Set(["reveal_item", "highlight_item", "move_item", "scale_item", "rotate_item", "fade_item", "morph_item", "pulse_item"]);
   const connectionTargets = new Set(["reveal_connection", "highlight_connection"]);
-  const motionActions = new Set(["move_item", "scale_item", "rotate_item", "fade_item", "morph_item"]);
+  const motionActions = new Set(["move_item", "scale_item", "rotate_item", "fade_item", "morph_item", "pulse_item"]);
 
   for (let index = 0; index < timeline.length; index += 1) {
     const cue = timeline[index];

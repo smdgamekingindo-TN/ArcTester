@@ -15,6 +15,12 @@ describe("diagnoseSceneTimeline", () => {
     expect(diagnoseSceneTimeline({ sceneType: "step_sequence", durationMs: 5000, visual: { items: [], steps: ["One"] }, timeline: [{ atMs: 700, action: "highlight_step", targetIndex: 1 }] })).toEqual(["Cue 1 targets a step that does not exist."]);
   });
 
+  it("accepts item pulse cues and rejects invalid targets or scene types", () => {
+    expect(diagnoseSceneTimeline({ sceneType: "diagram", durationMs: 5000, visual: { items: ["A", "B"], steps: [] }, timeline: [{ atMs: 700, action: "pulse_item", targetIndex: 1, durationMs: 900 }] })).toEqual([]);
+    expect(diagnoseSceneTimeline({ sceneType: "text_reveal", durationMs: 5000, visual: { items: ["A"], steps: [] }, timeline: [{ atMs: 700, action: "pulse_item", targetIndex: 0 }] })).toEqual(["Cue 1 uses item motion outside a diagram scene."]);
+    expect(diagnoseSceneTimeline({ sceneType: "diagram", durationMs: 5000, visual: { items: ["A"], steps: [] }, timeline: [{ atMs: 700, action: "pulse_item", targetIndex: 1 }] })).toEqual(["Cue 1 targets a diagram item that does not exist."]);
+  });
+
   it("accepts a valid ordered timeline", () => {
     expect(diagnoseSceneTimeline({ sceneType: "step_sequence", durationMs: 5000, visual: { items: [], steps: ["One", "Two"] }, timeline: [{ atMs: 500, durationMs: 600, action: "reveal_step", targetIndex: 0 }] })).toEqual([]);
   });

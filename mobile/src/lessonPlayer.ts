@@ -20,7 +20,7 @@ export type LessonScene = {
 
 export type LessonTimelineAction = {
   atMs: number;
-  action: "reveal_item" | "highlight_item" | "reveal_step" | "highlight_step" | "reveal_connection" | "highlight_connection" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item" | "morph_item";
+  action: "reveal_item" | "highlight_item" | "reveal_step" | "highlight_step" | "reveal_connection" | "highlight_connection" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item" | "morph_item" | "pulse_item";
   targetIndex?: number;
   durationMs?: number;
   easing?: "linear" | "ease_in" | "ease_out" | "ease_in_out";
@@ -102,7 +102,7 @@ export function formatLessonTime(milliseconds: number): string {
   const minutes = Math.floor(seconds / 60);
   return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
 }
-export type ItemMotion = { x: number; y: number; scale: number; rotationDeg: number; opacity: number; borderRadius: number };
+export type ItemMotion = { x: number; y: number; scale: number; rotationDeg: number; opacity: number; borderRadius: number; pulseScale: number };
 export type SceneAnimationState = {
   visibleItems: Set<number>;
   highlightedItems: Set<number>;
@@ -135,6 +135,13 @@ function morphRadius(actions: LessonTimelineAction[], now: number): number {
   }
   return from;
 }
+function pulseScale(actions: LessonTimelineAction[], now: number): number {
+  const action = actions.filter((cue) => cue.action === "pulse_item").sort((a, b) => a.atMs - b.atMs).find((cue) => now >= cue.atMs && now < cue.atMs + (cue.durationMs ?? 600));
+  if (!action) return 1;
+  const progress = (now - action.atMs) / Math.max(1, action.durationMs ?? 600);
+  return 1 + Math.sin(progress * Math.PI * 2) * 0.12;
+}
+
 function keyframedValue(actions: LessonTimelineAction[], now: number, actionName: LessonTimelineAction["action"], key: "x" | "y" | "scale" | "rotationDeg" | "opacity", initial: number): number {
   const keyframes = actions.filter((action) => action.action === actionName && typeof action[key] === "number").sort((a, b) => a.atMs - b.atMs);
   let from = initial;
@@ -167,6 +174,7 @@ export function getSceneAnimationState(scene: LessonScene, timeMs: number, reduc
       rotationDeg: keyframedValue(actions, now, "rotate_item", "rotationDeg", 0),
       opacity: reducedMotion ? 1 : keyframedValue(actions, now, "fade_item", "opacity", 1),
       borderRadius: morphRadius(actions, now),
+      pulseScale: reducedMotion ? 1 : pulseScale(actions, now),
     };
   });
   if (reducedMotion || timeline.length === 0) {

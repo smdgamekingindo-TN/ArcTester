@@ -11,24 +11,6 @@ type Props = {
   reduceMotion: boolean;
 };
 
-const mainItems = [
-  { id: "home" as const, label: "Dashboard", icon: "view-dashboard-outline" as const, position: styles.dashboardPosition },
-  { id: "exams" as const, label: "Exams", icon: "clipboard-text-outline" as const, position: styles.examsPosition },
-  { id: "learn" as const, label: "Lessons", icon: "book-open-page-variant" as const, position: styles.lessonsPosition },
-  { id: "account" as const, label: "Account", icon: "account-circle-outline" as const, position: styles.accountPosition },
-];
-
-const examItems = [
-  { id: "practice" as const, label: "Practice", icon: "pencil-box-multiple-outline" as const, position: styles.outerLeft },
-  { id: "exams" as const, label: "Assigned Exams", icon: "clipboard-check-outline" as const, position: styles.outerRight },
-];
-
-const accountItems = [
-  { id: "profile" as const, label: "Profile", icon: "account-outline" as const, position: styles.accountLeft },
-  { id: "settings" as const, label: "Settings", icon: "cog-outline" as const, position: styles.accountCenter },
-  { id: "security" as const, label: "Security", icon: "shield-lock-outline" as const, position: styles.accountRight },
-];
-
 function parentFor(tab: StudentTab): "home" | ParentGroup | "learn" {
   if (tab === "practice" || tab === "exams") return "exams";
   if (tab === "profile" || tab === "settings" || tab === "security") return "account";
@@ -277,10 +259,10 @@ const styles = StyleSheet.create({
   actionLabel: { fontSize: 10, fontWeight: "800", letterSpacing: 0.1 },
   compactLabel: { fontSize: 9.5 },
   activeDot: { position: "absolute", top: 4, width: 5, height: 5, borderRadius: 3, backgroundColor: "#67e8f9" },
-  dashboardPosition: { left: "3%", bottom: 56 },
-  examsPosition: { left: "25%", bottom: 91 },
-  lessonsPosition: { right: "25%", bottom: 91 },
-  accountPosition: { right: "3%", bottom: 56 },
+  dashboardPosition: { left: "3%", bottom: 44 },
+  examsPosition: { left: "25%", bottom: 74 },
+  lessonsPosition: { right: "25%", bottom: 74 },
+  accountPosition: { right: "3%", bottom: 44 },
   outerLeft: { left: "1%", bottom: 150, width: "48%", height: 58 },
   outerRight: { right: "1%", bottom: 150, width: "48%", height: 58 },
   accountLeft: { left: "1%", bottom: 150, width: "31%", height: 58 },
@@ -307,3 +289,23 @@ const styles = StyleSheet.create({
   coreIndicator: { position: "absolute", bottom: 5, width: 20, height: 2.5, borderRadius: 3, backgroundColor: "#67e8f9" },
   pressed: { transform: [{ scale: 0.94 }] },
 });
+
+
+const mainItems = [
+  { id: "home" as const, label: "Dashboard", icon: "view-dashboard-outline" as const, position: styles.dashboardPosition },
+  { id: "exams" as const, label: "Exams", icon: "clipboard-text-outline" as const, position: styles.examsPosition },
+  { id: "learn" as const, label: "Lessons", icon: "book-open-page-variant" as const, position: styles.lessonsPosition },
+  { id: "account" as const, label: "Account", icon: "account-circle-outline" as const, position: styles.accountPosition },
+];
+
+const examItems = [
+  { id: "practice" as const, label: "Practice", icon: "pencil-box-multiple-outline" as const, position: styles.outerLeft },
+  { id: "exams" as const, label: "Assigned Exams", icon: "clipboard-check-outline" as const, position: styles.outerRight },
+];
+
+const accountItems = [
+  { id: "profile" as const, label: "Profile", icon: "account-outline" as const, position: styles.accountLeft },
+  { id: "settings" as const, label: "Settings", icon: "cog-outline" as const, position: styles.accountCenter },
+  { id: "security" as const, label: "Security", icon: "shield-lock-outline" as const, position: styles.accountRight },
+];
+

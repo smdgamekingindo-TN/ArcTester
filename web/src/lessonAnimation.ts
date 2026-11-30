@@ -96,7 +96,7 @@ function pulseScale(actions: TimelineAction[], now: number): number {
   const action = actions.filter((cue) => cue.action === "pulse_item").sort((a, b) => a.atMs - b.atMs).find((cue) => now >= cue.atMs && now < cue.atMs + (cue.durationMs ?? 600));
   if (!action) return 1;
   const progress = (now - action.atMs) / Math.max(1, action.durationMs ?? 600);
-  return 1 + Math.sin(progress * Math.PI * 4) * 0.12;
+  return 1 + Math.sin(progress * Math.PI * 2) * 0.12;
 }
 
 function keyframedValue(actions: TimelineAction[], now: number, actionName: TimelineAction["action"], key: "x" | "y" | "scale" | "rotationDeg" | "opacity", initial: number): number {

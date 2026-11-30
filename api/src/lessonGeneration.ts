@@ -70,6 +70,22 @@ const SceneTimelineActionSchema = z.object({
   if (action.action === "morph_item" && action.shape === undefined) {
     ctx.addIssue({ code: "custom", message: "Morph actions require a target shape.", path: ["shape"] });
   }
+  const allowedProperties: Record<string, string[]> = {
+    reveal_item: [], highlight_item: [], reveal_step: [], highlight_step: [],
+    reveal_connection: [], highlight_connection: [], emphasize_text: [],
+    move_item: ["x", "y"], scale_item: ["scale"], rotate_item: ["rotationDeg"],
+    fade_item: ["opacity"], morph_item: ["shape"], pulse_item: [],
+    camera_transform: ["x", "y", "scale"],
+  };
+  for (const property of ["x", "y", "scale", "rotationDeg", "opacity", "shape"]) {
+    if (action[property as keyof typeof action] !== undefined && !allowedProperties[action.action].includes(property)) {
+      ctx.addIssue({
+        code: "custom",
+        message: property + " is not supported by this timeline action.",
+        path: [property],
+      });
+    }
+  }
   if (action.action !== "morph_item" && action.shape !== undefined) {
     ctx.addIssue({ code: "custom", message: "Shape is supported only by morph actions.", path: ["shape"] });
   }

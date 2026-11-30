@@ -7,7 +7,8 @@ import {
   MAX_LESSON_SCENES,
 } from "./lessonSceneEditor";
 
-const scenes = [
+type TestScene = { sceneType: string; title: string; narration: string; onScreenText: string; durationMs: number; visual?: { items?: string[]; steps?: string[] } };
+const scenes: TestScene[] = [
   { sceneType: "title_card", title: "Intro", narration: "Start", onScreenText: "Intro", durationMs: 3000 },
   { sceneType: "diagram", title: "Visual", narration: "Explain", onScreenText: "Diagram", durationMs: 4000, visual: { items: ["A"] } },
   { sceneType: "step_sequence", title: "Steps", narration: "Trace", onScreenText: "Steps", durationMs: 5000, visual: { steps: ["One", "Two"] } },
@@ -18,7 +19,7 @@ describe("lesson scene authoring operations", () => {
   it("inserts a new diagram before the required final checkpoint", () => {
     const added = addLessonScene(scenes, { sceneType: "diagram", title: "New", narration: "", onScreenText: "New", durationMs: 5000 });
     expect(added.map(scene => scene.title)).toEqual(["Intro", "Visual", "Steps", "New", "Review"]);
-    expect(added.at(-1)?.sceneType).toBe("checkpoint");
+    expect(added[added.length - 1]?.sceneType).toBe("checkpoint");
   });
 
   it("duplicates nested scene data without mutating the original", () => {

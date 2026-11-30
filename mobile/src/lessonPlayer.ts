@@ -86,6 +86,24 @@ export function getLessonPositionAtTime(storyboard: LessonStoryboard, timeMs: nu
   return { sceneIndex: scenes.length - 1, sceneTimeMs: Math.max(0, scenes[scenes.length - 1].durationMs) };
 }
 
+
+/** Keep forward seeking from bypassing any unanswered interactive scene. */
+export function getLessonPositionRespectingCheckpoints(
+  storyboard: LessonStoryboard,
+  timeMs: number,
+  currentSceneIndex: number,
+  completedCheckpointIndices: ReadonlySet<number>,
+): LessonScenePosition {
+  const requested = getLessonPositionAtTime(storyboard, timeMs);
+  if (requested.sceneIndex <= currentSceneIndex) return requested;
+  for (let index = Math.max(0, currentSceneIndex); index <= requested.sceneIndex; index += 1) {
+    if (storyboard.scenes[index]?.interaction && !completedCheckpointIndices.has(index)) {
+      return { sceneIndex: index, sceneTimeMs: 0 };
+    }
+  }
+  return requested;
+}
+
 export function getActiveLessonCaption(scene: LessonScene, timeMs: number): string {
   if (!Array.isArray(scene.captions) || scene.captions.length === 0) return scene.narration;
   const safeTime = Number.isFinite(timeMs) ? Math.max(0, Math.min(scene.durationMs, timeMs)) : 0;

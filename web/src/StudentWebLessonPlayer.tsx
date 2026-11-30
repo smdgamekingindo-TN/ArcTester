@@ -4,7 +4,7 @@ import { getLessonPositionRespectingCheckpoints, getSceneAnimationState } from "
 
 type TimelineAction = {
   atMs: number;
-  action: "reveal_item" | "highlight_item" | "reveal_step" | "highlight_step" | "reveal_connection" | "highlight_connection" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item" | "morph_item" | "pulse_item";
+  action: "reveal_item" | "highlight_item" | "reveal_step" | "highlight_step" | "reveal_connection" | "highlight_connection" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item" | "morph_item" | "pulse_item" | "camera_transform";
   targetIndex?: number;
   durationMs?: number;
   easing?: "linear" | "ease_in" | "ease_out" | "ease_in_out";
@@ -357,7 +357,7 @@ export default function StudentWebLessonPlayer() {
         <h2>{scene.title}</h2>
         {scene.onScreenText ? <p className={`web-lesson-onscreen${animationState?.emphasizeText ? " is-emphasized" : ""}`}>{scene.onScreenText}</p> : null}
         {activeCaption ? <p className="web-lesson-caption" role="status" aria-label="Synchronized caption">{activeCaption}</p> : null}
-        {scene.sceneType === "diagram" && scene.visual.items.length ? <div className="web-lesson-diagram" aria-label={scene.visual.label || "Lesson diagram"}>
+        {scene.sceneType === "diagram" && scene.visual.items.length ? <div className="web-lesson-diagram" aria-label={scene.visual.label || "Lesson diagram"} style={{ transform: `translate(${animationState?.camera.x ?? 0}px, ${animationState?.camera.y ?? 0}px) scale(${animationState?.camera.scale ?? 1})`, transformOrigin: "center center" }}>
           {scene.visual.items.map((item, index) => {
             const visible = animationState?.visibleItems.has(index) ?? true;
             const highlighted = animationState?.highlightedItems.has(index) ?? false;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getLessonPositionAtTime, getSceneAnimationState, getActiveLessonCaption, getNextLessonPlaybackRate, getNarrationTimelineMs, shouldUseNarrationClock, type LessonScene, type LessonStoryboard, type PublishedLesson } from "./lessonPlayer";
+import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getLessonPositionAtTime, getLessonPositionRespectingCheckpoints, getSceneAnimationState, getActiveLessonCaption, getNextLessonPlaybackRate, getNarrationTimelineMs, shouldUseNarrationClock, type LessonScene, type LessonStoryboard, type PublishedLesson } from "./lessonPlayer";
 
 const storyboard: LessonStoryboard = {
   scenes: [
@@ -133,5 +133,34 @@ describe("lesson checkpoint navigation", () => {
   it("allows navigation after a correct answer or exhausted retries", () => {
     expect(canAdvanceLessonScene(true, { correct: true, canRetry: false })).toBe(true);
     expect(canAdvanceLessonScene(true, { correct: false, canRetry: false })).toBe(true);
+  });
+});
+
+
+describe("mobile checkpoint-aware lesson seeking", () => {
+  const interactiveStoryboard: LessonStoryboard = {
+    scenes: [
+      storyboard.scenes[0],
+      { ...storyboard.scenes[1], interaction: { type: "single_choice", prompt: "Choose", options: ["A", "B"], correctOptionIndices: [0], explanation: "A" } },
+      { ...storyboard.scenes[2], sceneType: "text_reveal" },
+      { ...storyboard.scenes[2], interaction: { type: "multiple_choice", prompt: "Choose", options: ["A", "B"], correctOptionIndices: [1], explanation: "B" } },
+    ],
+  };
+
+  it("blocks forward seeking at the first unanswered interaction even when its scene type is not checkpoint", () => {
+    expect(getLessonPositionRespectingCheckpoints(interactiveStoryboard, 9000, 0, new Set()))
+      .toEqual({ sceneIndex: 1, sceneTimeMs: 0 });
+  });
+
+  it("continues to the next unanswered interaction after earlier checkpoints are completed", () => {
+    expect(getLessonPositionRespectingCheckpoints(interactiveStoryboard, 12000, 0, new Set([1])))
+      .toEqual({ sceneIndex: 3, sceneTimeMs: 0 });
+  });
+
+  it("allows seeking beyond all completed interactions and seeking backward", () => {
+    expect(getLessonPositionRespectingCheckpoints(interactiveStoryboard, 12000, 0, new Set([1, 3])))
+      .toEqual({ sceneIndex: 3, sceneTimeMs: 2000 });
+    expect(getLessonPositionRespectingCheckpoints(interactiveStoryboard, 1000, 2, new Set()))
+      .toEqual({ sceneIndex: 0, sceneTimeMs: 1000 });
   });
 });

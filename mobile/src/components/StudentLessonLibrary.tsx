@@ -3,7 +3,7 @@ import { ActivityIndicator, Animated, Easing, StyleSheet, Text, TouchableOpacity
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { getLocalValue, setLocalValue } from "../localSettings";
-import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getLessonPositionAtTime, getActiveLessonCaption, getNarrationTimelineMs, getNextLessonPlaybackRate, getSceneAnimationState, shouldUseNarrationClock, type PublishedLesson } from "../lessonPlayer";
+import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getLessonPositionAtTime, getLessonPositionRespectingCheckpoints, getActiveLessonCaption, getNarrationTimelineMs, getNextLessonPlaybackRate, getSceneAnimationState, shouldUseNarrationClock, type PublishedLesson } from "../lessonPlayer";
 import { mobilePalette, radius, spacing, typeScale } from "../design/tokens";
 
 export type PublishedLessonSummary = {
@@ -275,18 +275,14 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
 
   const seekLessonTo = (requestedTimeMs: number) => {
     if (!activeLesson || totalDuration <= 0) return;
-    const position = getLessonPositionAtTime(activeLesson.storyboard, requestedTimeMs);
-    let targetIndex = position.sceneIndex;
-    let targetTime = position.sceneTimeMs;
-    if (targetIndex > safeIndex) {
-      const checkpointBarrier = activeLesson.storyboard.scenes.findIndex((item, index) =>
-        index >= safeIndex && index <= targetIndex && item.sceneType === "checkpoint" && !completedCheckpointIndices.has(index)
-      );
-      if (checkpointBarrier >= 0) {
-        targetIndex = checkpointBarrier;
-        targetTime = 0;
-      }
-    }
+    const position = getLessonPositionRespectingCheckpoints(
+      activeLesson.storyboard,
+      requestedTimeMs,
+      safeIndex,
+      completedCheckpointIndices,
+    );
+    const targetIndex = position.sceneIndex;
+    const targetTime = position.sceneTimeMs;
     setPlaying(false);
     audioPlayer.pause();
     setCompleted(false);

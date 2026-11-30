@@ -28,7 +28,7 @@ const VisualSchema = z.object({
 
 const SceneTimelineActionSchema = z.object({
   atMs: z.number().int().min(0).max(45000),
-  action: z.enum(["reveal_item", "highlight_item", "reveal_step", "highlight_step", "reveal_connection, "highlight_connection", "emphasize_text", "move_item", "scale_item", "rotate_item", "fade_item", "morph_item"]),
+  action: z.enum(["reveal_item", "highlight_item", "reveal_step", "highlight_step", "reveal_connection", "highlight_connection", "emphasize_text", "move_item", "scale_item", "rotate_item", "fade_item", "morph_item"]),
   targetIndex: z.number().int().min(0).max(15).optional(),
   durationMs: z.number().int().min(100).max(10000).default(600),
   easing: z.enum(["linear", "ease_in", "ease_out", "ease_in_out"]).default("linear"),

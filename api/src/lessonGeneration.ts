@@ -125,6 +125,15 @@ export const LessonSceneSchema = z.object({
       ctx.addIssue({ code: "custom", message: "Connection actions are supported only by diagram scenes.", path: ["timeline", actionIndex, "action"] });
     }
   });
+  for (let index = 1; index < scene.timeline.length; index += 1) {
+    if (scene.timeline[index].atMs < scene.timeline[index - 1].atMs) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Timeline actions must be ordered by start time.",
+        path: ["timeline", index, "atMs"],
+      });
+    }
+  }
   const animatedProperties: Record<string, string[]> = {
     move_item: ["x", "y"], scale_item: ["scale"], rotate_item: ["rotationDeg"],
     fade_item: ["opacity"], morph_item: ["shape"], pulse_item: ["pulse"],

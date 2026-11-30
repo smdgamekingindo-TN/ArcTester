@@ -38,6 +38,22 @@ describe("static lesson content contracts", () => {
     }).success).toBe(true);
   });
 
+  it("rejects out-of-order cues while allowing simultaneous independent cues", () => {
+    const scene = {
+      sceneType: "diagram", title: "Cue order", narration: "Follow the diagram changes in timeline order.", onScreenText: "", durationMs: 5000,
+      visual: { label: "", items: ["A", "B"], connections: [], equation: "", steps: [] },
+      timeline: [
+        { atMs: 900, action: "reveal_item", targetIndex: 1 },
+        { atMs: 400, action: "reveal_item", targetIndex: 0 },
+      ],
+    };
+    expect(LessonSceneSchema.safeParse(scene).success).toBe(false);
+    expect(LessonSceneSchema.safeParse({ ...scene, timeline: [
+      { atMs: 400, action: "reveal_item", targetIndex: 0 },
+      { atMs: 400, action: "reveal_item", targetIndex: 1 },
+    ] }).success).toBe(true);
+  });
+
   it("rejects overlapping cues for the same animated property but allows independent properties", () => {
     const scene = {
       sceneType: "diagram", title: "Overlapping motion", narration: "Watch the node move and resize independently.", onScreenText: "", durationMs: 6000,

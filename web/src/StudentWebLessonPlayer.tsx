@@ -4,7 +4,7 @@ import { getLessonPositionRespectingCheckpoints, getSceneAnimationState } from "
 
 type TimelineAction = {
   atMs: number;
-  action: "reveal_item" | "highlight_item" | "reveal_step" | "highlight_step" | "reveal_connection" | "highlight_connection" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item" | "morph_item";
+  action: "reveal_item" | "highlight_item" | "reveal_step" | "highlight_step" | "reveal_connection" | "highlight_connection" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item" | "morph_item" | "pulse_item";
   targetIndex?: number;
   durationMs?: number;
   easing?: "linear" | "ease_in" | "ease_out" | "ease_in_out";
@@ -363,7 +363,7 @@ export default function StudentWebLessonPlayer() {
             const highlighted = animationState?.highlightedItems.has(index) ?? false;
             const motion = animationState?.itemMotion[index];
             const visualOpacity = (visible ? 1 : 0) * (motion?.opacity ?? 1);
-            const transform = `translate(${motion?.x ?? 0}px, ${motion?.y ?? 0}px) scale(${motion?.scale ?? 1}) rotate(${motion?.rotationDeg ?? 0}deg)`;
+            const transform = `translate(${motion?.x ?? 0}px, ${motion?.y ?? 0}px) scale(${(motion?.scale ?? 1) * (motion?.pulseScale ?? 1)}) rotate(${motion?.rotationDeg ?? 0}deg)`;
             return <div className={`web-lesson-diagram-item${visible ? "" : " is-hidden"}${highlighted ? " is-highlighted" : ""}`} key={item} aria-hidden={!visible || visualOpacity < 0.05} style={{ opacity: visualOpacity, transform, borderRadius: `${motion?.borderRadius ?? 12}px` }}><span>{index + 1}</span><strong>{item}</strong></div>;
           })}
           {scene.visual.connections.length ? <ul>{scene.visual.connections.map((connection, index) => {

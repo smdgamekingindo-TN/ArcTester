@@ -38,6 +38,26 @@ async function assertWorkspaceFolder(token: string, rootId: string, folderId: st
 function validName(name: unknown): name is string {
   return typeof name === "string" && name.trim().length > 0 && name.trim().length <= 180 && !/[\\/\\\\]/.test(name.trim());
 }
+
+export function folderMoveWouldCreateCycle(sourceFolderId: string, destinationAncestors: string[]): boolean {
+  return destinationAncestors.includes(sourceFolderId);
+}
+
+async function assertSafeMoveDestination(token: string, rootId: string, sourceId: string, sourceMimeType: string, destinationId: string): Promise<void> {
+  if (sourceMimeType !== "application/vnd.google-apps.folder") return;
+  let current = destinationId;
+  const ancestors: string[] = [];
+  for (let depth = 0; depth < 30; depth++) {
+    ancestors.push(current);
+    if (folderMoveWouldCreateCycle(sourceId, ancestors)) throw new AppError(400, "A folder cannot be moved into itself or one of its subfolders.");
+    if (current === rootId) return;
+    const folder = await driveJson<DriveFile>(token, "/files/" + encodeURIComponent(current) + "?fields=id,mimeType,parents,trashed");
+    if (folder.mimeType !== "application/vnd.google-apps.folder" || folder.trashed) throw new AppError(403, "Choose an active folder in the ArcTester file workspace.");
+    current = folder.parents?.[0] ?? "";
+    if (!current) break;
+  }
+  throw new AppError(403, "That destination is outside the ArcTester admin file workspace.");
+}
 export function adminDriveFilesRouter(db: PrismaClient): Router {
   const router = Router();
   router.use("/admin/drive-files", requireAuth, requireAdmin(db));
@@ -109,7 +129,18 @@ export function adminDriveFilesRouter(db: PrismaClient): Router {
       const current = await driveJson<DriveFile>(accessToken, "/files/" + encodeURIComponent(id) + "?fields=id,name,mimeType,parents");
       if (!current.parents?.[0]) throw new AppError(403, "File is not in the admin workspace.");
       await assertWorkspaceFolder(accessToken, rootId, current.parents[0]);
-      const { name, content } = req.body as { name?: unknown; content?: unknown };
+      const { name, content, parentId } = req.body as { name?: unknown; content?: unknown; parentId?: unknown };
+      if (parentId !== undefined) {
+        if (typeof parentId !== "string" || (name !== undefined || content !== undefined)) return res.status(400).json({ error: "Move must be a separate operation with a valid destination folder." });
+        const destinationId = parentId || rootId;
+        await assertWorkspaceFolder(accessToken, rootId, destinationId);
+        await assertSafeMoveDestination(accessToken, rootId, id, current.mimeType, destinationId);
+        const currentParent = current.parents[0];
+        if (currentParent === destinationId) return res.json({ file: current });
+        const params = new URLSearchParams({ addParents: destinationId, removeParents: currentParent, fields: "id,name,mimeType,parents,size,modifiedTime,webViewLink" });
+        const file = await driveJson<DriveFile>(accessToken, "/files/" + encodeURIComponent(id) + "?" + params, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({}) });
+        return res.json({ file });
+      }
       if (name !== undefined && !validName(name)) return res.status(400).json({ error: "Enter a valid name (max 180 characters)." });
       if (name !== undefined && typeof content === "string") return res.status(400).json({ error: "Rename and save are separate operations." });
       if (name !== undefined) {

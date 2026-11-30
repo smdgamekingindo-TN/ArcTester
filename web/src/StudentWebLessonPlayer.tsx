@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { request, API } from "./apiClient";
-import { getLessonPositionAtTime, getSceneAnimationState } from "./lessonAnimation";
+import { getLessonPositionRespectingCheckpoints, getSceneAnimationState } from "./lessonAnimation";
 
 type TimelineAction = {
   atMs: number;
@@ -73,6 +73,7 @@ export default function StudentWebLessonPlayer() {
   const [interactionSelection, setInteractionSelection] = useState<number[]>([]);
   const [interactionAttempts, setInteractionAttempts] = useState(0);
   const [interactionFeedback, setInteractionFeedback] = useState<{ correct: boolean; canRetry: boolean; hint: string; explanation: string } | null>(null);
+  const [completedCheckpointIndices, setCompletedCheckpointIndices] = useState<Set<number>>(new Set());
   const animationBaseRef = useRef(0);
   const pendingSeekTimeRef = useRef<number | null>(null);
   const [subjectFilter, setSubjectFilter] = useState("all");
@@ -190,6 +191,7 @@ export default function StudentWebLessonPlayer() {
         lesson = result.lesson;
       }
       setActive(lesson);
+      setCompletedCheckpointIndices(new Set());
       setActivePackage(packagePlayback);
       setSceneIndex(0);
     } catch (cause) {
@@ -207,7 +209,7 @@ export default function StudentWebLessonPlayer() {
   };
   const seekLesson = (timeMs: number) => {
     if (!active) return;
-    const position = getLessonPositionAtTime(active.storyboard.scenes, timeMs);
+    const position = getLessonPositionRespectingCheckpoints(active.storyboard.scenes, timeMs, sceneIndex, completedCheckpointIndices);
     narrationRequestRef.current += 1;
     audio?.pause();
     setAudio(null);
@@ -333,7 +335,9 @@ export default function StudentWebLessonPlayer() {
     const correct = selected.length === expected.length && selected.every((value, index) => value === expected[index]);
     const remaining = Math.max(0, (interaction.maxAttempts ?? 3) - attempt);
     setInteractionAttempts(attempt);
-    setInteractionFeedback({ correct, canRetry: !correct && interaction.allowRetry !== false && remaining > 0, hint: !correct ? interaction.hint ?? "" : "", explanation: interaction.explanation });
+    const canRetry = !correct && interaction.allowRetry !== false && remaining > 0;
+    setInteractionFeedback({ correct, canRetry, hint: !correct ? interaction.hint ?? "" : "", explanation: interaction.explanation });
+    if (correct || !canRetry) setCompletedCheckpointIndices((current) => new Set([...current, sceneIndex]));
   };
 
   if (active && scene) {

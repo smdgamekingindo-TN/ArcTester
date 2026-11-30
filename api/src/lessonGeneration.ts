@@ -28,7 +28,7 @@ const VisualSchema = z.object({
 
 const SceneTimelineActionSchema = z.object({
   atMs: z.number().int().min(0).max(45000),
-  action: z.enum(["reveal_item", "highlight_item", "reveal_step", "highlight_step", "reveal_connection", "highlight_connection", "emphasize_text", "move_item", "scale_item", "rotate_item", "fade_item", "morph_item", "pulse_item"]),
+  action: z.enum(["reveal_item", "highlight_item", "reveal_step", "highlight_step", "reveal_connection", "highlight_connection", "emphasize_text", "move_item", "scale_item", "rotate_item", "fade_item", "morph_item", "pulse_item", "camera_transform"]),
   targetIndex: z.number().int().min(0).max(15).optional(),
   durationMs: z.number().int().min(100).max(10000).default(600),
   easing: z.enum(["linear", "ease_in", "ease_out", "ease_in_out"]).default("linear"),
@@ -57,6 +57,15 @@ const SceneTimelineActionSchema = z.object({
   }
   if (action.action === "fade_item" && action.opacity === undefined) {
     ctx.addIssue({ code: "custom", message: "Fade actions require an opacity value.", path: ["opacity"] });
+  }
+  if (action.action === "camera_transform" && action.targetIndex !== undefined) {
+    ctx.addIssue({ code: "custom", message: "Camera transforms do not use an item target.", path: ["targetIndex"] });
+  }
+  if (action.action === "camera_transform" && action.x === undefined && action.y === undefined && action.scale === undefined) {
+    ctx.addIssue({ code: "custom", message: "Camera transforms require an X offset, Y offset, or zoom value.", path: ["scale"] });
+  }
+  if (action.action === "camera_transform" && action.scale !== undefined && (action.scale < 0.5 || action.scale > 3)) {
+    ctx.addIssue({ code: "custom", message: "Camera zoom must be between 0.5 and 3.", path: ["scale"] });
   }
   if (action.action === "morph_item" && action.shape === undefined) {
     ctx.addIssue({ code: "custom", message: "Morph actions require a target shape.", path: ["shape"] });
@@ -97,7 +106,7 @@ export const LessonSceneSchema = z.object({
     if (["reveal_item", "highlight_item", "move_item", "scale_item", "rotate_item", "fade_item", "morph_item", "pulse_item"].includes(action.action) && (action.targetIndex ?? -1) >= scene.visual.items.length) {
       ctx.addIssue({ code: "custom", message: "Timeline item actions must target a visible diagram item.", path: ["timeline", actionIndex, "targetIndex"] });
     }
-    if (["move_item", "scale_item", "rotate_item", "fade_item", "morph_item", "pulse_item"].includes(action.action) && scene.sceneType !== "diagram") {
+    if (["move_item", "scale_item", "rotate_item", "fade_item", "morph_item", "pulse_item", "camera_transform"].includes(action.action) && scene.sceneType !== "diagram") {
       ctx.addIssue({ code: "custom", message: "Item motion actions are supported only by diagram scenes.", path: ["timeline", actionIndex, "action"] });
     }
     if (["reveal_step", "highlight_step"].includes(action.action) && (action.targetIndex ?? -1) >= scene.visual.steps.length) {

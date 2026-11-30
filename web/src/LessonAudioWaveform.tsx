@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import "./LessonAudioWaveform.css";
 import { buildWaveformPeaks, getCaptionWaveformSegments, waveformPositionToMs, type LessonAudioCaption } from "./lessonAudioWaveform";
 
 type Props = { sceneDurationMs: number; captions: LessonAudioCaption[] };

@@ -49,8 +49,8 @@ describe("lesson scene authoring operations", () => {
   });
 
   it("refuses to remove the only diagram or step-sequence scene", () => {
-    const onlyVisual = [scenes[0], scenes[1], scenes[3]];
-    expect(() => removeLessonScene(onlyVisual, 1)).toThrow(/at least one diagram/i);
+    const onlyVisual = [scenes[0], scenes[0], scenes[0], scenes[1], scenes[3]];
+    expect(() => removeLessonScene(onlyVisual, 3)).toThrow(/at least one diagram/i);
   });
 
   it("enforces the minimum scene count and maximum scene count", () => {

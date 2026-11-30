@@ -10,6 +10,7 @@ const animatedScene: LessonScene = {
     { atMs: 2000, action: "highlight_item", targetIndex: 1, durationMs: 1000 },
     { atMs: 3000, action: "reveal_step", targetIndex: 0 },
     { atMs: 4000, action: "highlight_step", targetIndex: 1, durationMs: 900 },
+    { atMs: 5000, action: "pulse_item", targetIndex: 0, durationMs: 1200 },
   ],
 };
 
@@ -23,6 +24,14 @@ describe("mobile scene animation timeline", () => {
     expect(getSceneAnimationState(animatedScene, 3999).highlightedSteps.has(1)).toBe(false);
     expect(getSceneAnimationState(animatedScene, 4000).highlightedSteps.has(1)).toBe(true);
     expect(getSceneAnimationState(animatedScene, 4900).highlightedSteps.has(1)).toBe(false);
+  });
+
+  it("pulses diagram items on the deterministic scene clock", () => {
+    expect(getSceneAnimationState(animatedScene, 5000).itemMotion[0].pulseScale).toBe(1);
+    expect(getSceneAnimationState(animatedScene, 5300).itemMotion[0].pulseScale).toBeCloseTo(1.12);
+    expect(getSceneAnimationState(animatedScene, 5600).itemMotion[0].pulseScale).toBeCloseTo(1);
+    expect(getSceneAnimationState(animatedScene, 5900).itemMotion[0].pulseScale).toBeCloseTo(0.88);
+    expect(getSceneAnimationState(animatedScene, 6200).itemMotion[0].pulseScale).toBe(1);
   });
 
   it("uses easing curves and chains keyframes from the previous target", () => {

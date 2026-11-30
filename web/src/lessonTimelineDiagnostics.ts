@@ -80,6 +80,19 @@ export function diagnoseSceneTimeline(scene: TimelineDiagnosticScene): string[] 
       issues.push(label + " needs a supported target shape.");
     }
 
+    const allowedProperties: Record<string, string[]> = {
+      reveal_item: [], highlight_item: [], reveal_step: [], highlight_step: [],
+      reveal_connection: [], highlight_connection: [], emphasize_text: [],
+      move_item: ["x", "y"], scale_item: ["scale"], rotate_item: ["rotationDeg"],
+      fade_item: ["opacity"], morph_item: ["shape"], pulse_item: [],
+      camera_transform: ["x", "y", "scale"],
+    };
+    for (const property of ["x", "y", "scale", "rotationDeg", "opacity", "shape"]) {
+      if (cue[property as keyof TimelineDiagnosticCue] !== undefined && !allowedProperties[cue.action]?.includes(property)) {
+        issues.push(label + " uses " + property + " which is not supported by " + cue.action + ".");
+      }
+    }
+
     if (cue.x !== undefined && (!Number.isFinite(cue.x) || cue.x < -500 || cue.x > 500)) issues.push(label + " has an X offset outside the supported range.");
     if (cue.y !== undefined && (!Number.isFinite(cue.y) || cue.y < -500 || cue.y > 500)) issues.push(label + " has a Y offset outside the supported range.");
     if (cue.action !== "camera_transform" && cue.scale !== undefined && (!Number.isFinite(cue.scale) || cue.scale < 0.1 || cue.scale > 4)) issues.push(label + " has a scale outside the supported 0.1–4 range.");

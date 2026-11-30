@@ -212,4 +212,46 @@ describe("AdminLessonStudio", () => {
       allowRetry: true, maxAttempts: 3,
     });
   });
+  it("adds, duplicates, reorders and deletes scenes while protecting the final checkpoint", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/admin/lesson-drafts" && (!init?.method || init.method === "GET")) return response({ drafts: [draft] });
+      if (url.pathname === "/admin/lesson-drafts/draft-1" && (!init?.method || init.method === "GET")) return response({ draft });
+      if (url.pathname === "/admin/lesson-drafts/draft-1" && init?.method === "PATCH") return response({ ok: true, draft });
+      return response({ error: "Unexpected test request" }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<AdminLessonStudio />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open draft" }));
+    expect(await screen.findByRole("heading", { name: "Review lesson draft" })).toBeInTheDocument();
+
+    expect(screen.getByRole("button", { name: "Delete Scene 2" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate Scene 2" }));
+    expect(screen.getByRole("heading", { name: "4 scenes" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Scene 3 title")).toHaveValue("Push");
+
+    fireEvent.click(screen.getByRole("button", { name: "Move Scene 2 earlier" }));
+    expect(screen.getByLabelText("Scene 1 title")).toHaveValue("Push");
+    expect(screen.getByLabelText("Scene 2 title")).toHaveValue("Stack");
+
+    fireEvent.click(screen.getByRole("button", { name: "Add scene" }));
+    expect(screen.getByRole("heading", { name: "5 scenes" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Scene 4 title")).toHaveValue("New visual scene");
+
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "Delete Scene 4" }));
+    expect(screen.getByRole("heading", { name: "4 scenes" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Scene 4 title")).toHaveValue("Recall");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/admin/lesson-drafts/draft-1"),
+      expect.objectContaining({ method: "PATCH", credentials: "include" }),
+    ));
+    const patchCall = fetchMock.mock.calls.find(call => (call[1] as RequestInit | undefined)?.method === "PATCH");
+    const saved = JSON.parse(String((patchCall?.[1] as RequestInit | undefined)?.body));
+    expect(saved.storyboard.scenes).toHaveLength(4);
+    expect(saved.storyboard.scenes[3].sceneType).toBe("checkpoint");
+  });
+
 });

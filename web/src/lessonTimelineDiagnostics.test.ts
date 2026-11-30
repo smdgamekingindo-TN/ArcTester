@@ -51,3 +51,16 @@ describe("diagnoseSceneTimeline", () => {
     expect(diagnoseSceneTimeline({ sceneType: "diagram", durationMs: 5000, visual: { items: ["A"], steps: [] }, timeline: [{ atMs: 100, action: "highlight_item", targetIndex: 0, durationMs: 0 }] })).toEqual(["Cue 1 has a duration outside the supported 100–10000 ms range."]);
   });
 });
+
+ 
+describe("camera timeline diagnostics", () => {
+  it("accepts valid diagram camera transforms and reports missing values", () => {
+    expect(diagnoseSceneTimeline({ sceneType: "diagram", durationMs: 5000, visual: { items: ["A", "B"], steps: [] }, timeline: [{ atMs: 700, action: "camera_transform", x: 40, scale: 1.4 }] })).toEqual([]);
+    expect(diagnoseSceneTimeline({ sceneType: "diagram", durationMs: 5000, visual: { items: ["A", "B"], steps: [] }, timeline: [{ atMs: 700, action: "camera_transform" }] })).toEqual(["Cue 1 needs an X offset, Y offset, or zoom value."]);
+  });
+  it("rejects camera transforms outside diagrams, item targets and unsafe zoom", () => {
+    expect(diagnoseSceneTimeline({ sceneType: "text_reveal", durationMs: 5000, visual: { items: ["A"], steps: [] }, timeline: [{ atMs: 700, action: "camera_transform", scale: 1.2 }] })).toEqual(["Cue 1 uses camera motion outside a diagram scene."]);
+    expect(diagnoseSceneTimeline({ sceneType: "diagram", durationMs: 5000, visual: { items: ["A"], steps: [] }, timeline: [{ atMs: 700, action: "camera_transform", targetIndex: 0, scale: 1.2 }] })).toEqual(["Cue 1 must not target an individual diagram item."]);
+    expect(diagnoseSceneTimeline({ sceneType: "diagram", durationMs: 5000, visual: { items: ["A"], steps: [] }, timeline: [{ atMs: 700, action: "camera_transform", scale: 3.5 }] })).toEqual(["Cue 1 has a camera zoom outside the supported 0.5–3 range."]);
+  });
+});

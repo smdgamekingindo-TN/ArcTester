@@ -369,7 +369,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
           <Text style={[styles.sceneTitle, { color: palette.text }]}>{scene.title}</Text>
           {scene.onScreenText ? <Text style={[styles.screenText, { color: palette.text, fontWeight: animationState?.emphasizeText ? "900" : "700" }]}>{scene.onScreenText}</Text> : null}
           {scene.sceneType === "diagram" ? (
-            <View style={[styles.visualPanel, { backgroundColor: palette.primarySoft }]}>
+            nsform: [{ translateX: animationState?.camera.x ?? 0 }, { translateY: animationState?.camera.y ?? 0 }, { scale: animationState?.camera.scale ?? 1 }] }]}>
               {scene.visual.label ? <Text style={[styles.visualLabel, { color: palette.text }]}>{scene.visual.label}</Text> : null}
               <View style={styles.diagramNodes}>
                 {scene.visual.items.map((item, index) => {

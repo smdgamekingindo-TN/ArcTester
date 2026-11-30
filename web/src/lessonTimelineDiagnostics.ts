@@ -14,7 +14,7 @@ export type TimelineDiagnosticCue = {
 export type TimelineDiagnosticScene = {
   sceneType: string;
   durationMs: number;
-  visual?: { items?: string[]; steps?: string[] };
+  visual?: { items?: string[]; steps?: string[]; connections?: { from: string; to: string; label?: string }[] };
   timeline?: TimelineDiagnosticCue[];
 };
 
@@ -23,7 +23,7 @@ export function diagnoseSceneTimeline(scene: TimelineDiagnosticScene): string[] 
   const timeline = scene.timeline ?? [];
   const items = scene.visual?.items ?? [];
   const steps = scene.visual?.steps ?? [];
-  const connections = (scene.visual as { connections?: unknown[] } | undefined)?.connections ?? [];
+  const connections = scene.visual?.connections ?? [];
   const issues: string[] = [];
   const itemTargets = new Set(["reveal_item", "highlight_item", "move_item", "scale_item", "rotate_item", "fade_item", "morph_item"]);
   const connectionTargets = new Set(["reveal_connection", "highlight_connection"]);

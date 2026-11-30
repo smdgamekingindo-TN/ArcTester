@@ -4,6 +4,7 @@ import { AP_DIPLOMA_BRANCHES } from "./polytechnicCatalog";
 import { diagnoseSceneTimeline } from "./lessonTimelineDiagnostics";
 import type { MorphShape, TimelineAction } from "./lessonAnimation";
 import LessonAnimationPreview from "./LessonAnimationPreview";
+import LessonAudioWaveform from "./LessonAudioWaveform";
 
 const API = (import.meta.env.VITE_API_URL || "https://arctester.onrender.com").replace(/\/+$/, "");
 const MAX_IMPORT_FILE_BYTES = 256 * 1024;
@@ -436,6 +437,7 @@ export default function AdminLessonStudio() {
               <button type="button" className="button button-secondary" aria-label={`Add Scene ${index + 1} caption`} disabled={busy || selectedStatus !== "DRAFT" || (scene.captions?.length ?? 0) >= 100} onClick={() => addSceneCaption(index)}>Add caption cue</button>
               <small className="muted">Captions appear only during their time range and follow the narration/animation clock. Cues must be ordered and must not overlap.</small>
             </section>
+            <LessonAudioWaveform sceneDurationMs={scene.durationMs} captions={scene.captions ?? []} />
             <div className="lesson-timeline-editor">
               <div className="lesson-scene-top"><strong>Animation timeline</strong><small>{scene.timeline?.length ?? 0} cues</small></div>
               <div className="admin-two-col">

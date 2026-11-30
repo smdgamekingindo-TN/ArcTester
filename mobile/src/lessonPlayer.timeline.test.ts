@@ -3,7 +3,7 @@ import { getSceneAnimationState, type LessonScene } from "./lessonPlayer";
 
 const animatedScene: LessonScene = {
   sceneType: "diagram", title: "Queue", narration: "Items enter and leave in order.", onScreenText: "",
-  durationMs: 6000,
+  durationMs: 7000,
   visual: { label: "Queue", items: ["front", "rear"], connections: [], equation: "", steps: ["enqueue", "dequeue"] },
   timeline: [
     { atMs: 1000, action: "reveal_item", targetIndex: 1 },

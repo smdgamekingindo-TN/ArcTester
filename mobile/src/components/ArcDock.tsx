@@ -124,7 +124,7 @@ export default function ArcDock({ activeTab, onSelect, darkMode, reduceMotion }:
   };
 
   const renderArcItem = (item: DockItem, isSubmenu: boolean) => {
-    const isGroup = item.id === "exams" || item.id === "account";
+    const isGroup = !isSubmenu && (item.id === "exams" || item.id === "account");
     const selected = isSubmenu
       ? activeTab === item.id
       : (isGroup ? activeGroupFor(activeTab) === item.id : activeTab === item.id);
@@ -239,8 +239,7 @@ export default function ArcDock({ activeTab, onSelect, darkMode, reduceMotion }:
           accessibilityHint="Opens the semicircular student navigation"
           accessibilityState={{ expanded: open }}
           onPress={() => {
-            if (open && submenu) setSubmenu(null);
-            else if (open) close();
+            if (open) close();
             else setOpen(true);
           }}
           style={({ pressed }) => [

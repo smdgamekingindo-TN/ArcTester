@@ -91,6 +91,17 @@ describe("static lesson content contracts", () => {
     expect(LessonSceneSchema.safeParse({ ...base, timeline: [{ atMs: 500, action: "move_item", targetIndex: 1, x: 10, easing: "bounce" }] }).success).toBe(false);
   });
 
+  it("rejects animation properties that do not belong to the selected action", () => {
+    const scene = {
+      sceneType: "diagram", title: "Action properties", narration: "Each timeline action accepts only its own animation properties.", onScreenText: "", durationMs: 5000,
+      visual: { items: ["A", "B"], connections: [], equation: "", steps: [] },
+    };
+    expect(LessonSceneSchema.safeParse({ ...scene, timeline: [{ atMs: 500, action: "reveal_item", targetIndex: 0, x: 20 }] }).success).toBe(false);
+    expect(LessonSceneSchema.safeParse({ ...scene, timeline: [{ atMs: 500, action: "move_item", targetIndex: 0, opacity: 0.5, x: 20 }] }).success).toBe(false);
+    expect(LessonSceneSchema.safeParse({ ...scene, timeline: [{ atMs: 500, action: "pulse_item", targetIndex: 0, scale: 1.5 }] }).success).toBe(false);
+    expect(LessonSceneSchema.safeParse({ ...scene, timeline: [{ atMs: 500, action: "camera_transform", x: 20, scale: 1.5 }] }).success).toBe(true);
+  });
+
   it("validates connection reveal/highlight timeline targets", () => {
     const scene = {
       sceneType: "diagram", title: "Connections", narration: "Follow the directed connection between the nodes.", onScreenText: "", durationMs: 5000,

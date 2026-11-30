@@ -87,6 +87,7 @@ export function diagnoseSceneTimeline(scene: TimelineDiagnosticScene): string[] 
     if (cue.opacity !== undefined && (!Number.isFinite(cue.opacity) || cue.opacity < 0 || cue.opacity > 1)) issues.push(label + " has an opacity outside the supported 0–1 range.");
 
     if (index > 0 && cue.atMs < timeline[index - 1].atMs) issues.push("Animation cues are not ordered by start time.");
+    if (index > 0 && cue.atMs === timeline[index - 1].atMs) issues.push("Two animation cues share the same start time; verify their intended order.");
   }
 
   const animatedProperties: Record<string, string[]> = {

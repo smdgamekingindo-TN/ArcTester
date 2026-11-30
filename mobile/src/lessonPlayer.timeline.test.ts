@@ -84,3 +84,19 @@ describe("lesson diagram shape morphing", () => {
     expect(getSceneAnimationState(scene, 0, true).itemMotion[0].borderRadius).toBe(999);
   });
 });
+
+ 
+describe("mobile diagram camera timeline transforms", () => {
+  const cameraScene: LessonScene = {
+    sceneType: "diagram", title: "Camera", narration: "Follow the data flow across the diagram.", onScreenText: "", durationMs: 4000,
+    visual: { label: "Camera", items: ["A", "B"], connections: [], equation: "", steps: [] },
+    timeline: [{ atMs: 1000, action: "camera_transform", x: 120, y: -40, scale: 1.8, durationMs: 1000, easing: "linear" }],
+  };
+  it("interpolates and holds camera transforms deterministically", () => {
+    expect(getSceneAnimationState(cameraScene, 1500).camera).toEqual({ x: 60, y: -20, scale: 1.4 });
+    expect(getSceneAnimationState(cameraScene, 2200).camera).toEqual({ x: 120, y: -40, scale: 1.8 });
+  });
+  it("disables camera motion for reduced-motion playback", () => {
+    expect(getSceneAnimationState(cameraScene, 0, true).camera).toEqual({ x: 0, y: 0, scale: 1 });
+  });
+});

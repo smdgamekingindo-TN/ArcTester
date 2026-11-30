@@ -94,7 +94,7 @@ export const LessonSceneSchema = z.object({
     if (action.atMs >= scene.durationMs) {
       ctx.addIssue({ code: "custom", message: "Timeline actions must start before the scene ends.", path: ["timeline", actionIndex, "atMs"] });
     }
-    if (["reveal_item", "highlight_item", "move_item", "scale_item", "rotate_item", "fade_item", "morph_item"].includes(action.action) && (action.targetIndex ?? -1) >= scene.visual.items.length) {
+    if (["reveal_item", "highlight_item", "move_item", "scale_item", "rotate_item", "fade_item", "morph_item", "pulse_item"].includes(action.action) && (action.targetIndex ?? -1) >= scene.visual.items.length) {
       ctx.addIssue({ code: "custom", message: "Timeline item actions must target a visible diagram item.", path: ["timeline", actionIndex, "targetIndex"] });
     }
     if (["move_item", "scale_item", "rotate_item", "fade_item", "morph_item", "pulse_item"].includes(action.action) && scene.sceneType !== "diagram") {

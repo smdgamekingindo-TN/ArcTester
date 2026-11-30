@@ -39,7 +39,7 @@ const SceneTimelineActionSchema = z.object({
   opacity: z.number().min(0).max(1).optional(),
   shape: z.enum(["square", "rounded", "pill"]).optional(),
 }).strict().superRefine((action, ctx) => {
-  const needsTarget = ["reveal_item", "highlight_item", "reveal_step", "highlight_step", "reveal_connection", "highlight_connection, "move_item", "scale_item", "rotate_item", "fade_item", "morph_item"].includes(action.action);
+  const needsTarget = ["reveal_item", "highlight_item", "reveal_step", "highlight_step", "reveal_connection", "highlight_connection", "move_item", "scale_item", "rotate_item", "fade_item", "morph_item"].includes(action.action);
   if (needsTarget && action.targetIndex === undefined) {
     ctx.addIssue({ code: "custom", message: "This timeline action requires a target index.", path: ["targetIndex"] });
   }
@@ -102,6 +102,9 @@ export const LessonSceneSchema = z.object({
     }
     if (["reveal_step", "highlight_step"].includes(action.action) && (action.targetIndex ?? -1) >= scene.visual.steps.length) {
       ctx.addIssue({ code: "custom", message: "Timeline step actions must target an existing step.", path: ["timeline", actionIndex, "targetIndex"] });
+    }
+    if (action.action === "highlight_step" && scene.sceneType !== "step_sequence") {
+      ctx.addIssue({ code: "custom", message: "Step highlight actions are supported only by step-sequence scenes.", path: ["timeline", actionIndex, "action"] });
     }
     if (["reveal_connection", "highlight_connection"].includes(action.action) && (action.targetIndex ?? -1) >= scene.visual.connections.length) {
       ctx.addIssue({ code: "custom", message: "Timeline connection actions must target an existing diagram connection.", path: ["timeline", actionIndex, "targetIndex"] });

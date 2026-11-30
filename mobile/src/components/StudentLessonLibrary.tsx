@@ -384,7 +384,12 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
                   );
                 })}
               </View>
-              {scene.visual.connections.map((connection, index) => <Text key={`${connection.from}-${connection.to}-${index}`} style={[styles.connectionText, { color: palette.primary }]}>{connection.from}  →  {connection.to}{connection.label ? ` · ${connection.label}` : ""}</Text>)}
+              {scene.visual.connections.map((connection, index) => {
+                const visible = animationState?.visibleConnections.has(index) ?? true;
+                const highlighted = animationState?.highlightedConnections.has(index) ?? false;
+                if (!visible) return null;
+                return <Text key={`${connection.from}-${connection.to}-${index}`} accessibilityLabel={`${connection.from} to ${connection.to}${connection.label ? `, ${connection.label}` : ""}`} style={[styles.connectionText, { color: highlighted ? palette.text : palette.primary, fontWeight: highlighted ? "700" : "400" }]}>{connection.from}  →  {connection.to}{connection.label ? ` · ${connection.label}` : ""}</Text>;
+              })}
             </View>
           ) : null}
           {scene.sceneType === "equation" && scene.visual.equation ? <View style={[styles.equationPanel, { backgroundColor: palette.primarySoft }]}><Text style={[styles.equationText, { color: palette.text }]}>{scene.visual.equation}</Text></View> : null}

@@ -1,6 +1,6 @@
 # ArcTester Animated Learning Engine — Master Plan
 
-**Status:** Deterministic timeline playback, four diagram motion primitives, private Google Drive package delivery, package-first web/mobile student playback, a visual keyframe editor, timed caption authoring/playback, and verified narration bundling into immutable lesson versions are implemented. The editor supports object selection, keyframe creation, scrubbing, timing changes, duration/easing edits and caption cue editing. Mobile offline lesson-content persistence, offline catalog fallback, account-scoped narration downloads, SHA-256 verification, and local narration playback are implemented. Current work is hardening manifest/download validation and regression coverage. Cross-scene seeking, waveform editing, asset registry, expanded interactions and the full Admin MCP authoring surface remain planned. This is foundational authoring, not a complete production studio; waveform editing, full audio-clock synchronization, asset registry, expanded interactions and the full Admin MCP authoring surface remain planned.
+**Status:** Deterministic timeline playback, diagram motion primitives including shape morph and camera pan/zoom, private versioned package delivery, package-first web/mobile playback, visual scene/timeline authoring, timed captions, local waveform preview, and per-scene narration upload are implemented. Cross-scene seeking with checkpoint guards is implemented in web and mobile. Mobile offline lesson-content persistence, account-scoped narration downloads, SHA-256 verification, and local narration playback are implemented. Remaining work includes real-device audio-clock drift verification, path drawing/richer transitions, a searchable asset registry, expanded interaction types, and the complete Admin MCP workflow. This remains foundational authoring, not a complete production studio.
 **Target:** AP ECET CSE first; reusable across subjects  
 **Production decision:** No LLM or TTS inference in ArcTester production. Lesson authoring and media generation run locally on the creator workstation. Reviewed static lesson packages are published to Google Drive and loaded by ArcTester.
 
@@ -192,7 +192,7 @@ Features:
 - scene list and templates
 - narration editor with glossary hints
 - asset search, preview and replacement
-- timeline and waveform
+- timeline and waveform preview, with per-scene narration upload bound to the saved narration hash
 - visual event inspector
 - preview play/pause/seek/speed
 - checkpoint/question editor

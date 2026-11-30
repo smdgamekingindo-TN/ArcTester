@@ -57,6 +57,18 @@ describe("static lesson content contracts", () => {
     expect(LessonSceneSchema.safeParse({ ...scene, sceneType: "text_reveal" }).success).toBe(false);
   });
 
+  it("validates step highlight targets and rejects missing or out-of-range targets", () => {
+    const scene = {
+      sceneType: "step_sequence", title: "Step cues", narration: "Follow the steps and focus on the active one.", onScreenText: "", durationMs: 5000,
+      visual: { label: "", items: [], connections: [], equation: "", steps: ["Read", "Apply"] },
+      timeline: [{ atMs: 700, action: "highlight_step", targetIndex: 1, durationMs: 800 }],
+    };
+    expect(LessonSceneSchema.safeParse(scene).success).toBe(true);
+    expect(LessonSceneSchema.safeParse({ ...scene, timeline: [{ atMs: 700, action: "highlight_step" }] }).success).toBe(false);
+    expect(LessonSceneSchema.safeParse({ ...scene, timeline: [{ atMs: 700, action: "highlight_step", targetIndex: 2 }] }).success).toBe(false);
+    expect(LessonSceneSchema.safeParse({ ...scene, sceneType: "diagram" }).success).toBe(false);
+  });
+
   it("validates ordered timed captions and rejects overlaps or out-of-scene cues", () => {
     const scene = { sceneType: "title_card", title: "Captions", narration: "Follow the timed words on screen.", onScreenText: "", durationMs: 5000, visual: {}, captions: [
       { startMs: 0, endMs: 1800, text: "A pointer stores an address." },

@@ -5,6 +5,7 @@ import { diagnoseSceneTimeline } from "./lessonTimelineDiagnostics";
 import type { MorphShape, TimelineAction } from "./lessonAnimation";
 import LessonAnimationPreview from "./LessonAnimationPreview";
 import LessonAudioWaveform from "./LessonAudioWaveform";
+import { addLessonScene, duplicateLessonScene, moveLessonScene, removeLessonScene } from "./lessonSceneEditor";
 
 const API = (import.meta.env.VITE_API_URL || "https://arctester.onrender.com").replace(/\/+$/, "");
 const MAX_IMPORT_FILE_BYTES = 256 * 1024;
@@ -168,6 +169,41 @@ export default function AdminLessonStudio() {
       value.scenes[index] = { ...scene, ...patch };
       commitStoryboardText(JSON.stringify(value, null, 2));
     } catch { /* Keep invalid JSON visible in the raw editor until corrected. */ }
+  }
+
+  function updateSceneList(operation: (scenes: Scene[]) => Scene[]) {
+    try {
+      const value = JSON.parse(storyboardText) as { scenes: Scene[] };
+      value.scenes = operation(value.scenes);
+      commitStoryboardText(JSON.stringify(value, null, 2));
+      setError("");
+    } catch (e) {
+      setError((e as Error).message || "Could not update lesson scenes.");
+    }
+  }
+
+  function addScene() {
+    updateSceneList(scenes => addLessonScene(scenes, {
+      sceneType: "diagram", title: "New visual scene", narration: "Explain the key idea in this scene.",
+      onScreenText: "New concept", durationMs: 5000, visual: { label: "Concept", items: ["Main idea"] },
+    } as Scene));
+    setNotice("New visual scene added before the final checkpoint. Review it and save the draft.");
+  }
+
+  function duplicateScene(index: number) {
+    updateSceneList(scenes => duplicateLessonScene(scenes, index));
+    setNotice("Scene duplicated. Edit its content and animation independently, then save the draft.");
+  }
+
+  function moveScene(index: number, direction: -1 | 1) {
+    updateSceneList(scenes => moveLessonScene(scenes, index, direction));
+    setNotice("Scene order updated. The final checkpoint remains pinned.");
+  }
+
+  function deleteScene(index: number) {
+    if (!window.confirm("Delete this scene from the unpublished lesson draft?")) return;
+    updateSceneList(scenes => removeLessonScene(scenes, index));
+    setNotice("Scene removed. Save the draft to persist the change.");
   }
 
   function updateSceneCaptions(index: number, captions: LessonCaption[]) {
@@ -401,9 +437,19 @@ export default function AdminLessonStudio() {
       <div className="lesson-preview">
         <div className="admin-panel-head"><div><p className="eyebrow">LIVE STORYBOARD PREVIEW</p><h3>{parsedStoryboard.scenes.length} scenes</h3></div><span className="muted">{Math.round(parsedStoryboard.scenes.reduce((sum, scene) => sum + (Number(scene.durationMs) || 0), 0) / 1000)} sec total</span></div>
         {parsedStoryboard.error && <p className="error" role="alert">{parsedStoryboard.error}</p>}
-        {!parsedStoryboard.scenes.length ? <p className="muted">Add valid storyboard JSON to preview scenes.</p> :
+        {!parsedStoryboard.scenes.length ? <p className="muted">Add valid storyboard JSON to preview scenes.</p> : <>
+          <div className="row wrap lesson-scene-toolbar">
+            <button type="button" className="button button-secondary" disabled={busy || selectedStatus !== "DRAFT" || parsedStoryboard.scenes.length >= 24} onClick={addScene}>Add scene</button>
+            <small className="muted">3–24 scenes · final checkpoint is protected</small>
+          </div>
           <div className="lesson-scene-grid">{parsedStoryboard.scenes.map((scene, index) => <article className="lesson-scene-card" key={index}>
             <div className="lesson-scene-top"><span className="status status-pending">Scene {index + 1}</span><small>{Math.max(0, Math.round((Number(scene.durationMs) || 0) / 1000))}s · {scene.sceneType}</small></div>
+            <div className="row wrap lesson-scene-actions">
+              <button type="button" className="button button-secondary" aria-label={`Duplicate Scene ${index + 1}`} disabled={busy || selectedStatus !== "DRAFT" || parsedStoryboard.scenes.length >= 24} onClick={() => duplicateScene(index)}>Duplicate</button>
+              <button type="button" className="button button-secondary" aria-label={`Move Scene ${index + 1} earlier`} disabled={busy || selectedStatus !== "DRAFT" || index === 0 || index === parsedStoryboard.scenes.length - 1} onClick={() => moveScene(index, -1)}>Move earlier</button>
+              <button type="button" className="button button-secondary" aria-label={`Move Scene ${index + 1} later`} disabled={busy || selectedStatus !== "DRAFT" || index >= parsedStoryboard.scenes.length - 2} onClick={() => moveScene(index, 1)}>Move later</button>
+              <button type="button" className="button button-danger" aria-label={`Delete Scene ${index + 1}`} disabled={busy || selectedStatus !== "DRAFT" || parsedStoryboard.scenes.length <= 3 || index === parsedStoryboard.scenes.length - 1 || ((scene.sceneType === "diagram" || scene.sceneType === "step_sequence") && parsedStoryboard.scenes.filter(item => item.sceneType === "diagram" || item.sceneType === "step_sequence").length <= 1)} onClick={() => deleteScene(index)}>Delete</button>
+            </div>
             <label>Scene title<input aria-label={`Scene ${index + 1} title`} value={scene.title || ""} onChange={e => updateScene(index, { title: e.target.value })}/></label>
             <label>Scene type<select aria-label={`Scene ${index + 1} type`} value={scene.sceneType} onChange={e => updateScene(index, { sceneType: e.target.value })}><option value="title_card">Title card</option><option value="text_reveal">Text reveal</option><option value="diagram">Diagram</option><option value="equation">Equation</option><option value="step_sequence">Step sequence</option><option value="checkpoint">Checkpoint</option></select></label>
             <label>On-screen text<input aria-label={`Scene ${index + 1} on-screen text`} value={scene.onScreenText || ""} onChange={e => updateScene(index, { onScreenText: e.target.value })}/></label>
@@ -479,7 +525,8 @@ export default function AdminLessonStudio() {
             <label>Diagram items (separate with |)<input aria-label={`Scene ${index + 1} diagram items`} value={scene.visual?.items?.join(" | ") || ""} onChange={e => updateSceneVisual(index, { items: e.target.value.split("|").map(x => x.trim()).filter(Boolean) })}/></label>
             <label>Equation<input aria-label={`Scene ${index + 1} equation`} value={scene.visual?.equation || ""} onChange={e => updateSceneVisual(index, { equation: e.target.value })}/></label>
             <label>Steps (one per line)<textarea aria-label={`Scene ${index + 1} steps`} rows={3} value={scene.visual?.steps?.join("\n") || ""} onChange={e => updateSceneVisual(index, { steps: e.target.value.split(/\r?\n/).map(x => x.trim()).filter(Boolean) })}/></label>
-          </article>)}</div>}
+          </article>)}</div>
+        </>}
       </div>
       </fieldset>
     </section>}

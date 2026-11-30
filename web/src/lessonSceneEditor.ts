@@ -33,7 +33,7 @@ export function duplicateLessonScene<T extends EditableLessonScene>(scenes: T[],
   if (!Number.isInteger(index) || index < 0 || index >= scenes.length) throw new RangeError("Scene index is out of range.");
   if (scenes.length >= MAX_LESSON_SCENES) throw new RangeError("A lesson can contain at most 24 scenes.");
   const next = [...scenes];
-  next.splice(index + 1, 0, cloneScene(scenes[index]));
+  next.splice(index === scenes.length - 1 ? index : index + 1, 0, cloneScene(scenes[index]));
   return next;
 }
 

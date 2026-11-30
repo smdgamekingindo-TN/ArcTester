@@ -90,8 +90,8 @@ describe("lesson player timeline helpers", () => {
         { atMs: 1000, action: "fade_item", targetIndex: 1, opacity: 0.5, durationMs: 1000 },
       ],
     };
-    expect(getSceneAnimationState(animated, 1500).itemMotion[1]).toEqual({ x: 50, y: 20, scale: 1.5, rotationDeg: 45, opacity: 0.75, borderRadius: 12 });
-    expect(getSceneAnimationState(animated, 0, true).itemMotion[1]).toEqual({ x: 100, y: 40, scale: 2, rotationDeg: 90, opacity: 1, borderRadius: 12 });
+    expect(getSceneAnimationState(animated, 1500).itemMotion[1]).toEqual({ x: 50, y: 20, scale: 1.5, rotationDeg: 45, opacity: 0.75, borderRadius: 12, pulseScale: 1 });
+    expect(getSceneAnimationState(animated, 0, true).itemMotion[1]).toEqual({ x: 100, y: 40, scale: 2, rotationDeg: 90, opacity: 1, borderRadius: 12, pulseScale: 1 });
   });
 
 });

@@ -50,7 +50,7 @@ export function diagnoseSceneTimeline(scene: TimelineDiagnosticScene): string[] 
       if (scene.sceneType !== "diagram") issues.push(label + " uses a connection action outside a diagram scene.");
     }
 
-    if (cue.action === "reveal_step") {
+    if (cue.action === "reveal_step" || cue.action === "highlight_step") {
       if (cue.targetIndex === undefined || !Number.isInteger(cue.targetIndex) || cue.targetIndex < 0 || cue.targetIndex >= steps.length) {
         issues.push(label + " targets a step that does not exist.");
       }

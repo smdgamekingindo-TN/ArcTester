@@ -27,8 +27,8 @@ describe("lesson scene authoring operations", () => {
     expect(duplicated[2]).toEqual(scenes[1]);
     expect(duplicated[2]).not.toBe(scenes[1]);
     expect(duplicated[2].visual).not.toBe(scenes[1].visual);
-    duplicated[2].visual.items[0] = "Changed";
-    expect(scenes[1].visual.items[0]).toBe("A");
+    duplicated[2].visual!.items![0] = "Changed";
+    expect(scenes[1].visual?.items?.[0]).toBe("A");
   });
 
   it("reorders scenes while keeping the final checkpoint pinned", () => {

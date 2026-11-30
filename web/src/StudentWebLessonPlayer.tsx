@@ -4,7 +4,7 @@ import { getLessonPositionRespectingCheckpoints, getSceneAnimationState } from "
 
 type TimelineAction = {
   atMs: number;
-  action: "reveal_item" | "highlight_item" | "reveal_step" | "reveal_connection" | "highlight_connection" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item" | "morph_item";
+  action: "reveal_item" | "highlight_item" | "reveal_step" | "highlight_step" | "reveal_connection | "highlight_connection" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item" | "morph_item";
   targetIndex?: number;
   durationMs?: number;
   easing?: "linear" | "ease_in" | "ease_out" | "ease_in_out";
@@ -375,7 +375,8 @@ export default function StudentWebLessonPlayer() {
         {scene.sceneType === "equation" && scene.visual.equation ? <div className="web-lesson-equation">{scene.visual.equation}</div> : null}
         {scene.sceneType === "step_sequence" && scene.visual.steps.length ? <ol className="web-lesson-steps">{scene.visual.steps.map((step, index) => {
           const visible = animationState?.visibleSteps.has(index) ?? true;
-          return <li className={visible ? "" : "is-hidden"} key={index} aria-hidden={!visible}><span>{index + 1}</span>{step}</li>;
+          const highlighted = animationState?.highlightedSteps.has(index) ?? false;
+          return <li className={`${visible ? "" : "is-hidden"}${highlighted ? " is-highlighted" : ""}`} key={index} aria-hidden={!visible}><span>{index + 1}</span>{step}</li>;
         })}</ol> : null}
         {scene.sceneType === "checkpoint" ? <div className="notice web-lesson-checkpoint">
           {scene.interaction ? <div className="stack" aria-label="Lesson checkpoint">

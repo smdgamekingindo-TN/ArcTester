@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getSceneAnimationState, type AnimatedScene } from "./lessonAnimation";
+import { getLessonPositionAtTime, getSceneAnimationState, type AnimatedScene } from "./lessonAnimation";
 
 const scene: AnimatedScene = {
   durationMs: 8000,
@@ -92,5 +92,27 @@ describe("declarative shape morphing", () => {
       ],
     };
     expect(getSceneAnimationState(morphScene, 1250).itemMotion[0].borderRadius).toBe(513.5);
+  });
+});
+
+
+describe("lesson-wide timeline seeking", () => {
+  const scenes = [{ durationMs: 2500 }, { durationMs: 4000 }, { durationMs: 1500 }];
+  it("maps timestamps to the correct scene and local clock", () => {
+    expect(getLessonPositionAtTime(scenes, 0)).toEqual({ sceneIndex: 0, sceneTimeMs: 0 });
+    expect(getLessonPositionAtTime(scenes, 2499)).toEqual({ sceneIndex: 0, sceneTimeMs: 2499 });
+    expect(getLessonPositionAtTime(scenes, 2500)).toEqual({ sceneIndex: 1, sceneTimeMs: 0 });
+    expect(getLessonPositionAtTime(scenes, 6500)).toEqual({ sceneIndex: 2, sceneTimeMs: 0 });
+    expect(getLessonPositionAtTime(scenes, 8000)).toEqual({ sceneIndex: 2, sceneTimeMs: 1500 });
+  });
+  it("clamps invalid and out-of-range timestamps", () => {
+    expect(getLessonPositionAtTime(scenes, -100)).toEqual({ sceneIndex: 0, sceneTimeMs: 0 });
+    expect(getLessonPositionAtTime(scenes, 9000)).toEqual({ sceneIndex: 2, sceneTimeMs: 1500 });
+    expect(getLessonPositionAtTime(scenes, Number.NaN)).toEqual({ sceneIndex: 0, sceneTimeMs: 0 });
+  });
+  it("handles empty and zero-duration scenes deterministically", () => {
+    expect(getLessonPositionAtTime([], 100)).toEqual({ sceneIndex: 0, sceneTimeMs: 0 });
+    expect(getLessonPositionAtTime([{ durationMs: 0 }, { durationMs: 100 }], 0)).toEqual({ sceneIndex: 1, sceneTimeMs: 0 });
+    expect(getLessonPositionAtTime([{ durationMs: -10 }, { durationMs: 0 }], 10)).toEqual({ sceneIndex: 1, sceneTimeMs: 0 });
   });
 });

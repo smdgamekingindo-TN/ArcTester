@@ -19,6 +19,26 @@ export type AnimatedScene = {
   visual: { items: string[]; steps: string[] };
 };
 
+
+export type LessonTimelineScene = { durationMs: number };
+export type LessonTimelinePosition = { sceneIndex: number; sceneTimeMs: number };
+
+/** Resolve a lesson-wide timestamp to a scene-local clock without drifting at scene boundaries. */
+export function getLessonPositionAtTime(scenes: LessonTimelineScene[], timeMs: number): LessonTimelinePosition {
+  if (scenes.length === 0) return { sceneIndex: 0, sceneTimeMs: 0 };
+  const durations = scenes.map((scene) => Number.isFinite(scene.durationMs) ? Math.max(0, scene.durationMs) : 0);
+  const total = durations.reduce((sum, duration) => sum + duration, 0);
+  let remaining = Number.isFinite(timeMs) ? Math.max(0, Math.min(total, timeMs)) : 0;
+  for (let index = 0; index < durations.length; index += 1) {
+    const duration = durations[index];
+    if (remaining < duration || index === durations.length - 1) {
+      return { sceneIndex: index, sceneTimeMs: Math.min(duration, remaining) };
+    }
+    remaining -= duration;
+  }
+  return { sceneIndex: durations.length - 1, sceneTimeMs: durations[durations.length - 1] };
+}
+
 export type ItemMotion = { x: number; y: number; scale: number; rotationDeg: number; opacity: number; borderRadius: number };
 export type SceneAnimationState = {
   visibleItems: Set<number>;

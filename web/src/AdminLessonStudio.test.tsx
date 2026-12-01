@@ -280,5 +280,33 @@ describe("AdminLessonStudio", () => {
     expect(saved.storyboard.scenes).toHaveLength(4);
     expect(saved.storyboard.scenes[3].sceneType).toBe("checkpoint");
   });
+  it("opens the published asset browser from Lesson Studio", async () => {
+    const asset = {
+      id: 7, assetId: "diagram_stack", sceneId: "scene_1", role: "VECTOR",
+      objectKey: "lessons/stack/v1/diagram.svg", mimeType: "image/svg+xml", sizeBytes: 512,
+      sha256: "b".repeat(64), locale: "en-IN", name: "Stack diagram",
+      description: "A visual of the stack data structure", tags: ["stack"],
+      creator: "ArcTester", source: "Original", license: "CC BY 4.0",
+      licenseUrl: "https://example.org/license", versionLabel: "1.0", renderer: "SVG",
+      supportedActions: ["reveal_step"], altText: "Stack with three items", voice: null, model: null,
+      lessonVersion: { version: 1, lessonDraft: { id: "lesson-1", title: "Stack basics", subject: "CSE", topic: "Stacks" } },
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/admin/lesson-drafts") return response({ drafts: [draft] });
+      if (url.pathname === "/admin/lesson-assets") return response({ assets: [asset], total: 1, limit: 25, offset: 0, hasMore: false, truncated: false });
+      return response({ error: "Unexpected test request" }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<AdminLessonStudio />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Browse published assets" }));
+    expect(await screen.findByRole("heading", { name: "Lesson asset library" })).toBeInTheDocument();
+    expect(await screen.findByText("Stack diagram")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/admin/lesson-assets?"), expect.objectContaining({ credentials: "include" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hide asset library" }));
+    expect(screen.queryByRole("heading", { name: "Lesson asset library" })).not.toBeInTheDocument();
+  });
+
 
 });

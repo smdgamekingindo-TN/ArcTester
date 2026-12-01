@@ -13,6 +13,7 @@ import {
 } from "./lessonPackage.js";
 import { publishImmutableLessonPackage, type LessonPackageObjectStore } from "./lessonPackagePublisher.js";
 import { GoogleDriveObjectStorage, GoogleDriveStorageError, getDriveConnection } from "./googleDriveStorage.js";
+import { searchLessonAssetRegistry } from "./lessonAssetRegistry.js";
 
 type LessonAudioForPackage = { sceneIndex: number; storagePath: string; mimeType: string; sizeBytes: number; narrationHash: string; voice: string; model: string };
 type LessonAudioLoader = (lessonId: string) => Promise<LessonAudioForPackage[]>;
@@ -155,6 +156,20 @@ export async function publishLessonDraftVersion(
             sha256: asset.sha256,
             locale: asset.locale,
             narrationHash: asset.narrationHash,
+            name: asset.name,
+            description: asset.description,
+            tags: asset.tags ?? [],
+            creator: asset.creator,
+            source: asset.source,
+            license: asset.license,
+            licenseUrl: asset.licenseUrl,
+            acquiredAt: asset.acquiredAt ? new Date(asset.acquiredAt) : null,
+            versionLabel: asset.version,
+            renderer: asset.renderer,
+            supportedActions: asset.supportedActions ?? [],
+            altText: asset.altText,
+            voice: asset.voice,
+            model: asset.model,
           })),
         ],
       });
@@ -183,6 +198,46 @@ export async function publishLessonDraftVersion(
 
 export function lessonPackageAdminRouter(db: PrismaClient): Router {
   const router = Router();
+  router.get("/admin/lesson-assets", requireAuth, requireAdmin(db), async (req, res, next) => {
+    try {
+      const query = typeof req.query.query === "string" ? req.query.query.trim() : "";
+      const role = typeof req.query.role === "string" ? req.query.role : undefined;
+      const renderer = typeof req.query.renderer === "string" ? req.query.renderer : undefined;
+      const licensedOnlyValue = typeof req.query.licensedOnly === "string" ? req.query.licensedOnly : "false";
+      const limitValue = typeof req.query.limit === "string" ? Number(req.query.limit) : 50;
+      const offsetValue = typeof req.query.offset === "string" ? Number(req.query.offset) : 0;
+      const roles = new Set(["SCENE", "AUDIO", "IMAGE", "VECTOR", "CAPTION", "PACKAGE"]);
+      const renderers = new Set(["SVG", "CSS", "IMAGE", "AUDIO", "CAPTION", "NATIVE"]);
+      if (query.length > 120) return res.status(400).json({ error: "Asset search query must be 120 characters or fewer." });
+      if (role && !roles.has(role)) return res.status(400).json({ error: "Asset role filter is invalid." });
+      if (renderer && !renderers.has(renderer)) return res.status(400).json({ error: "Asset renderer filter is invalid." });
+      if (licensedOnlyValue !== "true" && licensedOnlyValue !== "false") return res.status(400).json({ error: "licensedOnly must be true or false." });
+      if (!Number.isSafeInteger(limitValue) || limitValue < 1 || limitValue > 100) return res.status(400).json({ error: "Asset page limit must be between 1 and 100." });
+      if (!Number.isSafeInteger(offsetValue) || offsetValue < 0 || offsetValue > 10000) return res.status(400).json({ error: "Asset page offset is invalid." });
+      const records = await db.lessonVersionAsset.findMany({
+        where: { lessonVersion: { status: "READY" } },
+        include: { lessonVersion: { select: { version: true, lessonDraft: { select: { id: true, title: true, subject: true, topic: true } } } } },
+        orderBy: [{ createdAt: "desc" }, { assetId: "asc" }],
+        take: 5000,
+      });
+      const matches = searchLessonAssetRegistry(records, {
+        query,
+        role,
+        renderer,
+        licensedOnly: licensedOnlyValue === "true",
+      });
+      return res.json({
+        assets: matches.slice(offsetValue, offsetValue + limitValue),
+        total: matches.length,
+        limit: limitValue,
+        offset: offsetValue,
+        hasMore: matches.length > offsetValue + limitValue,
+        truncated: records.length === 5000,
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
   router.post("/admin/lesson-drafts/:id/package/publish", requireAuth, requireAdmin(db), async (req: AuthedRequest, res, next) => {
     try {
       const lessonId = req.params.id;

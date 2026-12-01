@@ -6,6 +6,7 @@ import {
   lessonManifestObjectKey,
   lessonPackageManifestHash,
   LessonPackageManifestSchema,
+  searchLessonPackageAssets,
   lessonSceneObjectKey,
   sha256Hex,
 } from "./lessonPackage.js";
@@ -46,6 +47,19 @@ const manifest = {
 };
 
 describe("immutable lesson package helpers", () => {
+  it("searches assets by descriptive metadata and filters by renderer and license", () => {
+    const assets = [
+      { ...manifest.assets[0], name: "Stack narration", description: "Voice explanation", tags: ["stack", "audio"], license: "CC BY 4.0", renderer: "AUDIO" as const },
+      { ...manifest.assets[0], assetId: "diagram_01", name: "Stack diagram", description: "Reusable SVG stack illustration", tags: ["stack", "diagram"], license: "Original", renderer: "SVG" as const },
+      { ...manifest.assets[0], assetId: "legacy_01", name: "Legacy asset" },
+    ];
+    expect(searchLessonPackageAssets(assets, { query: "svg" }).map((asset) => asset.assetId)).toEqual(["diagram_01"]);
+    expect(searchLessonPackageAssets(assets, { query: "stack", renderer: "AUDIO" }).map((asset) => asset.assetId)).toEqual(["audio_01"]);
+    expect(searchLessonPackageAssets(assets, { licensedOnly: true }).map((asset) => asset.assetId)).toEqual(["diagram_01", "audio_01"]);
+    expect(searchLessonPackageAssets(assets, { query: "not present" })).toEqual([]);
+  });
+
+
   it("validates a bounded manifest with content hashes and version-scoped keys", () => {
     expect(LessonPackageManifestSchema.parse(manifest)).toEqual(manifest);
     expect(lessonManifestObjectKey("lesson_01", "version_01"))

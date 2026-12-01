@@ -1,4 +1,5 @@
 import AdminStudentPicker from "./AdminStudentPicker";
+import AdminLessonAssetBrowser from "./AdminLessonAssetBrowser";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AP_DIPLOMA_BRANCHES } from "./polytechnicCatalog";
 import { diagnoseSceneTimeline } from "./lessonTimelineDiagnostics";
@@ -41,6 +42,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 export default function AdminLessonStudio() {
   const importFileRef = useRef<HTMLInputElement>(null);
   const [drafts, setDrafts] = useState<DraftSummary[]>([]);
+  const [showAssetBrowser, setShowAssetBrowser] = useState(false);
   const [selectedId, setSelectedId] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("DRAFT");
   const [title, setTitle] = useState("");
@@ -397,9 +399,10 @@ export default function AdminLessonStudio() {
   }
 
   return <div className="stack admin-lesson-studio">
-    <div className="admin-page-title"><div><p className="eyebrow">LESSON CONTENT WORKSHOP</p><h1>Lesson Studio</h1><p>Author and review JSON lessons with deterministic client-side animation timelines before publishing.</p></div><button className="ghost" disabled={busy} onClick={() => void refreshDrafts().catch(e => setError((e as Error).message))}>Refresh drafts</button></div>
+    <div className="admin-page-title"><div><p className="eyebrow">LESSON CONTENT WORKSHOP</p><h1>Lesson Studio</h1><p>Author and review JSON lessons with deterministic client-side animation timelines before publishing.</p></div><div className="row wrap"><button className="button button-secondary" type="button" aria-expanded={showAssetBrowser} aria-controls="lesson-asset-browser-panel" onClick={() => setShowAssetBrowser(value => !value)}>{showAssetBrowser ? "Hide asset library" : "Browse published assets"}</button><button className="ghost" disabled={busy} onClick={() => void refreshDrafts().catch(e => setError((e as Error).message))}>Refresh drafts</button></div></div>
     {error && <div className="admin-alert error" role="alert">{error}</div>}
     {notice && <div className="admin-alert success" role="status">{notice}</div>}
+    {showAssetBrowser && <div id="lesson-asset-browser-panel"><AdminLessonAssetBrowser /></div>}
     <div className="admin-two-col lesson-studio-layout">
       <section className="admin-panel">
         <div className="admin-panel-head"><div><p className="eyebrow">STEP 1 · IMPORT</p><h2>Prepared lesson package</h2></div></div>

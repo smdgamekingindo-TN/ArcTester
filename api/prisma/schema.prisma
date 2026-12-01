@@ -840,23 +840,39 @@ model LessonVersion {
 }
 
 model LessonVersionAsset {
-  id             String   @id @default(cuid())
-  lessonVersion  LessonVersion @relation(fields: [lessonVersionId], references: [id], onDelete: Cascade)
+  id              String   @id @default(cuid())
+  lessonVersion   LessonVersion @relation(fields: [lessonVersionId], references: [id], onDelete: Cascade)
   lessonVersionId String
-  assetId        String
-  sceneId        String?
-  role           String
-  objectKey      String   @unique
-  mimeType       String
-  sizeBytes      Int
-  sha256         String
-  durationMs     Int?
-  locale         String?
-  narrationHash  String?
-  createdAt      DateTime @default(now())
+  assetId         String
+  sceneId         String?
+  role            String
+  objectKey       String   @unique
+  mimeType        String
+  sizeBytes       Int
+  sha256          String
+  durationMs      Int?
+  locale          String?
+  narrationHash   String?
+  name            String?
+  description     String?
+  tags            String[] @default([])
+  creator         String?
+  source          String?
+  license         String?
+  licenseUrl      String?
+  acquiredAt      DateTime?
+  versionLabel    String?
+  renderer        String?
+  supportedActions String[] @default([])
+  altText         String?
+  voice           String?
+  model           String?
+  createdAt       DateTime @default(now())
 
   @@unique([lessonVersionId, assetId])
   @@index([lessonVersionId, sceneId])
+  @@index([role, renderer, createdAt])
+  @@index([license, createdAt])
 }
 
 // Audio bytes live in private object storage; PostgreSQL stores only metadata and narration fingerprint.

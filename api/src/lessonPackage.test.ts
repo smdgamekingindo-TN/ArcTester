@@ -7,6 +7,7 @@ import {
   lessonPackageManifestHash,
   LessonPackageManifestSchema,
   searchLessonPackageAssets,
+  getLessonAssetMetadataWarnings,
   lessonSceneObjectKey,
   sha256Hex,
 } from "./lessonPackage.js";
@@ -59,6 +60,22 @@ describe("immutable lesson package helpers", () => {
     expect(searchLessonPackageAssets(assets, { query: "not present" })).toEqual([]);
   });
 
+
+
+  it("reports actionable metadata gaps without rejecting legacy package assets", () => {
+    const warnings = getLessonAssetMetadataWarnings([
+      { ...manifest.assets[0], assetId: "image_01", role: "IMAGE" as const },
+      { ...manifest.assets[0], assetId: "complete_01", name: "Stack audio", description: "Narration", source: "Original recording", license: "Original", altText: "Narration audio" },
+    ]);
+    expect(warnings.map(({ assetId, code }) => [assetId, code])).toEqual([
+      ["image_01", "missing-name"],
+      ["image_01", "missing-description"],
+      ["image_01", "missing-source"],
+      ["image_01", "missing-license"],
+      ["image_01", "missing-alt-text"],
+    ]);
+    expect(getLessonAssetMetadataWarnings(manifest.assets)).toHaveLength(4);
+  });
 
   it("validates a bounded manifest with content hashes and version-scoped keys", () => {
     expect(LessonPackageManifestSchema.parse(manifest)).toEqual(manifest);

@@ -58,6 +58,13 @@ describe("immutable lesson package helpers", () => {
     expect(searchLessonPackageAssets(assets, { query: "stack", renderer: "AUDIO" }).map((asset) => asset.assetId)).toEqual(["audio_01"]);
     expect(searchLessonPackageAssets(assets, { licensedOnly: true }).map((asset) => asset.assetId)).toEqual(["diagram_01", "audio_01"]);
     expect(searchLessonPackageAssets(assets, { query: "not present" })).toEqual([]);
+    expect(searchLessonPackageAssets([
+      { ...manifest.assets[0], assetId: "diagram_02", name: "Queue flow", description: "Animated data structure", tags: ["linear", "fifo"], licenseUrl: "https://example.org/license", renderer: "SVG" as const },
+      { ...manifest.assets[0], assetId: "diagram_03", name: "Queue flow", description: "Animated data structure", tags: ["linear"], renderer: "SVG" as const },
+    ], { query: "FIFO example.org" }).map((asset) => asset.assetId)).toEqual(["diagram_02"]);
+    expect(searchLessonPackageAssets([
+      { ...manifest.assets[0], assetId: "alt_01", role: "IMAGE" as const, altText: "A circular queue illustration", locale: "en-IN" },
+    ], { query: "circular en-in image" }).map((asset) => asset.assetId)).toEqual(["alt_01"]);
   });
 
 

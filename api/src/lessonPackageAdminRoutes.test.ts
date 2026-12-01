@@ -86,8 +86,9 @@ describe("admin immutable lesson version publishing", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(audioBytes, { status: 200 })));
     const store = new MemoryStore();
     let versionAssetRows: unknown[] = [];
+    let persistedValidationJson = "";
     const tx = {
-      lessonVersion: { update: async () => ({}) },
+      lessonVersion: { update: async (args: { data: { validationJson: string } }) => { persistedValidationJson = args.data.validationJson; return {}; } },
       lessonVersionAsset: { createMany: async (args: { data: unknown[] }) => { versionAssetRows = args.data; return { count: args.data.length }; } },
       lessonDraft: { updateMany: async () => ({ count: 1 }) },
     };
@@ -102,6 +103,11 @@ describe("admin immutable lesson version publishing", () => {
       { sceneIndex: 1, storagePath: "lesson-audio/lesson_1/1-" + "f".repeat(20) + ".wav", mimeType: "audio/wav", sizeBytes: audioBytes.byteLength, narrationHash: "f".repeat(64), voice: "test-voice", model: "test-model" },
     ]);
     expect(result).toMatchObject({ audioAssetCount: 1, sceneCount: 3, uploadedObjectCount: 5 });
+    expect(result.metadataWarnings).toEqual(expect.arrayContaining([
+      expect.objectContaining({ assetId: "audio_scene_1", code: "missing-license" }),
+      expect.objectContaining({ assetId: "audio_scene_1", code: "missing-source" }),
+    ]));
+    expect(JSON.parse(persistedValidationJson).metadataWarnings).toEqual(result.metadataWarnings);
     expect(versionAssetRows).toHaveLength(4);
     expect(versionAssetRows).toEqual(expect.arrayContaining([expect.objectContaining({ role: "AUDIO", assetId: "audio_scene_1" })]));
     const manifestEntry = [...store.objects.entries()].find(([key]) => key.endsWith("/manifest.json"));

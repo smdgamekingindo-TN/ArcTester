@@ -7,6 +7,7 @@ import {
   lessonAssetObjectKey,
   lessonSceneObjectKey,
   LessonPackageManifestSchema,
+  getLessonAssetMetadataWarnings,
   sha256Hex,
   type LessonPackageManifest,
 } from "./lessonPackage.js";
@@ -114,6 +115,7 @@ export async function publishLessonDraftVersion(
     scenes,
     assets: audioAssets,
   });
+  const metadataWarnings = getLessonAssetMetadataWarnings(manifest.assets);
   try {
     const published = await publishImmutableLessonPackage(store, manifest, objects);
     const verifiedAt = new Date();
@@ -125,7 +127,7 @@ export async function publishLessonDraftVersion(
           manifestKey: published.manifestKey,
           manifestSha256: published.manifestSha256,
           manifestSizeBytes: published.manifestSizeBytes,
-          validationJson: JSON.stringify({ sceneCount: scenes.length, audioAssetCount: audioAssets.length, uploadedObjectCount: published.uploadedObjectCount, reusedObjectCount: published.reusedObjectCount }),
+          validationJson: JSON.stringify({ sceneCount: scenes.length, audioAssetCount: audioAssets.length, uploadedObjectCount: published.uploadedObjectCount, reusedObjectCount: published.reusedObjectCount, metadataWarnings }),
           verifiedAt,
         },
       });
@@ -171,6 +173,7 @@ export async function publishLessonDraftVersion(
       audioAssetCount: audioAssets.length,
       uploadedObjectCount: published.uploadedObjectCount,
       reusedObjectCount: published.reusedObjectCount,
+      metadataWarnings,
     };
   } catch (error) {
     await db.lessonVersion.updateMany({ where: { id: version.id, status: "UPLOADING" }, data: { status: "FAILED" } }).catch(() => undefined);

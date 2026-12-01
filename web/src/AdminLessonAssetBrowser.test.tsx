@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import AdminLessonAssetBrowser from "./AdminLessonAssetBrowser";
 
 const asset = {
-  id: 12, assetId: "audio_scene_1", sceneId: "scene_1", role: "AUDIO",
+  id: "asset-12", assetId: "audio_scene_1", sceneId: "scene_1", role: "AUDIO",
   objectKey: "lessons/stack/v1/audio.mp3", mimeType: "audio/mpeg", sizeBytes: 2048,
   sha256: "a".repeat(64), locale: "en-IN", name: "Stack narration",
   description: "Narration for the stack lesson", tags: ["stack", "audio"],

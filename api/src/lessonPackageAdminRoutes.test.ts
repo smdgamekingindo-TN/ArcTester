@@ -109,7 +109,18 @@ describe("admin immutable lesson version publishing", () => {
     ]));
     expect(JSON.parse(persistedValidationJson).metadataWarnings).toEqual(result.metadataWarnings);
     expect(versionAssetRows).toHaveLength(4);
-    expect(versionAssetRows).toEqual(expect.arrayContaining([expect.objectContaining({ role: "AUDIO", assetId: "audio_scene_1" })]));
+    expect(versionAssetRows).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        role: "AUDIO",
+        assetId: "audio_scene_1",
+        name: "Scene 1 narration",
+        description: "Narration audio for this lesson scene.",
+        renderer: "AUDIO",
+        locale: "en-IN",
+        voice: "test-voice",
+        model: "test-model",
+      }),
+    ]));
     const manifestEntry = [...store.objects.entries()].find(([key]) => key.endsWith("/manifest.json"));
     expect(manifestEntry).toBeTruthy();
     const manifest = JSON.parse(new TextDecoder().decode(manifestEntry![1].bytes)) as { assets: { role: string; sceneId: string; sha256: string }[] };

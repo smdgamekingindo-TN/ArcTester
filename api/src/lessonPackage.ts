@@ -115,18 +115,22 @@ export function searchLessonPackageAssets(
   assets: LessonPackageManifest["assets"],
   options: LessonAssetSearchOptions = {},
 ): LessonPackageManifest["assets"] {
-  const query = options.query?.trim().toLocaleLowerCase() ?? "";
+  const terms = (options.query ?? "").trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   return assets
     .filter((asset) => {
       if (options.role && asset.role !== options.role) return false;
       if (options.renderer && asset.renderer !== options.renderer) return false;
       if (options.licensedOnly && !asset.license?.trim()) return false;
-      if (!query) return true;
+      if (terms.length === 0) return true;
       const searchable = [
-        asset.assetId, asset.name, asset.description, asset.creator, asset.source,
-        asset.license, asset.tags?.join(" "), asset.supportedActions?.join(" "),
+        asset.assetId, asset.sceneId, asset.role, asset.mimeType, asset.locale,
+        asset.name, asset.description, asset.creator, asset.source, asset.license,
+        asset.licenseUrl, asset.version, asset.renderer, asset.altText,
+        asset.voice, asset.model, asset.tags?.join(" "), asset.supportedActions?.join(" "),
       ].filter(Boolean).join(" ").toLocaleLowerCase();
-      return searchable.includes(query);
+      // Every term must match; this keeps multi-word searches useful without requiring
+      // an exact phrase or depending on the order in which metadata is entered.
+      return terms.every((term) => searchable.includes(term));
     })
     .slice()
     .sort((a, b) => (a.name ?? a.assetId).localeCompare(b.name ?? b.assetId));

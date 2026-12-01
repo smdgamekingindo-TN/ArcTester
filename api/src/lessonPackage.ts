@@ -132,6 +132,40 @@ export function searchLessonPackageAssets(
     .sort((a, b) => (a.name ?? a.assetId).localeCompare(b.name ?? b.assetId));
 }
 
+
+export type LessonAssetMetadataWarningCode =
+  | "missing-name"
+  | "missing-description"
+  | "missing-source"
+  | "missing-license"
+  | "missing-alt-text";
+
+export type LessonAssetMetadataWarning = {
+  assetId: string;
+  code: LessonAssetMetadataWarningCode;
+  message: string;
+};
+
+/**
+ * Return advisory metadata gaps without rejecting older or otherwise valid packages.
+ * Warnings are deterministic and safe to display in an authoring review panel.
+ */
+export function getLessonAssetMetadataWarnings(
+  assets: LessonPackageManifest["assets"],
+): LessonAssetMetadataWarning[] {
+  const warnings: LessonAssetMetadataWarning[] = [];
+  for (const asset of assets) {
+    if (!asset.name?.trim()) warnings.push({ assetId: asset.assetId, code: "missing-name", message: "Add a display name." });
+    if (!asset.description?.trim()) warnings.push({ assetId: asset.assetId, code: "missing-description", message: "Add a short description." });
+    if (!asset.source?.trim()) warnings.push({ assetId: asset.assetId, code: "missing-source", message: "Record where this asset came from." });
+    if (!asset.license?.trim()) warnings.push({ assetId: asset.assetId, code: "missing-license", message: "Record the asset license or usage rights." });
+    if ((asset.role === "IMAGE" || asset.role === "VECTOR") && !asset.altText?.trim()) {
+      warnings.push({ assetId: asset.assetId, code: "missing-alt-text", message: "Add accessible alternative text." });
+    }
+  }
+  return warnings;
+}
+
 export function lessonPackagePrefix(lessonId: string, versionId: string): string {
   const lesson = Identifier.parse(lessonId);
   const version = Identifier.parse(versionId);

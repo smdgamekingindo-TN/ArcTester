@@ -42,10 +42,10 @@ describe("lesson asset registry search", () => {
     expect(searchLessonAssetRegistry(assets, { role: "AUDIO", licensedOnly: true })).toEqual([]);
   });
 
-  it("keeps legacy records searchable and orders ties deterministically", () => {
+  it("keeps legacy records searchable and sorts by display name with a stable fallback", () => {
     expect(searchLessonAssetRegistry(assets, { query: "image/png" }).map((asset) => asset.assetId))
       .toEqual(["image_legacy"]);
     expect(searchLessonAssetRegistry(assets).map((asset) => asset.assetId))
-      .toEqual(["audio_01", "diagram_01", "image_legacy"]);
+      .toEqual(["image_legacy", "diagram_01", "audio_01"]);
   });
 });

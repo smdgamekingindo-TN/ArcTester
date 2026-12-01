@@ -115,7 +115,7 @@ export function searchLessonPackageAssets(
   assets: LessonPackageManifest["assets"],
   options: LessonAssetSearchOptions = {},
 ): LessonPackageManifest["assets"] {
-  const terms = (options.query ?? "").trim().toLocaleLowerCase().split(/\\s+/).filter(Boolean);
+  const terms = (options.query ?? "").trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   return assets
     .filter((asset) => {
       if (options.role && asset.role !== options.role) return false;

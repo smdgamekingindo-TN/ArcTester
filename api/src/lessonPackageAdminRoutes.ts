@@ -100,7 +100,22 @@ export async function publishLessonDraftVersion(
     const digest = sha256Hex(bytes);
     const assetId = 'audio_scene_' + (audio.sceneIndex + 1);
     const objectKey = lessonAssetObjectKey(lessonId, version.id, assetId, digest, audioExtension(mimeType));
-    audioAssets.push({ assetId, sceneId: 'scene_' + (audio.sceneIndex + 1), role: 'AUDIO', objectKey, mimeType, sizeBytes: bytes.byteLength, sha256: digest, narrationHash: audio.narrationHash, voice: audio.voice, model: audio.model });
+    audioAssets.push({
+      assetId,
+      sceneId: 'scene_' + (audio.sceneIndex + 1),
+      role: 'AUDIO',
+      objectKey,
+      mimeType,
+      sizeBytes: bytes.byteLength,
+      sha256: digest,
+      narrationHash: audio.narrationHash,
+      locale: 'en-IN',
+      name: 'Scene ' + (audio.sceneIndex + 1) + ' narration',
+      description: 'Narration audio for this lesson scene.',
+      renderer: 'AUDIO',
+      voice: audio.voice,
+      model: audio.model,
+    });
     objects.push({ key: objectKey, bytes, contentType: mimeType });
   }
   const manifest = LessonPackageManifestSchema.parse({

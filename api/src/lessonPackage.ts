@@ -28,8 +28,19 @@ export const LessonPackageAssetSchema = z.object({
   narrationHash: Sha256.optional(),
   voice: z.string().trim().min(1).max(160).optional(),
   model: z.string().trim().min(1).max(160).optional(),
+  // Searchable asset-registry metadata. Optional fields preserve compatibility with older packages.
+  name: z.string().trim().min(1).max(160).optional(),
+  description: z.string().trim().max(1000).optional(),
+  tags: z.array(z.string().trim().min(1).max(48)).max(32).optional(),
+  creator: z.string().trim().max(160).optional(),
+  source: z.string().trim().max(500).optional(),
+  license: z.string().trim().max(300).optional(),
+  licenseUrl: z.string().url().startsWith("https://").max(500).optional(),
+  acquiredAt: z.string().datetime().optional(),
+  version: z.string().trim().min(1).max(64).optional(),
+  renderer: z.enum(["SVG", "CSS", "IMAGE", "AUDIO", "CAPTION", "NATIVE"]).optional(),
+  supportedActions: z.array(Identifier).max(32).optional(),
   altText: z.string().max(500).optional(),
-  license: z.string().max(300).optional(),
 }).strict();
 
 export const LessonPackageSceneSchema = z.object({
@@ -91,6 +102,35 @@ export const LessonPackageManifestSchema = z.object({
 });
 
 export type LessonPackageManifest = z.infer<typeof LessonPackageManifestSchema>;
+
+export type LessonAssetSearchOptions = {
+  query?: string;
+  role?: z.infer<typeof LessonPackageAssetSchema>["role"];
+  renderer?: z.infer<typeof LessonPackageAssetSchema>["renderer"];
+  licensedOnly?: boolean;
+};
+
+/** Search immutable package assets using the same metadata fields used by the asset registry. */
+export function searchLessonPackageAssets(
+  assets: LessonPackageManifest["assets"],
+  options: LessonAssetSearchOptions = {},
+): LessonPackageManifest["assets"] {
+  const query = options.query?.trim().toLocaleLowerCase() ?? "";
+  return assets
+    .filter((asset) => {
+      if (options.role && asset.role !== options.role) return false;
+      if (options.renderer && asset.renderer !== options.renderer) return false;
+      if (options.licensedOnly && !asset.license?.trim()) return false;
+      if (!query) return true;
+      const searchable = [
+        asset.assetId, asset.name, asset.description, asset.creator, asset.source,
+        asset.license, asset.tags?.join(" "), asset.supportedActions?.join(" "),
+      ].filter(Boolean).join(" ").toLocaleLowerCase();
+      return searchable.includes(query);
+    })
+    .slice()
+    .sort((a, b) => (a.name ?? a.assetId).localeCompare(b.name ?? b.assetId));
+}
 
 export function lessonPackagePrefix(lessonId: string, versionId: string): string {
   const lesson = Identifier.parse(lessonId);

@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 const API = (import.meta.env.VITE_API_URL || "https://arctester.onrender.com").replace(/\\/+$/, "");
 
 type AssetRecord = {
-  id: number;
+  id: string;
   assetId: string;
   sceneId: string | null;
   role: string;
@@ -82,7 +82,7 @@ export default function AdminLessonAssetBrowser() {
     return () => { active = false; };
   }, [filters, page]);
 
-  function applyFilters(event: React.FormEvent<HTMLFormElement>) {
+  function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPage(0);
     setFilters({ query: query.trim(), role, renderer, licensedOnly });

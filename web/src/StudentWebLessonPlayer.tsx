@@ -24,7 +24,7 @@ type Scene = {
   visual: { label: string; items: string[]; connections: { from: string; to: string; label: string }[]; equation: string; steps: string[] };
   timeline?: TimelineAction[];
   captions?: { startMs: number; endMs: number; text: string }[];
-  interaction?: { type: "single_choice" | "multiple_choice" | "true_false" | "ordering" | "predict_next_state" | "trace" | "parameter_change" | "matching"; prompt: string; options: string[]; matchingPrompts?: string[]; parameterControl?: { name: string; min: number; max: number; step: number; initialValue: number; targetValue: number; tolerance?: number; unit?: string }; traceControl?: { variables: string[]; initialState: string[]; expectedState: string[] }; correctOptionIndices: number[]; explanation: string; hint?: string; allowRetry?: boolean; maxAttempts?: number };
+  interaction?: { type: "single_choice" | "multiple_choice" | "true_false" | "ordering" | "predict_next_state" | "trace" | "parameter_change" | "matching"; prompt: string; options: string[]; matchingPrompts?: string[]; parameterControl?: { name: string; min: number; max: number; step: number; initialValue: number; tolerance?: number; unit?: string }; traceControl?: { variables: string[]; initialState: string[] }; explanation: string; hint?: string; allowRetry?: boolean; maxAttempts?: number };
 };
 type LessonScript = { title: string; learningObjectives: string[]; sections: { heading: string; explanation: string; example: string; teacherCue: string }[]; keyTakeaways: string[]; groundingNotes: string[] };
 type Lesson = {
@@ -332,25 +332,36 @@ export default function StudentWebLessonPlayer() {
     setAnimationPlaying(true);
   };
 
-  const submitLessonInteraction = () => {
+  const submitLessonInteraction = async () => {
     const interaction = scene?.interaction;
-    if (!interaction || interactionFeedback?.correct) return;
-    const attempt = interactionAttempts + 1;
-    const selected = interaction.type === "ordering" || interaction.type === "matching" ? interactionSelection : [...interactionSelection].sort((a, b) => a - b);
-    const expected = interaction.type === "ordering" || interaction.type === "matching" ? interaction.correctOptionIndices : [...interaction.correctOptionIndices].sort((a, b) => a - b);
-    const control = interaction.parameterControl;
-    const traceControl = interaction.type === "trace" ? interaction.traceControl : undefined;
-    const submittedValue = Number(parameterInput);
-    const correct = interaction.type === "parameter_change" && control
-      ? parameterInput.trim() !== "" && Number.isFinite(submittedValue) && submittedValue >= control.min && submittedValue <= control.max && Math.abs(submittedValue - control.targetValue) <= (control.tolerance ?? 0)
-      : traceControl
-        ? traceStateInputs.length === traceControl.variables.length && traceStateInputs.every((value, index) => value.trim() === traceControl.expectedState[index].trim())
-        : selected.length === expected.length && selected.every((value, index) => value === expected[index]);
-    const remaining = Math.max(0, (interaction.maxAttempts ?? 3) - attempt);
-    setInteractionAttempts(attempt);
-    const canRetry = !correct && interaction.allowRetry !== false && remaining > 0;
-    setInteractionFeedback({ correct, canRetry, hint: !correct ? interaction.hint ?? "" : "", explanation: interaction.explanation });
-    if (correct || !canRetry) setCompletedCheckpointIndices((current) => new Set([...current, sceneIndex]));
+    if (!interaction || interactionFeedback?.correct || !activePackage) return;
+    const body: { requestId: string; selectedOptionIndices?: number[]; submittedValue?: number; submittedState?: string[] } = {
+      requestId: crypto.randomUUID(),
+    };
+    if (interaction.type === "parameter_change") {
+      if (parameterInput.trim() === "" || !Number.isFinite(Number(parameterInput))) return;
+      body.submittedValue = Number(parameterInput);
+    } else if (interaction.type === "trace" && interaction.traceControl) {
+      body.submittedState = traceStateInputs;
+    } else {
+      body.selectedOptionIndices = interactionSelection;
+    }
+    try {
+      const result = await request<{ correct: boolean; canRetry: boolean; attemptsRemaining: number; attemptNumber: number; explanation?: string }>(
+        `/lessons/${encodeURIComponent(active!.id)}/versions/${encodeURIComponent(activePackage.versionId)}/checkpoints/scene_${sceneIndex + 1}/attempts`,
+        { method: "POST", body: JSON.stringify(body) },
+      );
+      setInteractionAttempts(result.attemptNumber);
+      setInteractionFeedback({
+        correct: result.correct,
+        canRetry: result.canRetry,
+        hint: !result.correct ? interaction.hint ?? "" : "",
+        explanation: result.explanation ?? "",
+      });
+      if (result.correct || !result.canRetry) setCompletedCheckpointIndices((current) => new Set([...current, sceneIndex]));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not submit this checkpoint.");
+    }
   };
 
   if (active && scene) {

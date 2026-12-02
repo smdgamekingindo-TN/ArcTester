@@ -48,6 +48,20 @@ describe("declarative lesson interactions", () => {
     expect(evaluateLessonInteraction(ordering, [0, 1, 2], 3)).toEqual({ correct: false, canRetry: false, attemptsRemaining: 0 });
   });
 
+  it("validates one-to-one matching prompts and grades answers in prompt order", () => {
+    const matching = LessonInteractionSchema.parse({
+      ...base,
+      type: "matching",
+      matchingPrompts: ["Push", "Pop", "Peek"],
+      options: ["Remove top", "Read top", "Add item"],
+      correctOptionIndices: [2, 0, 1],
+    });
+    expect(evaluateLessonInteraction(matching, [2, 0, 1], 1).correct).toBe(true);
+    expect(evaluateLessonInteraction(matching, [0, 2, 1], 1).correct).toBe(false);
+    expect(LessonInteractionSchema.safeParse({ ...matching, correctOptionIndices: [2, 2, 1] }).success).toBe(false);
+    expect(LessonInteractionSchema.safeParse({ ...matching, matchingPrompts: ["Only one"] }).success).toBe(false);
+  });
+
   it("supports a no-retry checkpoint policy", () => {
     const noRetry = LessonInteractionSchema.parse({ ...base, allowRetry: false, maxAttempts: 1 });
     expect(evaluateLessonInteraction(noRetry, [0], 1).canRetry).toBe(false);

@@ -24,7 +24,7 @@ type Scene = {
   visual: { label: string; items: string[]; connections: { from: string; to: string; label: string }[]; equation: string; steps: string[] };
   timeline?: TimelineAction[];
   captions?: { startMs: number; endMs: number; text: string }[];
-  interaction?: { type: "single_choice" | "multiple_choice" | "true_false" | "ordering" | "predict_next_state" | "trace" | "parameter_change"; prompt: string; options: string[]; correctOptionIndices: number[]; explanation: string; hint?: string; allowRetry?: boolean; maxAttempts?: number };
+  interaction?: { type: "single_choice" | "multiple_choice" | "true_false" | "ordering" | "predict_next_state" | "trace" | "parameter_change" | "matching"; prompt: string; options: string[]; matchingPrompts?: string[]; correctOptionIndices: number[]; explanation: string; hint?: string; allowRetry?: boolean; maxAttempts?: number };
 };
 type LessonScript = { title: string; learningObjectives: string[]; sections: { heading: string; explanation: string; example: string; teacherCue: string }[]; keyTakeaways: string[]; groundingNotes: string[] };
 type Lesson = {
@@ -330,8 +330,8 @@ export default function StudentWebLessonPlayer() {
     const interaction = scene?.interaction;
     if (!interaction || interactionFeedback?.correct) return;
     const attempt = interactionAttempts + 1;
-    const selected = interaction.type === "ordering" ? interactionSelection : [...interactionSelection].sort((a, b) => a - b);
-    const expected = interaction.type === "ordering" ? interaction.correctOptionIndices : [...interaction.correctOptionIndices].sort((a, b) => a - b);
+    const selected = interaction.type === "ordering" || interaction.type === "matching" ? interactionSelection : [...interactionSelection].sort((a, b) => a - b);
+    const expected = interaction.type === "ordering" || interaction.type === "matching" ? interaction.correctOptionIndices : [...interaction.correctOptionIndices].sort((a, b) => a - b);
     const correct = selected.length === expected.length && selected.every((value, index) => value === expected[index]);
     const remaining = Math.max(0, (interaction.maxAttempts ?? 3) - attempt);
     setInteractionAttempts(attempt);
@@ -382,7 +382,26 @@ export default function StudentWebLessonPlayer() {
           {scene.interaction ? <div className="stack" aria-label="Lesson checkpoint">
             <strong>{scene.interaction.prompt}</strong>
             <p className="muted">{scene.interaction.type.replace(/_/g, " ")} · Attempt {Math.min(interactionAttempts + (interactionFeedback ? 0 : 1), scene.interaction.maxAttempts ?? 3)} of {scene.interaction.maxAttempts ?? 3}</p>
-            {scene.interaction.options.map((option, index) => {
+            {scene.interaction.type === "matching" && scene.interaction.matchingPrompts ? scene.interaction.matchingPrompts.map((prompt, promptIndex) => {
+              const selections = interactionSelection.length === scene.interaction!.matchingPrompts!.length ? interactionSelection : Array(scene.interaction!.matchingPrompts!.length).fill(-1);
+              return <div key={promptIndex} className="stack">
+                <strong>{prompt}</strong>
+                <div className="row" role="group" aria-label={`Matches for ${prompt}`}>
+                  {scene.interaction!.options.map((option, optionIndex) => {
+                    const selected = selections[promptIndex] === optionIndex;
+                    const used = selections.some((value, rowIndex) => rowIndex !== promptIndex && value === optionIndex);
+                    return <button key={optionIndex} type="button" className={selected ? "primary" : "ghost"} disabled={(!!interactionFeedback && !interactionFeedback.canRetry) || used} aria-pressed={selected} onClick={() => {
+                      setInteractionFeedback(null);
+                      setInteractionSelection(current => {
+                        const next = current.length === scene.interaction!.matchingPrompts!.length ? [...current] : Array(scene.interaction!.matchingPrompts!.length).fill(-1);
+                        next[promptIndex] = optionIndex;
+                        return next;
+                      });
+                    }}>{option}</button>;
+                  })}
+                </div>
+              </div>;
+            }) : scene.interaction.options.map((option, index) => {
               const selected = interactionSelection.includes(index);
               return <button key={index} type="button" className={selected ? "primary" : "ghost"} disabled={!!interactionFeedback && !interactionFeedback.canRetry} aria-pressed={selected} onClick={() => {
                 setInteractionFeedback(null);
@@ -393,7 +412,8 @@ export default function StudentWebLessonPlayer() {
               }}>{scene.interaction?.type === "ordering" && selected ? (interactionSelection.indexOf(index) + 1) + ". " : ""}{option}</button>;
             })}
             {scene.interaction.type === "ordering" ? <p className="muted">Tap options in the order they should appear. Tap again to remove an option.</p> : null}
-            {!interactionFeedback ? <button type="button" className="primary" disabled={interactionSelection.length === 0} onClick={submitLessonInteraction}>Check answer</button> : <div role="status" className={interactionFeedback.correct ? "success" : "error"}>
+            {scene.interaction.type === "matching" ? <p className="muted">Match every prompt to a different option.</p> : null}
+            {!interactionFeedback ? <button type="button" className="primary" disabled={scene.interaction.type === "matching" ? interactionSelection.length !== scene.interaction.matchingPrompts?.length || interactionSelection.some(value => value < 0) : interactionSelection.length === 0} onClick={submitLessonInteraction}>Check answer</button> : <div role="status" className={interactionFeedback.correct ? "success" : "error"}>
               <strong>{interactionFeedback.correct ? "Correct!" : "Not quite."}</strong>
               {interactionFeedback.hint ? <p>Hint: {interactionFeedback.hint}</p> : null}
               <p>{interactionFeedback.explanation}</p>

@@ -15,7 +15,7 @@ export type LessonScene = {
   };
   timeline?: LessonTimelineAction[];
   captions?: { startMs: number; endMs: number; text: string }[];
-  interaction?: { type: "single_choice" | "multiple_choice" | "true_false" | "ordering" | "predict_next_state" | "trace" | "parameter_change"; prompt: string; options: string[]; correctOptionIndices: number[]; explanation: string; hint?: string; allowRetry?: boolean; maxAttempts?: number };
+  interaction?: { type: "single_choice" | "multiple_choice" | "true_false" | "ordering" | "predict_next_state" | "trace" | "parameter_change" | "matching"; prompt: string; options: string[]; matchingPrompts?: string[]; correctOptionIndices: number[]; explanation: string; hint?: string; allowRetry?: boolean; maxAttempts?: number };
 };
 
 export type LessonTimelineAction = {

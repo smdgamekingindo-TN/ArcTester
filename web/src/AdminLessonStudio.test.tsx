@@ -379,7 +379,7 @@ describe("AdminLessonStudio", () => {
     expect(screen.getByText("Advanced JSON editors · optional")).toBeInTheDocument();
     expect(screen.getByLabelText("Scene 2 title")).toHaveValue("Explain with steps");
     expect(screen.getByRole("region", { name: "Scene 2 animation preview" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Narration waveform editor" })).toBeInTheDocument();
+    expect(screen.getAllByRole("region", { name: "Narration waveform editor" })).toHaveLength(3);
     expect(screen.getByRole("region", { name: "Scene 3 checkpoint interaction editor" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Add checkpoint interaction" }));
     const interactionType = screen.getByLabelText("Scene 3 interaction type");

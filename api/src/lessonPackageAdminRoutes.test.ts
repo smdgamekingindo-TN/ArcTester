@@ -76,6 +76,55 @@ describe("admin immutable lesson version publishing", () => {
     expect([...store.objects.keys()].some((key) => key.endsWith("/manifest.json"))).toBe(true);
   });
 
+  it("persists version-scoped private answer keys while preserving the legacy package contract", async () => {
+    const store = new MemoryStore();
+    const checkpointDraft = {
+      ...draft,
+      storyboardJson: JSON.stringify({
+        scenes: [
+          { sceneType: "title_card", title: "Stack", narration: "Learn stack.", onScreenText: "Stack", durationMs: 3000, visual: {} },
+          { sceneType: "step_sequence", title: "Push pop", narration: "Push and pop.", onScreenText: "LIFO", durationMs: 5000, visual: { steps: ["Push A", "Pop A"] } },
+          {
+            sceneType: "checkpoint", title: "Recall", narration: "What is LIFO?", onScreenText: "Recall", durationMs: 3000, visual: {},
+            interaction: {
+              type: "single_choice", prompt: "Which item is on top?", options: ["A", "B"],
+              correctOptionIndices: [1], explanation: "The last pushed item is on top.",
+            },
+          },
+        ],
+      }),
+    };
+    let privateRows: unknown[] = [];
+    const tx = {
+      lessonVersion: { update: async () => ({}) },
+      lessonCheckpointKey: { createMany: async (args: { data: unknown[] }) => { privateRows = args.data; return { count: args.data.length }; } },
+      lessonVersionAsset: { createMany: async () => ({ count: 3 }) },
+      lessonDraft: { updateMany: async () => ({ count: 1 }) },
+    };
+    const db = {
+      lessonDraft: { findUnique: async () => checkpointDraft },
+      lessonVersion: { findFirst: async () => null, create: async () => ({ id: "version_private" }), updateMany: async () => ({ count: 1 }) },
+      $transaction: async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx),
+    } as unknown as PrismaClient;
+
+    await publishLessonDraftVersion(db, draft.id, 42, store, async () => []);
+
+    expect(privateRows).toEqual([{
+      lessonVersionId: "version_private",
+      sceneId: "scene_3",
+      answerKeyJson: JSON.stringify({ correctOptionIndices: [1] }),
+    }]);
+    const sceneEntry = [...store.objects.entries()].find(([, item]) => item.contentType === "application/json" && JSON.parse(new TextDecoder().decode(item.bytes)).title === "Recall");
+    expect(sceneEntry).toBeTruthy();
+    const publishedScene = JSON.parse(new TextDecoder().decode(sceneEntry![1].bytes));
+    expect(publishedScene.interaction).toMatchObject({
+      prompt: "Which item is on top?",
+      options: ["A", "B"],
+      correctOptionIndices: [1],
+      explanation: "The last pushed item is on top.",
+    });
+  });
+
   it("copies only narration matching the current scene into the immutable package manifest", async () => {
     vi.stubEnv("SUPABASE_URL", "https://storage.example");
     vi.stubEnv("SUPABASE_AUDIO_BUCKET", "lesson-audio");

@@ -5,7 +5,7 @@ import { z } from "zod";
  * learning package, not a secure exam: high-stakes scoring must stay server-side.
  */
 export const LessonInteractionSchema = z.object({
-  type: z.enum(["single_choice", "multiple_choice", "true_false", "ordering", "predict_next_state"]),
+  type: z.enum(["single_choice", "multiple_choice", "true_false", "ordering", "predict_next_state", "trace", "parameter_change"]),
   prompt: z.string().trim().min(5).max(500),
   options: z.array(z.string().trim().min(1).max(240)).min(2).max(8),
   correctOptionIndices: z.array(z.number().int().min(0).max(7)).min(1).max(8),
@@ -20,7 +20,7 @@ export const LessonInteractionSchema = z.object({
   if (interaction.correctOptionIndices.some((index) => index >= interaction.options.length)) {
     ctx.addIssue({ code: "custom", message: "Correct option indices must reference an existing option.", path: ["correctOptionIndices"] });
   }
-  if (interaction.type === "single_choice" || interaction.type === "true_false" || interaction.type === "predict_next_state") {
+  if (interaction.type === "single_choice" || interaction.type === "true_false" || interaction.type === "predict_next_state" || interaction.type === "trace" || interaction.type === "parameter_change") {
     if (interaction.correctOptionIndices.length !== 1) {
       ctx.addIssue({ code: "custom", message: "This interaction type requires exactly one correct option.", path: ["correctOptionIndices"] });
     }

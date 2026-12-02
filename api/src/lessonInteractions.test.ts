@@ -20,6 +20,15 @@ describe("declarative lesson interactions", () => {
     expect(LessonInteractionSchema.safeParse({ ...base, type: "true_false" }).success).toBe(false);
   });
 
+  it("validates and evaluates trace and parameter-change checkpoints as single-answer tasks", () => {
+    for (const type of ["trace", "parameter_change"] as const) {
+      const interaction = LessonInteractionSchema.parse({ ...base, type });
+      expect(interaction.type).toBe(type);
+      expect(evaluateLessonInteraction(interaction, [1], 1).correct).toBe(true);
+      expect(evaluateLessonInteraction(interaction, [0], 1).correct).toBe(false);
+    }
+  });
+
   it("rejects duplicate, missing and out-of-range answer keys", () => {
     expect(LessonInteractionSchema.safeParse({ ...base, correctOptionIndices: [1, 1] }).success).toBe(false);
     expect(LessonInteractionSchema.safeParse({ ...base, correctOptionIndices: [8] }).success).toBe(false);

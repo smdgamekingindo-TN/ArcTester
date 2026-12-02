@@ -382,7 +382,7 @@ describe("AdminLessonStudio", () => {
     expect(screen.getByRole("region", { name: "Scene 2 animation preview" })).toBeInTheDocument();
     expect(screen.getAllByRole("region", { name: "Narration waveform editor" })).toHaveLength(3);
     expect(screen.getByRole("region", { name: "Scene 3 checkpoint interaction editor" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Add checkpoint interaction" }));
+    expect(screen.getByLabelText("Scene 3 interaction type")).toHaveValue("single_choice");
     const interactionType = screen.getByLabelText("Scene 3 interaction type");
     fireEvent.change(interactionType, { target: { value: "matching" } });
     expect(screen.getByLabelText("Scene 3 matching prompts")).toBeInTheDocument();

@@ -14,6 +14,7 @@ import {
 import { publishImmutableLessonPackage, type LessonPackageObjectStore } from "./lessonPackagePublisher.js";
 import { GoogleDriveObjectStorage, GoogleDriveStorageError, getDriveConnection } from "./googleDriveStorage.js";
 import { searchLessonAssetRegistry } from "./lessonAssetRegistry.js";
+import { splitLessonInteraction } from "./lessonInteractions.js";
 
 type LessonAudioForPackage = { sceneIndex: number; storagePath: string; mimeType: string; sizeBytes: number; narrationHash: string; voice: string; model: string };
 type LessonAudioLoader = (lessonId: string) => Promise<LessonAudioForPackage[]>;
@@ -77,9 +78,17 @@ export async function publishLessonDraftVersion(
   const createdAt = new Date().toISOString();
   const scenes: LessonPackageManifest["scenes"] = [];
   const objects: { key: string; bytes: Uint8Array; contentType: string }[] = [];
+  const checkpointKeys: { lessonVersionId: string; sceneId: string; answerKeyJson: string }[] = [];
   storyboard.scenes.forEach((scene, index) => {
     const sceneId = `scene_${index + 1}`;
-    const bytes = new TextEncoder().encode(canonicalLessonPackageJson(scene));
+    const publicScene = scene.interaction
+      ? (() => {
+          const { publicInteraction, answerKey } = splitLessonInteraction(scene.interaction);
+          checkpointKeys.push({ lessonVersionId: version.id, sceneId, answerKeyJson: JSON.stringify(answerKey) });
+          return { ...scene, interaction: publicInteraction };
+        })()
+      : scene;
+    const bytes = new TextEncoder().encode(canonicalLessonPackageJson(publicScene));
     const hash = sha256Hex(bytes);
     const objectKey = lessonSceneObjectKey(lessonId, version.id, sceneId, hash);
     scenes.push({ sceneId, position: index, objectKey, sizeBytes: bytes.byteLength, sha256: hash, durationMs: scene.durationMs });
@@ -147,6 +156,9 @@ export async function publishLessonDraftVersion(
           verifiedAt,
         },
       });
+      if (checkpointKeys.length > 0) {
+        await tx.lessonCheckpointKey.createMany({ data: checkpointKeys });
+      }
       await tx.lessonVersionAsset.createMany({
         data: [
           ...scenes.map((scene) => ({

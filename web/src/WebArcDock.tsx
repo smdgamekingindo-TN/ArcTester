@@ -29,6 +29,7 @@ const ITEMS: Record<DockGroup, DockItem[]> = {
     { page: "progress", label: "Progress", icon: "↗" },
     { page: "learning-summary", label: "Summary", icon: "▥" },
     { page: "rewards", label: "Rewards", icon: "✦" },
+    { page: "coming-soon", label: "Coming soon", icon: "⌛" },
   ],
   account: [
     { page: "account", label: "Profile", icon: "◉" },
@@ -40,7 +41,7 @@ const ITEMS: Record<DockGroup, DockItem[]> = {
 
 function groupForPage(page: StudentPage): DockGroup | null {
   if (["practice", "assignments", "analytics", "history", "ai-practice", "question-bank"].includes(page)) return "exams";
-  if (["lessons", "path", "concepts", "materials", "mastery", "progress", "learning", "learning-summary", "rewards"].includes(page)) return "learn";
+  if (["lessons", "path", "concepts", "materials", "mastery", "progress", "learning", "learning-summary", "rewards", "coming-soon"].includes(page)) return "learn";
   if (["account", "settings", "about", "notifications"].includes(page)) return "account";
   return null;
 }

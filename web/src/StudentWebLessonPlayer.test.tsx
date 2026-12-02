@@ -91,7 +91,9 @@ describe("StudentWebLessonPlayer", () => {
     mockedRequest
       .mockResolvedValueOnce({ ok: true, lessons: [summary] } as never)
       .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
-      .mockResolvedValueOnce(interactivePayload as never);
+      .mockResolvedValueOnce(interactivePayload as never)
+      .mockResolvedValueOnce({ correct: false, canRetry: true, attemptsRemaining: 1, attemptNumber: 1 } as never)
+      .mockResolvedValueOnce({ correct: true, canRetry: false, attemptsRemaining: 0, attemptNumber: 2, explanation: "Array indexes start at zero." } as never);
     render(<StudentWebLessonPlayer />);
     fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));
     fireEvent.click(await screen.findByRole("button", { name: /Next scene/ }));
@@ -102,10 +104,18 @@ describe("StudentWebLessonPlayer", () => {
     fireEvent.click(screen.getByRole("button", { name: "1" }));
     fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
     expect(await screen.findByText("Not quite.")).toBeTruthy();
+    expect(mockedRequest).toHaveBeenLastCalledWith(
+      "/lessons/lesson-1/versions/version-1/checkpoints/scene_3/attempts",
+      expect.objectContaining({ method: "POST", body: expect.stringContaining('"selectedOptionIndices":[0]') }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     fireEvent.click(screen.getByRole("button", { name: "0" }));
     fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
     expect(await screen.findByText("Correct!")).toBeTruthy();
+    expect(mockedRequest).toHaveBeenLastCalledWith(
+      "/lessons/lesson-1/versions/version-1/checkpoints/scene_3/attempts",
+      expect.objectContaining({ method: "POST", body: expect.stringContaining('"selectedOptionIndices":[1]') }),
+    );
     expect(finish.disabled).toBe(false);
   });
 
@@ -132,7 +142,8 @@ describe("StudentWebLessonPlayer", () => {
     mockedRequest
       .mockResolvedValueOnce({ ok: true, lessons: [summary] } as never)
       .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
-      .mockResolvedValueOnce(tracePayload as never);
+      .mockResolvedValueOnce(tracePayload as never)
+      .mockResolvedValueOnce({ correct: true, canRetry: false, attemptsRemaining: 0, attemptNumber: 1, explanation: "The final stack has B at the top and size 2." } as never);
     render(<StudentWebLessonPlayer />);
     fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));
     fireEvent.click(await screen.findByRole("button", { name: /Next scene/ }));
@@ -144,6 +155,10 @@ describe("StudentWebLessonPlayer", () => {
     fireEvent.change(screen.getByLabelText("Final value for size"), { target: { value: "2" } });
     fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
     expect(await screen.findByText("Correct!")).toBeTruthy();
+    expect(mockedRequest).toHaveBeenLastCalledWith(
+      "/lessons/lesson-1/versions/version-1/checkpoints/scene_3/attempts",
+      expect.objectContaining({ method: "POST", body: expect.stringContaining('"submittedState":["B","2"]') }),
+    );
     expect((screen.getByRole("button", { name: "Finish lesson" }) as HTMLButtonElement).disabled).toBe(false);
   });
   it("keeps legacy published lessons playable when no immutable package is attached", async () => {

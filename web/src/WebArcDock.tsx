@@ -67,7 +67,6 @@ function groupForPage(page: StudentPage): GroupId {
 export default function WebArcDock({ activePage, setActivePage, unreadNotificationCount, reduceMotion }: Props) {
   const [open, setOpen] = useState(false);
   const [submenu, setSubmenu] = useState<GroupId | null>(null);
-  const activeGroup = groupForPage(activePage);
 
   useEffect(() => {
     if (!open) return;
@@ -89,28 +88,7 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
     setActivePage(page);
     close();
   }
-  function renderSegment(group: DockGroup, index: number, count: number, nested: boolean) {
-    const start = 180 + index * 180 / count;
-    const end = 180 + (index + 1) * 180 / count;
-    const [x, y] = polar(nested ? 147.5 : 101, (start + end) / 2);
-    const selected = nested ? activePage === group.items[0]?.page : submenu === group.id || (!submenu && activeGroup === group.id);
-    return (
-      <g
-        key={group.id}
-        className={"web-arc-dock__segment" + (nested ? " is-subsegment" : " is-mainsegment") + (selected ? " selected" : "")}
-        role="button"
-        tabIndex={open && (nested ? submenu === group.id : !submenu) ? 0 : -1}
-        aria-label={group.label}
-        aria-pressed={selected}
-        onClick={() => nested ? select(group.items[0].page) : setSubmenu(current => current === group.id ? null : group.id)}
-        onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); nested ? select(group.items[0].page) : setSubmenu(current => current === group.id ? null : group.id); } }}
-      >
-        <path className="web-arc-dock__segment-shape" d={sector(nested ? 175 : 120, nested ? 120 : 82, start, end)} />
-        <text className="web-arc-dock__glyph" x={x} y={y - 2}>{group.icon}</text>
-        <text className="web-arc-dock__caption" x={x} y={y + 11}>{group.label}</text>
-      </g>
-    );
-  }
+
 
   return (
     <nav className={"web-arc-dock" + (open ? " is-open" : "") + (submenu ? " has-submenu" : "") + (reduceMotion ? " reduce-motion" : "")} aria-label="Student navigation">

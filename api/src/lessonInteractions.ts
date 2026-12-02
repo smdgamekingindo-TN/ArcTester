@@ -19,6 +19,11 @@ export const LessonInteractionSchema = z.object({
     tolerance: z.number().finite().min(0).max(1000000).default(0),
     unit: z.string().trim().max(24).default(""),
   }).strict().optional(),
+  traceControl: z.object({
+    variables: z.array(z.string().trim().min(1).max(80)).min(1).max(8),
+    initialState: z.array(z.string().trim().max(120)).min(1).max(8),
+    expectedState: z.array(z.string().trim().max(120)).min(1).max(8),
+  }).strict().optional(),
   correctOptionIndices: z.array(z.number().int().min(0).max(7)).min(1).max(8),
   explanation: z.string().trim().min(10).max(1200),
   hint: z.string().trim().max(500).default(""),
@@ -35,6 +40,14 @@ export const LessonInteractionSchema = z.object({
     if (interaction.correctOptionIndices.length !== 1) {
       ctx.addIssue({ code: "custom", message: "This interaction type requires exactly one correct option.", path: ["correctOptionIndices"] });
     }
+  }
+  if (interaction.type === "trace" && interaction.traceControl) {
+    const control = interaction.traceControl;
+    if (new Set(control.variables).size !== control.variables.length) ctx.addIssue({ code: "custom", message: "Trace variable names must be unique.", path: ["traceControl", "variables"] });
+    if (control.initialState.length !== control.variables.length) ctx.addIssue({ code: "custom", message: "Initial state must provide one value for every trace variable.", path: ["traceControl", "initialState"] });
+    if (control.expectedState.length !== control.variables.length) ctx.addIssue({ code: "custom", message: "Expected state must provide one value for every trace variable.", path: ["traceControl", "expectedState"] });
+  } else if (interaction.type !== "trace" && interaction.traceControl !== undefined) {
+    ctx.addIssue({ code: "custom", message: "Trace-state controls are only valid for trace checkpoints.", path: ["traceControl"] });
   }
   if (interaction.type === "parameter_change") {
     const control = interaction.parameterControl;
@@ -82,6 +95,21 @@ export function evaluateParameterChange(
   const control = interaction.parameterControl;
   const validInput = Number.isFinite(submittedValue) && submittedValue >= control.min && submittedValue <= control.max;
   const correct = validInput && Math.abs(submittedValue - control.targetValue) <= control.tolerance;
+  const attemptsRemaining = Math.max(0, interaction.maxAttempts - Math.max(1, attemptNumber));
+  return { correct, canRetry: !correct && interaction.allowRetry && attemptsRemaining > 0, attemptsRemaining };
+}
+
+/** Grade a structured trace-state submission in the authored variable order. */
+export function evaluateTraceState(
+  interaction: LessonInteraction & { type: "trace"; traceControl: NonNullable<LessonInteraction["traceControl"]> },
+  submittedState: string[],
+  attemptNumber: number,
+): LessonInteractionResult {
+  const expected = interaction.traceControl.expectedState;
+  const validShape = submittedState.length === interaction.traceControl.variables.length &&
+    submittedState.every((value) => typeof value === "string");
+  const correct = validShape && submittedState.length === expected.length &&
+    submittedState.every((value, index) => value.trim() === expected[index].trim());
   const attemptsRemaining = Math.max(0, interaction.maxAttempts - Math.max(1, attemptNumber));
   return { correct, canRetry: !correct && interaction.allowRetry && attemptsRemaining > 0, attemptsRemaining };
 }

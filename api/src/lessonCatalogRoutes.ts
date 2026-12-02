@@ -11,7 +11,7 @@ import { GoogleDriveObjectStorage, GoogleDriveStorageError, getDriveConnection }
 import { LessonSceneSchema } from "./lessonGeneration.js";
 import { isContentAudienceVisible, type ContentAudience } from "./contentAudience.js";
 import { z } from "zod";
-import { evaluateLessonInteraction, evaluateParameterChange, evaluateTraceState, restoreLessonInteraction } from "./lessonInteractions.js";
+import { evaluateLessonInteraction, evaluateParameterChange, evaluateTraceState, LessonInteractionSchema, LessonPublicInteractionSchema, restoreLessonInteraction, splitLessonInteraction } from "./lessonInteractions.js";
 
 const Identifier = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -105,7 +105,17 @@ export async function loadVerifiedLessonScenes(
     if (object.bytes.byteLength !== descriptor.sizeBytes || sha256Hex(object.bytes) !== descriptor.sha256) {
       throw new Error("Published lesson scene failed its integrity check.");
     }
-    const scene = LessonSceneSchema.parse(JSON.parse(new TextDecoder().decode(object.bytes)) as unknown);
+    const rawScene = z.record(z.string(), z.unknown()).parse(JSON.parse(new TextDecoder().decode(object.bytes)) as unknown);
+    const rawInteraction = rawScene.interaction;
+    const sceneBase = LessonSceneSchema.parse({ ...rawScene, interaction: undefined });
+    let interaction: ReturnType<typeof LessonPublicInteractionSchema.parse> | undefined;
+    if (rawInteraction !== undefined) {
+      const legacyInteraction = LessonInteractionSchema.safeParse(rawInteraction);
+      interaction = legacyInteraction.success
+        ? splitLessonInteraction(legacyInteraction.data).publicInteraction as ReturnType<typeof LessonPublicInteractionSchema.parse>
+        : LessonPublicInteractionSchema.parse(rawInteraction);
+    }
+    const scene = { ...sceneBase, ...(interaction ? { interaction } : {}) };
     if (scene.durationMs !== descriptor.durationMs) throw new Error("Published lesson scene duration does not match its manifest.");
     return { sceneId: descriptor.sceneId, position: descriptor.position, scene };
   }));

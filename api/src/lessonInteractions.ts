@@ -83,6 +83,49 @@ export const LessonInteractionSchema = z.object({
   }
 });
 
+export const LessonPublicInteractionSchema = z.object({
+  type: z.enum(["single_choice", "multiple_choice", "true_false", "ordering", "predict_next_state", "trace", "parameter_change", "matching"]),
+  prompt: z.string().trim().min(5).max(500),
+  options: z.array(z.string().trim().min(1).max(240)).min(2).max(8),
+  matchingPrompts: z.array(z.string().trim().min(1).max(240)).min(2).max(8).optional(),
+  parameterControl: z.object({
+    name: z.string().trim().min(1).max(80),
+    min: z.number().finite().min(-1000000).max(1000000),
+    max: z.number().finite().min(-1000000).max(1000000),
+    step: z.number().finite().positive().max(1000000),
+    initialValue: z.number().finite(),
+    tolerance: z.number().finite().min(0).max(1000000).default(0),
+    unit: z.string().trim().max(24).default(""),
+  }).strict().optional(),
+  traceControl: z.object({
+    variables: z.array(z.string().trim().min(1).max(80)).min(1).max(8),
+    initialState: z.array(z.string().trim().max(120)).min(1).max(8),
+  }).strict().optional(),
+  explanation: z.string().trim().min(10).max(1200),
+  hint: z.string().trim().max(500).default(""),
+  allowRetry: z.boolean().default(true),
+  maxAttempts: z.number().int().min(1).max(10).default(3),
+}).strict().superRefine((interaction, ctx) => {
+  if (interaction.type === "parameter_change") {
+    const control = interaction.parameterControl;
+    if (!control || control.min >= control.max || control.initialValue < control.min || control.initialValue > control.max) {
+      ctx.addIssue({ code: "custom", message: "Parameter-change controls are invalid.", path: ["parameterControl"] });
+    }
+  } else if (interaction.parameterControl !== undefined) {
+    ctx.addIssue({ code: "custom", message: "Parameter controls are only valid for parameter-change checkpoints.", path: ["parameterControl"] });
+  }
+  if (interaction.type === "trace" && interaction.traceControl) {
+    if (new Set(interaction.traceControl.variables).size !== interaction.traceControl.variables.length ||
+      interaction.traceControl.initialState.length !== interaction.traceControl.variables.length) {
+      ctx.addIssue({ code: "custom", message: "Trace presentation controls are invalid.", path: ["traceControl"] });
+    }
+  } else if (interaction.type !== "trace" && interaction.traceControl !== undefined) {
+    ctx.addIssue({ code: "custom", message: "Trace controls are only valid for trace checkpoints.", path: ["traceControl"] });
+  }
+});
+
+export type LessonPublicInteraction = z.infer<typeof LessonPublicInteractionSchema>;
+
 export type LessonInteraction = z.infer<typeof LessonInteractionSchema>;
 
 export type LessonCheckpointAnswerKey = {

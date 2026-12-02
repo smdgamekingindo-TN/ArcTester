@@ -81,13 +81,14 @@ export async function publishLessonDraftVersion(
   const checkpointKeys: { lessonVersionId: string; sceneId: string; answerKeyJson: string }[] = [];
   storyboard.scenes.forEach((scene, index) => {
     const sceneId = `scene_${index + 1}`;
+    let publishedScene = scene;
     if (scene.interaction) {
-      const { answerKey } = splitLessonInteraction(scene.interaction);
+      const { publicInteraction, answerKey } = splitLessonInteraction(scene.interaction);
       checkpointKeys.push({ lessonVersionId: version.id, sceneId, answerKeyJson: JSON.stringify(answerKey) });
+      publishedScene = { ...scene, interaction: publicInteraction as unknown as typeof scene.interaction };
     }
-    // Keep the legacy client contract during this storage-only transition.
-    // Student package redaction ships together with server-side grading.
-    const bytes = new TextEncoder().encode(canonicalLessonPackageJson(scene));
+    // Only student-visible presentation fields enter the immutable package.
+    const bytes = new TextEncoder().encode(canonicalLessonPackageJson(publishedScene));
     const hash = sha256Hex(bytes);
     const objectKey = lessonSceneObjectKey(lessonId, version.id, sceneId, hash);
     scenes.push({ sceneId, position: index, objectKey, sizeBytes: bytes.byteLength, sha256: hash, durationMs: scene.durationMs });

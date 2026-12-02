@@ -59,13 +59,13 @@ describe("StudentNavigation", () => {
     expect(within(dock).getByRole("button", { name: "Coming soon" })).toBeInTheDocument();
   });
 
-  it("opens a destination by holding a section and dragging to an option", () => {
+  it("opens a destination by holding a section and dragging to an option", async () => {
     const setActivePage = vi.fn();
     render(<StudentNavigation {...props} setActivePage={setActivePage} />);
     fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
     const dock = screen.getByRole("group", { name: "Semicircular navigation" });
     fireEvent.pointerDown(within(dock).getByRole("button", { name: "Exams" }), { button: 0 });
-    const practice = within(dock).getByRole("button", { name: "Practice" });
+    const practice = await within(dock).findByRole("button", { name: "Practice" });
     const original = document.elementFromPoint;
     Object.defineProperty(document, "elementFromPoint", { configurable: true, value: vi.fn(() => practice) });
     fireEvent.pointerMove(window, { clientX: 200, clientY: 100 });

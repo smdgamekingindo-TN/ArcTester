@@ -6,6 +6,7 @@ const props = {
   activePage: "dashboard" as const,
   setActivePage: vi.fn(),
   unreadNotificationCount: 3,
+  reduceMotion: false,
   theme: "light" as const,
   onToggleTheme: vi.fn(),
   onOpenNotifications: vi.fn(),

@@ -76,7 +76,7 @@ describe("admin immutable lesson version publishing", () => {
     expect([...store.objects.keys()].some((key) => key.endsWith("/manifest.json"))).toBe(true);
   });
 
-  it("persists version-scoped private answer keys while preserving the legacy package contract", async () => {
+  it("persists private answer keys and publishes only redacted checkpoint data", async () => {
     const store = new MemoryStore();
     const checkpointDraft = {
       ...draft,
@@ -120,9 +120,12 @@ describe("admin immutable lesson version publishing", () => {
     expect(publishedScene.interaction).toMatchObject({
       prompt: "Which item is on top?",
       options: ["A", "B"],
-      correctOptionIndices: [1],
       explanation: "The last pushed item is on top.",
     });
+    expect(publishedScene.interaction).not.toHaveProperty("correctOptionIndices");
+    expect(JSON.stringify(publishedScene)).not.toContain("correctOptionIndices");
+    expect(JSON.stringify(publishedScene)).not.toContain("targetValue");
+    expect(JSON.stringify(publishedScene)).not.toContain("expectedState");
   });
 
   it("copies only narration matching the current scene into the immutable package manifest", async () => {

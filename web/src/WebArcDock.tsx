@@ -103,7 +103,18 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
           <path className="web-arc-dock__dome-shape" d="M 70 200 A 120 120 0 0 1 310 200 L 70 200 Z" />
           <path className="web-arc-dock__arc-detail" d="M 84 200 A 106 106 0 0 1 296 200" />
           <path className="web-arc-dock__arc-detail" d="M 25 200 A 165 165 0 0 1 355 200" />
-          <g>{GROUPS.map((group, index) => renderSegment(group, index, GROUPS.length, false))}</g>
+          <g>{GROUPS.map((group, index) => {
+            const start = 180 + index * 180 / GROUPS.length;
+            const end = 180 + (index + 1) * 180 / GROUPS.length;
+            const [x, y] = polar(101, (start + end) / 2);
+            const currentGroup = GROUPS.find(candidate => candidate.items.some(item => item.page === activePage))?.id ?? "home";
+            const selected = submenu === group.id || (!submenu && currentGroup === group.id);
+            return <g key={group.id} className={"web-arc-dock__segment is-mainsegment" + (selected ? " selected" : "")} role="button" tabIndex={open && !submenu ? 0 : -1} aria-label={group.label} aria-pressed={selected} onClick={() => setSubmenu(current => current === group.id ? null : group.id)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSubmenu(current => current === group.id ? null : group.id); } }}>
+              <path className="web-arc-dock__segment-shape" d={sector(120, 82, start, end)} />
+              <text className="web-arc-dock__glyph" x={x} y={y - 2}>{group.icon}</text>
+              <text className="web-arc-dock__caption" x={x} y={y + 11}>{group.label}</text>
+            </g>;
+          })}</g>
           {submenu ? <g className="web-arc-dock__submenu-segments">
             {GROUPS.find(group => group.id === submenu)!.items.map((item, index, items) => {
               const start = 180 + index * 180 / items.length;

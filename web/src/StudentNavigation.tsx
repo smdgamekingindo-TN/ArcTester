@@ -1,6 +1,5 @@
 import { type Dispatch, type SetStateAction } from "react";
 import FeedbackSettings from "./components/FeedbackSettings";
-import ArcTesterMascot from "./components/ArcTesterMascot";
 import WebArcDock from "./WebArcDock";
 
 export type StudentPage =
@@ -22,85 +21,31 @@ interface StudentNavigationProps {
   onSignOut: () => void;
 }
 
-type NavItem = { page: StudentPage; label: string; icon: string; group: "HOME" | "LEARNING" | "EXAMS" | "ACCOUNT" };
-const NAV_ITEMS: NavItem[] = [
-  { page: "dashboard", label: "Dashboard", icon: "⌂", group: "HOME" },
-  { page: "materials", label: "Study materials", icon: "▤", group: "LEARNING" },
-  { page: "coming-soon", label: "Coming soon", icon: "⌛", group: "LEARNING" },
-  { page: "practice", label: "Practice exams", icon: "✎", group: "EXAMS" },
-  { page: "assignments", label: "Assigned / real exams", icon: "▣", group: "EXAMS" },
-  { page: "analytics", label: "Performance analytics", icon: "▥", group: "EXAMS" },
-  { page: "history", label: "Practice history", icon: "◷", group: "EXAMS" },
-  { page: "ai-practice", label: "AI Practice & MCP", icon: "✧", group: "EXAMS" },
-  { page: "question-bank", label: "Question bank", icon: "▦", group: "EXAMS" },
-  { page: "account", label: "Account", icon: "◉", group: "ACCOUNT" },
-  { page: "about", label: "About & contact", icon: "ⓘ", group: "ACCOUNT" },
-];
-
-const GROUPS: { id: NavItem["group"]; label: string }[] = [
-  { id: "LEARNING", label: "Learning resources" },
-  { id: "EXAMS", label: "Exams & results" },
-  { id: "ACCOUNT", label: "Account" },
-];
+const PAGE_LABELS: Partial<Record<StudentPage, string>> = {
+  dashboard: "Dashboard", path: "Learning path", lessons: "Lessons", "learning-summary": "Learning summary",
+  practice: "Practice exams", "ai-practice": "AI Practice & MCP", history: "Practice history",
+  assignments: "Assigned exams", "question-bank": "Question bank", announcements: "Announcements",
+  notifications: "Notifications", account: "Account", settings: "Settings", about: "About & contact",
+  progress: "Progress", rewards: "Rewards", analytics: "Performance analytics", learning: "Learning",
+  mastery: "Mastery", materials: "Study materials", concepts: "Concepts", "coming-soon": "Coming soon",
+};
 
 export default function StudentNavigation({
   activePage, setActivePage, unreadNotificationCount, reduceMotion,
   theme, onToggleTheme, onOpenNotifications, email, busy, onSignOut,
 }: StudentNavigationProps) {
-  const activeItem = NAV_ITEMS.find(({ page }) => page === activePage);
-  const activeLabel = activeItem?.label ?? (activePage === "notifications" ? "Notifications" : "ArcTester");
-  const activeGroup = activeItem?.group ?? "HOME";
-
-  const renderItem = (item: NavItem) => (
-    <button
-      key={item.page}
-      type="button"
-      className={"student-nav-item" + (activePage === item.page ? " active" : "")}
-      aria-current={activePage === item.page ? "page" : undefined}
-      onClick={() => setActivePage(item.page)}
-    >
-      <span className="student-nav-icon" aria-hidden="true">{item.icon}</span>
-      <span>{item.label}</span>
-    </button>
-  );
-
   return (
     <>
-      <aside className="student-sidebar" aria-label="Student workspace">
-        <button type="button" className="student-brand brand-home-button" onClick={() => setActivePage("dashboard")} title="Go to student dashboard" aria-label="ArcTester dashboard">
-          <ArcTesterMascot variant="mark" size={36} decorative className="student-brand-mark" />
-          <span className="student-brand-copy"><b>ArcTester</b><small>STUDENT WORKSPACE</small></span>
-        </button>
-        <div className="student-sidebar-navigation">
-          <nav aria-label="Student navigation" className="student-nav-groups">
-            {renderItem(NAV_ITEMS.find((item) => item.page === "dashboard")!)}
-            {GROUPS.map(({ id, label }) => (
-              <details key={id} className="student-nav-group" open={activeGroup === id || id === "EXAMS"}>
-                <summary><span>{label}</span><span className="student-nav-chevron" aria-hidden="true">⌄</span></summary>
-                <div className="student-nav-group-items">
-                  {NAV_ITEMS.filter((item) => item.group === id).map(renderItem)}
-                </div>
-              </details>
-            ))}
-          </nav>
-        </div>
-        <div className="student-sidebar-footer">
-          <span className="student-avatar" aria-hidden="true">{email.slice(0, 1).toUpperCase()}</span>
-          <span className="student-account-copy"><b>Student account</b><small>Signed in</small></span>
-        </div>
-      </aside>
-
       <header className="student-topbar">
-        <div className="student-breadcrumb"><span>ArcTester /</span><strong>{activeLabel}</strong></div>
+        <div className="student-breadcrumb"><span>ArcTester /</span><strong>{PAGE_LABELS[activePage] ?? "Student"}</strong></div>
         <div className="student-top-actions">
           {activePage === "dashboard" ? <button type="button" className="icon-button student-notification-button" onClick={onOpenNotifications} aria-label={unreadNotificationCount > 0 ? `Open notifications, ${unreadNotificationCount} unread` : "Open notifications"} title="Notifications">♢{unreadNotificationCount > 0 ? <small>{unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}</small> : null}</button> : null}
           <button type="button" className="icon-button" onClick={onToggleTheme} aria-label="Toggle theme">{theme === "light" ? "☾" : "☀"}</button>
           <FeedbackSettings />
           <span className="user-email">{email}</span>
-          <button type="button" className="ghost" disabled={busy} onClick={onSignOut}>Sign out</button>
+          <button className="ghost" type="button" disabled={busy} onClick={onSignOut}>Sign out</button>
         </div>
       </header>
-
       <WebArcDock activePage={activePage} setActivePage={setActivePage} unreadNotificationCount={unreadNotificationCount} reduceMotion={reduceMotion} />
     </>
   );

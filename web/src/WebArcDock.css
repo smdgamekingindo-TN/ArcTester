@@ -1,0 +1,29 @@
+.web-arc-dock{position:fixed;z-index:120;inset:auto 0 0;pointer-events:none;color:var(--text,#17243a)}
+.web-arc-dock__scrim{position:fixed;inset:0;border:0;border-radius:0;background:rgba(2,8,23,.18);pointer-events:auto;cursor:default}
+.web-arc-dock__stage{position:relative;width:min(100%,460px);height:78px;margin:0 auto;pointer-events:none}
+.web-arc-dock__dome{position:absolute;left:50%;bottom:-160px;width:min(440px,100vw);height:330px;transform:translateX(-50%) scale(.82);transform-origin:bottom center;border:1px solid rgba(56,189,248,.45);border-bottom:0;border-radius:50% 50% 0 0;background:color-mix(in srgb,var(--surface,#fff) 92%,#38bdf8 8%);box-shadow:0 -12px 38px rgba(14,165,233,.12);opacity:0;transition:opacity .22s ease,transform .32s cubic-bezier(.2,.8,.2,1)}
+.web-arc-dock.is-open .web-arc-dock__dome{opacity:1;transform:translateX(-50%) scale(1)}
+.web-arc-dock__toggle{position:absolute;z-index:5;left:50%;bottom:12px;width:54px;height:54px;transform:translateX(-50%);border:1.5px solid rgba(56,189,248,.82);border-radius:50%;background:var(--surface,#fff);color:#0ea5e9;font-size:28px;line-height:1;box-shadow:0 0 22px rgba(14,165,233,.25);cursor:pointer;pointer-events:auto;transition:transform .2s ease,background .2s ease}
+.web-arc-dock__toggle:hover{transform:translateX(-50%) scale(1.06)}
+.web-arc-dock__main{position:absolute;z-index:3;left:0;right:0;bottom:68px;height:158px;pointer-events:none}
+.web-arc-dock__item,.web-arc-dock__destination{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid transparent;border-radius:18px;background:transparent;color:var(--text,#17243a);font:inherit;cursor:pointer;pointer-events:auto;transition:opacity .2s ease,transform .25s ease,background .2s ease,border-color .2s ease}
+.web-arc-dock__item{position:absolute;width:68px;height:68px;opacity:0;transform:translateY(22px) scale(.7)}
+.web-arc-dock.is-open .web-arc-dock__item{opacity:1;transform:translateY(0) scale(1)}
+.web-arc-dock__item span{font-size:26px;line-height:1;color:#0ea5e9}
+.web-arc-dock__item small,.web-arc-dock__destination small{font-size:10px;font-weight:800;letter-spacing:.02em;text-align:center;white-space:nowrap}
+.web-arc-dock__home{left:3%;bottom:0}
+.web-arc-dock__group--exams{left:27%;bottom:66px}
+.web-arc-dock__group--learn{left:51%;bottom:66px}
+.web-arc-dock__group--account{right:3%;bottom:0}
+.web-arc-dock__item.active,.web-arc-dock__item.current{border-color:rgba(14,165,233,.4);background:rgba(14,165,233,.12);color:#0284c7}
+.web-arc-dock__submenu{position:absolute;z-index:4;left:50%;bottom:154px;display:grid;grid-template-columns:repeat(4,minmax(64px,1fr));gap:7px;width:min(94vw,390px);max-height:170px;overflow:auto;padding:10px;transform:translateX(-50%);border:1px solid rgba(56,189,248,.24);border-radius:18px;background:var(--surface,#fff);box-shadow:0 12px 32px rgba(15,23,42,.16);pointer-events:auto;animation:web-arc-dock-pop .18s ease-out}
+.web-arc-dock__destination{min-height:54px;padding:5px 3px;border-radius:12px}
+.web-arc-dock__destination span{font-size:19px;color:#0ea5e9}
+.web-arc-dock__destination small{font-size:9px;white-space:normal}
+.web-arc-dock__destination.active{border-color:rgba(14,165,233,.4);background:rgba(14,165,233,.12);color:#0284c7}
+.web-arc-dock__hint{position:absolute;z-index:2;left:0;right:0;bottom:10px;margin:0;text-align:center;font-size:8px;font-weight:900;letter-spacing:.14em;color:var(--muted,#64748b);pointer-events:none}
+.web-arc-dock.is-open .web-arc-dock__toggle{width:min(42vw,160px);height:38px;bottom:0;border-radius:100px 100px 0 0;border-bottom:0;background:var(--surface,#fff);font-size:12px}
+@keyframes web-arc-dock-pop{from{opacity:0;transform:translate(-50%,8px) scale(.97)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@media(max-width:520px){.web-arc-dock__stage{height:74px}.web-arc-dock__main{height:145px}.web-arc-dock__group--exams{left:24%;bottom:58px}.web-arc-dock__group--learn{left:52%;bottom:58px}.web-arc-dock__item{width:62px;height:62px}.web-arc-dock__submenu{bottom:145px;grid-template-columns:repeat(3,minmax(68px,1fr));width:min(94vw,360px)}}
+@media(prefers-reduced-motion:reduce){.web-arc-dock *{animation:none!important;transition:none!important}}
+.web-arc-dock.reduce-motion *{animation:none!important;transition:none!important}

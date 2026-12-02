@@ -899,6 +899,7 @@ export default function App() {
         activePage={activePage}
         setActivePage={setActivePage}
         unreadNotificationCount={unreadNotificationCount}
+        reduceMotion={reduceMotion}
         onOpenNotifications={() => setActivePage("notifications")}
         theme={theme}
         onToggleTheme={() => setTheme((current) => current === "light" ? "dark" : "light")}

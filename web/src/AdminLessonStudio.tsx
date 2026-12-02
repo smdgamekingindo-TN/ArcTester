@@ -6,6 +6,7 @@ import { diagnoseSceneTimeline } from "./lessonTimelineDiagnostics";
 import type { MorphShape, TimelineAction } from "./lessonAnimation";
 import LessonAnimationPreview from "./LessonAnimationPreview";
 import LessonAudioWaveform from "./LessonAudioWaveform";
+import "./LessonStudioOverview.css";
 import { addLessonScene, duplicateLessonScene, moveLessonScene, removeLessonScene } from "./lessonSceneEditor";
 
 const API = (import.meta.env.VITE_API_URL || "https://arctester.onrender.com").replace(/\/+$/, "");
@@ -20,7 +21,7 @@ type DraftRecord = DraftSummary & {
   sourceTitle: string; sourceText: string; scriptJson: string; storyboardJson: string;
 };
 type LessonCaption = { startMs: number; endMs: number; text: string };
-type LessonInteraction = { type: "single_choice" | "multiple_choice" | "true_false" | "ordering" | "predict_next_state"; prompt: string; options: string[]; correctOptionIndices: number[]; explanation: string; hint?: string; allowRetry?: boolean; maxAttempts?: number; };
+type LessonInteraction = { type: "single_choice" | "multiple_choice" | "true_false" | "ordering" | "predict_next_state" | "trace" | "parameter_change" | "matching"; prompt: string; options: string[]; correctOptionIndices: number[]; explanation: string; matchingPrompts?: string[]; parameterControl?: { name: string; min: number; max: number; step: number; initialValue: number; targetValue: number; tolerance?: number; unit?: string }; traceControl?: { variables: string[]; initialState: string[]; expectedState: string[] }; hint?: string; allowRetry?: boolean; maxAttempts?: number; };
 type Scene = {
   sceneType: string; title: string; narration: string; onScreenText: string;
   durationMs: number; timeline?: TimelineAction[]; captions?: LessonCaption[]; interaction?: LessonInteraction;
@@ -126,6 +127,41 @@ export default function AdminLessonStudio() {
     void request<{drafts:DraftSummary[]}>("/admin/lesson-drafts").then(result => { if (active) setDrafts(result.drafts || []); }).catch(e => { if (active) setError((e as Error).message); });
     return () => { active = false; };
   }, []);
+
+  async function createStarterDraft() {
+    setError(""); setNotice(""); setBusy(true);
+    const starterPackage = {
+      title: "New lesson · edit me",
+      subject: "Computer Science",
+      topic: "New topic",
+      fileName: "arctester-starter-lesson.json",
+      script: {
+        title: "New lesson · edit me",
+        learningObjectives: ["Explain the core concept", "Work through a simple example"],
+        sections: [
+          { heading: "Core idea", explanation: "Replace this text with a clear explanation of the concept.", example: "Add a practical example that makes the idea concrete.", teacherCue: "" },
+          { heading: "Worked example", explanation: "Break the example into small, understandable steps.", example: "Show the expected result and why it is correct.", teacherCue: "" },
+        ],
+        keyTakeaways: ["Summarise the first important idea", "Summarise the second important idea"],
+        groundingNotes: [],
+      },
+      storyboard: { scenes: [
+        { sceneType: "title_card", title: "Introduce the concept", narration: "Introduce the topic and explain what the learner will understand.", onScreenText: "Your lesson title", durationMs: 3000, visual: {} },
+        { sceneType: "step_sequence", title: "Explain with steps", narration: "Walk through the idea one step at a time.", onScreenText: "Step-by-step example", durationMs: 6000, visual: { steps: ["First step", "Second step"] } },
+        { sceneType: "checkpoint", title: "Knowledge check", narration: "Answer this question to check your understanding.", onScreenText: "Quick check", durationMs: 5000, visual: {}, interaction: { type: "single_choice", prompt: "Which statement best describes the concept you just learned?", options: ["The first key idea", "An unrelated idea"], correctOptionIndices: [0], explanation: "Replace this explanation with the reason the first option is correct.", hint: "Review the core idea from the previous scene.", allowRetry: true, maxAttempts: 3 } },
+      ] },
+    };
+    try {
+      const result = await request<{draft:DraftRecord}>("/admin/lesson-drafts/import", { method: "POST", body: JSON.stringify(starterPackage) });
+      await refreshDrafts();
+      await openDraft(result.draft.id);
+      setNotice("Starter lesson created. Replace the sample content, build the scenes visually, then save and publish when reviewed.");
+    } catch (e) {
+      setError((e as Error).message || "Could not create a starter lesson.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function importLessonPackage(file: File) {
     setError(""); setNotice("");
@@ -245,6 +281,31 @@ export default function AdminLessonStudio() {
     } catch { setError("Storyboard JSON must be valid before editing checkpoint interactions."); }
   }
   function addSceneInteraction(index: number) { updateSceneInteraction(index, {}); setNotice("Checkpoint interaction added. Complete its fields, then save the draft."); }
+  function setSceneInteractionType(index: number, type: LessonInteraction["type"]) {
+    const current = parsedStoryboard.scenes[index]?.interaction ?? { type: "single_choice" as const, prompt: "", options: ["Option A", "Option B"], correctOptionIndices: [0], explanation: "" };
+    const options = type === "true_false" ? ["True", "False"] : current.options.length >= 2 ? current.options : ["Option A", "Option B"];
+    const patch: Partial<LessonInteraction> = {
+      type,
+      options,
+      correctOptionIndices: type === "ordering" || type === "matching" ? options.map((_, optionIndex) => optionIndex) : [0],
+      matchingPrompts: undefined,
+      parameterControl: undefined,
+      traceControl: undefined,
+    };
+    if (type === "matching") {
+      patch.matchingPrompts = current.matchingPrompts?.length === options.length
+        ? current.matchingPrompts
+        : options.map((_, optionIndex) => "Prompt " + (optionIndex + 1));
+    }
+    if (type === "parameter_change") {
+      patch.parameterControl = current.parameterControl ?? { name: "Value", min: 0, max: 10, step: 1, initialValue: 2, targetValue: 5, tolerance: 0, unit: "" };
+    }
+    if (type === "trace") {
+      patch.traceControl = current.traceControl ?? { variables: ["x"], initialState: ["0"], expectedState: ["1"] };
+    }
+    updateSceneInteraction(index, patch);
+  }
+
   function removeSceneInteraction(index: number) {
     try { const value = JSON.parse(storyboardText) as { scenes: Scene[] }; if (!value.scenes[index]) return; delete value.scenes[index].interaction; commitStoryboardText(JSON.stringify(value, null, 2)); setNotice("Checkpoint interaction removed. Save the draft to persist the change."); }
     catch { setError("Storyboard JSON must be valid before editing checkpoint interactions."); }
@@ -451,17 +512,23 @@ export default function AdminLessonStudio() {
   }
 
   return <div className="stack admin-lesson-studio">
-    <div className="admin-page-title"><div><p className="eyebrow">LESSON CONTENT WORKSHOP</p><h1>Lesson Studio</h1><p>Author and review JSON lessons with deterministic client-side animation timelines before publishing.</p></div><div className="row wrap"><button className="button button-secondary" type="button" aria-expanded={showAssetBrowser} aria-controls="lesson-asset-browser-panel" onClick={() => setShowAssetBrowser(value => !value)}>{showAssetBrowser ? "Hide asset library" : "Browse published assets"}</button><button className="ghost" disabled={busy} onClick={() => void refreshDrafts().catch(e => setError((e as Error).message))}>Refresh drafts</button></div></div>
+    <div className="admin-page-title"><div><p className="eyebrow">LESSON CONTENT WORKSHOP</p><h1>Lesson Studio</h1><p>Build visual lessons with animated scenes, timed captions, narration, checkpoints, and versioned publishing.</p></div><div className="row wrap"><button className="button button-secondary" type="button" aria-expanded={showAssetBrowser} aria-controls="lesson-asset-browser-panel" onClick={() => setShowAssetBrowser(value => !value)}>{showAssetBrowser ? "Hide asset library" : "Browse published assets"}</button><button className="ghost" disabled={busy} onClick={() => void refreshDrafts().catch(e => setError((e as Error).message))}>Refresh drafts</button></div></div>
     {error && <div className="admin-alert error" role="alert">{error}</div>}
     {notice && <div className="admin-alert success" role="status">{notice}</div>}
     {showAssetBrowser && <div id="lesson-asset-browser-panel"><AdminLessonAssetBrowser /></div>}
+    <section className="lesson-studio-feature-grid" aria-label="Lesson Studio capabilities">
+      <article className="lesson-studio-feature"><span>01 · AUTHOR</span><h3>Visual scene builder</h3><p>Add, duplicate, reorder, and edit scenes with a live preview. Keep the final checkpoint in place.</p></article>
+      <article className="lesson-studio-feature"><span>02 · ANIMATE</span><h3>Timeline & motion</h3><p>Preview keyframes, item motion, shape morphs, diagram connections, step reveals, and camera pan/zoom.</p></article>
+      <article className="lesson-studio-feature"><span>03 · NARRATE</span><h3>Audio & captions</h3><p>Upload per-scene narration, inspect the waveform, and place timed captions against the scene clock.</p></article>
+      <article className="lesson-studio-feature"><span>04 · PUBLISH</span><h3>Checkpoints & assets</h3><p>Configure learning interactions, review reusable published assets, and publish immutable lesson versions.</p></article>
+    </section>
     <div className="admin-two-col lesson-studio-layout">
       <section className="admin-panel">
         <div className="admin-panel-head"><div><p className="eyebrow">STEP 1 · IMPORT</p><h2>Prepared lesson package</h2></div></div>
-        <p className="muted">Import a prepared JSON package or edit its scenes and animation cues here. The student client renders the published JSON dynamically; lessons are not prerecorded videos.</p>
+        <p className="muted">Start with a ready-to-edit lesson or import a prepared package. Then build scenes, preview motion, add checkpoints and narration, and publish a verified version. Lessons are rendered dynamically—not prerecorded videos.</p>
         <label>Import finished lesson package (.json)<input ref={importFileRef} aria-label="Import finished lesson package" type="file" accept=".json,application/json" disabled={busy} onChange={e => { const file = e.target.files?.[0]; if (file) void importLessonPackage(file); }}/></label>
         <p className="muted">The package is saved as an unpublished draft. Review the script and storyboard, then publish it explicitly. Max 256 KB.</p>
-        <p className="muted">Format: docs/STATIC_LESSON_IMPORT_FORMAT.md · Generator: api/scripts/generate_static_lesson.py</p>
+        <div className="row wrap"><button type="button" className="primary" disabled={busy} onClick={() => void createStarterDraft()}>Create starter lesson</button><small className="muted">No JSON file needed · opens the visual editor</small></div><p className="muted">Advanced import format: docs/STATIC_LESSON_IMPORT_FORMAT.md</p>
       </section>
       <section className="admin-panel">
         <div className="admin-panel-head"><div><p className="eyebrow">DRAFT LIBRARY</p><h2>Saved drafts ({drafts.length})</h2></div></div>
@@ -488,10 +555,14 @@ export default function AdminLessonStudio() {
         <small className="muted">College targets require a name or code. Branch targets require a branch name or code. College is optional for branch-wide content.</small>
       </div>}
       {audienceScope === "STUDENTS" && <label>Selected student accounts<AdminStudentPicker value={targetStudentIds} onChange={setTargetStudentIds}/></label>}
-      <div className="admin-two-col lesson-editors">
-        <label>Teaching script JSON<textarea className="import-editor lesson-json-editor" rows={22} spellCheck={false} value={scriptText} onChange={e => setScriptText(e.target.value)}/></label>
-        <div className="lesson-storyboard-history" role="group" aria-label="Storyboard edit history"><span className="muted">Storyboard history</span><div><button type="button" className="button button-secondary" aria-label="Undo storyboard change" disabled={!canUndoStoryboard || busy || selectedStatus !== "DRAFT"} onClick={undoStoryboardChange}>Undo</button><button type="button" className="button button-secondary" aria-label="Redo storyboard change" disabled={!canRedoStoryboard || busy || selectedStatus !== "DRAFT"} onClick={redoStoryboardChange}>Redo</button></div></div><label>Storyboard JSON<textarea className="import-editor lesson-json-editor" rows={22} spellCheck={false} value={storyboardText} onChange={e => commitStoryboardText(e.target.value)}/></label>
-      </div>
+      <details className="lesson-advanced-json">
+        <summary>Advanced JSON editors · optional</summary>
+        <p className="muted">Use the visual scene controls below for normal editing. Raw JSON is available here for advanced edits and package debugging.</p>
+        <div className="admin-two-col lesson-editors">
+          <label>Teaching script JSON<textarea className="import-editor lesson-json-editor" rows={22} spellCheck={false} value={scriptText} onChange={e => setScriptText(e.target.value)}/></label>
+          <div className="lesson-storyboard-history" role="group" aria-label="Storyboard edit history"><span className="muted">Storyboard history</span><div><button type="button" className="button button-secondary" aria-label="Undo storyboard change" disabled={!canUndoStoryboard || busy || selectedStatus !== "DRAFT"} onClick={undoStoryboardChange}>Undo</button><button type="button" className="button button-secondary" aria-label="Redo storyboard change" disabled={!canRedoStoryboard || busy || selectedStatus !== "DRAFT"} onClick={redoStoryboardChange}>Redo</button></div></div><label>Storyboard JSON<textarea className="import-editor lesson-json-editor" rows={22} spellCheck={false} value={storyboardText} onChange={e => commitStoryboardText(e.target.value)}/></label>
+        </div>
+      </details>
       <div className="lesson-preview">
         <div className="admin-panel-head"><div><p className="eyebrow">LIVE STORYBOARD PREVIEW</p><h3>{parsedStoryboard.scenes.length} scenes</h3></div><span className="muted">{Math.round(parsedStoryboard.scenes.reduce((sum, scene) => sum + (Number(scene.durationMs) || 0), 0) / 1000)} sec total</span></div>
         {parsedStoryboard.error && <p className="error" role="alert">{parsedStoryboard.error}</p>}
@@ -517,10 +588,32 @@ export default function AdminLessonStudio() {
             {scene.sceneType === "checkpoint" && <section className="lesson-timeline-editor" aria-label={"Scene " + (index + 1) + " checkpoint interaction editor"}>
               <div className="lesson-scene-top"><strong>Checkpoint interaction</strong><small>{scene.interaction ? "Configured" : "Not configured"}</small></div>
               {!scene.interaction ? <button type="button" className="button button-secondary" disabled={busy || selectedStatus !== "DRAFT"} onClick={() => addSceneInteraction(index)}>Add checkpoint interaction</button> : <>
-                <label>Question type<select aria-label={"Scene " + (index + 1) + " interaction type"} value={scene.interaction.type} onChange={e => { const type = e.target.value as LessonInteraction["type"]; const options = type === "true_false" ? ["True", "False"] : scene.interaction!.options; updateSceneInteraction(index, { type, options, correctOptionIndices: type === "ordering" ? options.map((_, optionIndex) => optionIndex) : [0] }); }}><option value="single_choice">Single choice</option><option value="multiple_choice">Multiple choice</option><option value="true_false">True / false</option><option value="ordering">Order the steps</option><option value="predict_next_state">Predict the next state</option></select></label>
+                <label>Question type<select aria-label={"Scene " + (index + 1) + " interaction type"} value={scene.interaction.type} onChange={e => setSceneInteractionType(index, e.target.value as LessonInteraction["type"])}><option value="single_choice">Single choice</option><option value="multiple_choice">Multiple choice</option><option value="true_false">True / false</option><option value="ordering">Order the steps</option><option value="predict_next_state">Predict the next state</option><option value="matching">Match the pairs</option><option value="parameter_change">Change a numeric value</option><option value="trace">Trace program state</option></select></label>
                 <label>Question / prompt<input aria-label={"Scene " + (index + 1) + " interaction prompt"} value={scene.interaction.prompt} onChange={e => updateSceneInteraction(index, { prompt: e.target.value })}/></label>
-                <label>Answer options (one per line)<textarea aria-label={"Scene " + (index + 1) + " interaction options"} rows={4} value={scene.interaction.options.join("\n")} onChange={e => { const options = e.target.value.split(/\r?\n/).map(option => option.trim()).filter(Boolean); const correctOptionIndices = scene.interaction!.type === "ordering" ? options.map((_, optionIndex) => optionIndex) : scene.interaction!.correctOptionIndices.filter(optionIndex => optionIndex < options.length); updateSceneInteraction(index, { options, correctOptionIndices }); }}/></label>
-                <label>Correct option indexes (0-based, comma-separated)<input aria-label={"Scene " + (index + 1) + " correct option indexes"} value={scene.interaction.correctOptionIndices.join(", ")} onChange={e => updateSceneInteraction(index, { correctOptionIndices: e.target.value.split(",").map(value => Number(value.trim())).filter(Number.isInteger) })}/></label>
+                {scene.interaction.type === "matching" ? <>
+                  <label>Matching prompts (one per line)<textarea aria-label={"Scene " + (index + 1) + " matching prompts"} rows={3} value={(scene.interaction.matchingPrompts ?? []).join("\n")} onChange={e => { const matchingPrompts = e.target.value.split(/\r?\n/).map(value => value.trim()).filter(Boolean); updateSceneInteraction(index, { matchingPrompts, correctOptionIndices: matchingPrompts.map((_, promptIndex) => promptIndex) }); }}/></label>
+                  <label>Right-side options (one per line)<textarea aria-label={"Scene " + (index + 1) + " interaction options"} rows={3} value={scene.interaction.options.join("\n")} onChange={e => { const options = e.target.value.split(/\r?\n/).map(option => option.trim()).filter(Boolean); updateSceneInteraction(index, { options, matchingPrompts: options.map((_, optionIndex) => scene.interaction!.matchingPrompts?.[optionIndex] ?? ("Prompt " + (optionIndex + 1))), correctOptionIndices: options.map((_, optionIndex) => optionIndex) }); }}/></label>
+                  <label>Matching answer indexes in prompt order<input aria-label={"Scene " + (index + 1) + " correct option indexes"} value={scene.interaction.correctOptionIndices.join(", ")} onChange={e => updateSceneInteraction(index, { correctOptionIndices: e.target.value.split(",").map(value => Number(value.trim())).filter(Number.isInteger) })}/></label>
+                </> : scene.interaction.type === "parameter_change" ? <>
+                  <div className="admin-two-col">
+                    <label>Parameter name<input aria-label={"Scene " + (index + 1) + " parameter name"} value={scene.interaction.parameterControl?.name ?? "Value"} onChange={e => updateSceneInteraction(index, { parameterControl: { ...(scene.interaction!.parameterControl ?? { name: "Value", min: 0, max: 10, step: 1, initialValue: 2, targetValue: 5 }), name: e.target.value } })}/></label>
+                    <label>Unit (optional)<input aria-label={"Scene " + (index + 1) + " parameter unit"} value={scene.interaction.parameterControl?.unit ?? ""} onChange={e => updateSceneInteraction(index, { parameterControl: { ...(scene.interaction!.parameterControl ?? { name: "Value", min: 0, max: 10, step: 1, initialValue: 2, targetValue: 5 }), unit: e.target.value } })}/></label>
+                    <label>Minimum<input aria-label={"Scene " + (index + 1) + " parameter minimum"} type="number" value={scene.interaction.parameterControl?.min ?? 0} onChange={e => updateSceneInteraction(index, { parameterControl: { ...(scene.interaction!.parameterControl ?? { name: "Value", min: 0, max: 10, step: 1, initialValue: 2, targetValue: 5 }), min: Number(e.target.value) } })}/></label>
+                    <label>Maximum<input aria-label={"Scene " + (index + 1) + " parameter maximum"} type="number" value={scene.interaction.parameterControl?.max ?? 10} onChange={e => updateSceneInteraction(index, { parameterControl: { ...(scene.interaction!.parameterControl ?? { name: "Value", min: 0, max: 10, step: 1, initialValue: 2, targetValue: 5 }), max: Number(e.target.value) } })}/></label>
+                    <label>Step<input aria-label={"Scene " + (index + 1) + " parameter step"} type="number" min="0.000001" step="any" value={scene.interaction.parameterControl?.step ?? 1} onChange={e => updateSceneInteraction(index, { parameterControl: { ...(scene.interaction!.parameterControl ?? { name: "Value", min: 0, max: 10, step: 1, initialValue: 2, targetValue: 5 }), step: Number(e.target.value) } })}/></label>
+                    <label>Initial value<input aria-label={"Scene " + (index + 1) + " parameter initial value"} type="number" step="any" value={scene.interaction.parameterControl?.initialValue ?? 2} onChange={e => updateSceneInteraction(index, { parameterControl: { ...(scene.interaction!.parameterControl ?? { name: "Value", min: 0, max: 10, step: 1, initialValue: 2, targetValue: 5 }), initialValue: Number(e.target.value) } })}/></label>
+                    <label>Correct target value<input aria-label={"Scene " + (index + 1) + " parameter target value"} type="number" step="any" value={scene.interaction.parameterControl?.targetValue ?? 5} onChange={e => updateSceneInteraction(index, { parameterControl: { ...(scene.interaction!.parameterControl ?? { name: "Value", min: 0, max: 10, step: 1, initialValue: 2, targetValue: 5 }), targetValue: Number(e.target.value) } })}/></label>
+                    <label>Tolerance<input aria-label={"Scene " + (index + 1) + " parameter tolerance"} type="number" min="0" step="any" value={scene.interaction.parameterControl?.tolerance ?? 0} onChange={e => updateSceneInteraction(index, { parameterControl: { ...(scene.interaction!.parameterControl ?? { name: "Value", min: 0, max: 10, step: 1, initialValue: 2, targetValue: 5 }), tolerance: Number(e.target.value) } })}/></label>
+                  </div>
+                  <small className="muted">Set a valid range and a target that differs from the initial value and aligns with the step size.</small>
+                </> : scene.interaction.type === "trace" ? <>
+                  <label>Trace variables (comma-separated)<input aria-label={"Scene " + (index + 1) + " trace variables"} value={(scene.interaction.traceControl?.variables ?? ["x"]).join(", ")} onChange={e => { const variables = e.target.value.split(",").map(value => value.trim()).filter(Boolean); const current = scene.interaction!.traceControl ?? { variables: ["x"], initialState: ["0"], expectedState: ["1"] }; updateSceneInteraction(index, { traceControl: { ...current, variables, initialState: variables.map((_, i) => current.initialState[i] ?? ""), expectedState: variables.map((_, i) => current.expectedState[i] ?? "") } }); }}/></label>
+                  <label>Initial state (one value per line)<textarea aria-label={"Scene " + (index + 1) + " trace initial state"} rows={2} value={(scene.interaction.traceControl?.initialState ?? ["0"]).join("\n")} onChange={e => { const current = scene.interaction!.traceControl ?? { variables: ["x"], initialState: ["0"], expectedState: ["1"] }; const values = e.target.value.split(/\r?\n/); updateSceneInteraction(index, { traceControl: { ...current, initialState: current.variables.map((_, i) => values[i] ?? "") } }); }}/></label>
+                  <label>Expected final state (one value per line)<textarea aria-label={"Scene " + (index + 1) + " trace expected state"} rows={2} value={(scene.interaction.traceControl?.expectedState ?? ["1"]).join("\n")} onChange={e => { const current = scene.interaction!.traceControl ?? { variables: ["x"], initialState: ["0"], expectedState: ["1"] }; const values = e.target.value.split(/\r?\n/); updateSceneInteraction(index, { traceControl: { ...current, expectedState: current.variables.map((_, i) => values[i] ?? "") } }); }}/></label>
+                </> : <>
+                  <label>Answer options (one per line)<textarea aria-label={"Scene " + (index + 1) + " interaction options"} rows={4} value={scene.interaction.options.join("\n")} onChange={e => { const options = e.target.value.split(/\r?\n/).map(option => option.trim()).filter(Boolean); const correctOptionIndices = scene.interaction!.type === "ordering" ? options.map((_, optionIndex) => optionIndex) : scene.interaction!.correctOptionIndices.filter(optionIndex => optionIndex < options.length); updateSceneInteraction(index, { options, correctOptionIndices }); }}/></label>
+                  <label>Correct option indexes (0-based, comma-separated)<input aria-label={"Scene " + (index + 1) + " correct option indexes"} value={scene.interaction.correctOptionIndices.join(", ")} onChange={e => updateSceneInteraction(index, { correctOptionIndices: e.target.value.split(",").map(value => Number(value.trim())).filter(Number.isInteger) })}/></label>
+                </>}
                 <label>Explanation<textarea aria-label={"Scene " + (index + 1) + " interaction explanation"} rows={3} value={scene.interaction.explanation} onChange={e => updateSceneInteraction(index, { explanation: e.target.value })}/></label>
                 <label>Hint (optional)<input aria-label={"Scene " + (index + 1) + " interaction hint"} value={scene.interaction.hint ?? ""} onChange={e => updateSceneInteraction(index, { hint: e.target.value })}/></label>
                 <div className="admin-two-col"><label>Maximum attempts<input aria-label={"Scene " + (index + 1) + " maximum attempts"} type="number" min={1} max={10} value={scene.interaction.maxAttempts ?? 3} onChange={e => updateSceneInteraction(index, { maxAttempts: Number(e.target.value) })}/></label><label><input aria-label={"Scene " + (index + 1) + " allow retry"} type="checkbox" checked={scene.interaction.allowRetry !== false} onChange={e => updateSceneInteraction(index, { allowRetry: e.target.checked })}/> Allow retry</label></div>

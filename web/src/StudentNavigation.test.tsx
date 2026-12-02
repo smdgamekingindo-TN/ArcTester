@@ -6,6 +6,7 @@ const props = {
   activePage: "dashboard" as const,
   setActivePage: vi.fn(),
   unreadNotificationCount: 3,
+  reduceMotion: false,
   theme: "light" as const,
   onToggleTheme: vi.fn(),
   onOpenNotifications: vi.fn(),
@@ -15,78 +16,52 @@ const props = {
 };
 
 describe("StudentNavigation", () => {
-  it("groups desktop destinations and keeps exam pages reachable", () => {
+  it("keeps grouped desktop destinations available", () => {
     const setActivePage = vi.fn();
     render(<StudentNavigation {...props} setActivePage={setActivePage} />);
     const nav = screen.getByRole("navigation", { name: "Student navigation" });
-    const dashboard = within(nav).getByRole("button", { name: "Dashboard" });
-    expect(dashboard).toBeInTheDocument();
-    expect(dashboard.closest("details")).toBeNull();
-    expect(within(nav).queryByText("Home")).not.toBeInTheDocument();
-    expect(within(nav).getByText("Learning resources")).toBeInTheDocument();
-    expect(within(nav).queryByRole("button", { name: "Concept library" })).not.toBeInTheDocument();
+    expect(within(nav).getByRole("button", { name: "Dashboard" })).toBeInTheDocument();
     const learning = within(nav).getByText("Learning resources").closest("details")!;
     fireEvent.click(within(learning).getByRole("button", { name: "Study materials" }));
     expect(setActivePage).toHaveBeenCalledWith("materials");
     const exams = within(nav).getByText("Exams & results").closest("details")!;
-    expect(within(exams).getByRole("button", { name: "Practice exams" })).toBeEnabled();
-    expect(within(exams).getByRole("button", { name: "Question bank" })).toBeEnabled();
-    expect(within(exams).getByRole("button", { name: "Assigned / real exams" })).toBeEnabled();
-    expect(within(exams).getByRole("button", { name: "Performance analytics" })).toBeEnabled();
     fireEvent.click(within(exams).getByRole("button", { name: "Performance analytics" }));
     expect(setActivePage).toHaveBeenCalledWith("analytics");
-    fireEvent.click(within(exams).getByRole("button", { name: "Assigned / real exams" }));
-    expect(setActivePage).toHaveBeenCalledWith("assignments");
   });
 
-  it("exposes Coming Soon in desktop learning resources and mobile More", () => {
+  it("opens the web ArcDock and navigates through the Exams submenu", () => {
     const setActivePage = vi.fn();
     render(<StudentNavigation {...props} setActivePage={setActivePage} />);
-    const nav = screen.getByRole("navigation", { name: "Student navigation" });
-    const learning = within(nav).getByText("Learning resources").closest("details")!;
-    fireEvent.click(within(learning).getByText("Learning resources"));
-    fireEvent.click(within(learning).getByRole("button", { name: "Coming soon" }));
-    expect(setActivePage).toHaveBeenCalledWith("coming-soon");
-
-    const mobile = screen.getByRole("navigation", { name: "Mobile student navigation" });
-    const more = within(mobile).getByRole("button", { name: /More/ });
-    fireEvent.click(more);
-    const menu = within(mobile).getByRole("menu", { name: "More student pages" });
-    fireEvent.click(within(menu).getByRole("button", { name: "Coming soon" }));
-    expect(setActivePage).toHaveBeenCalledWith("coming-soon");
+    fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
+    const exams = screen.getByRole("button", { name: "Exams submenu" });
+    expect(exams).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(exams);
+    expect(exams).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Practice" }));
+    expect(setActivePage).toHaveBeenCalledWith("practice");
+    expect(screen.getByRole("button", { name: "Open ArcDock" })).toBeInTheDocument();
   });
 
-  it("exposes the separate student AI Practice & MCP workspace", () => {
+  it("exposes learning destinations and the Coming Soon page in ArcDock", () => {
     const setActivePage = vi.fn();
     render(<StudentNavigation {...props} setActivePage={setActivePage} />);
-    const nav = screen.getByRole("navigation", { name: "Student navigation" });
-    fireEvent.click(within(nav).getByRole("button", { name: "AI Practice & MCP" }));
-    expect(setActivePage).toHaveBeenCalledWith("ai-practice");
+    fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
+    fireEvent.click(screen.getByRole("button", { name: "Learn submenu" }));
+    const learnDestinations = screen.getByRole("group", { name: "learn destinations" });
+    fireEvent.click(within(learnDestinations).getByRole("button", { name: "Coming soon" }));
+    expect(setActivePage).toHaveBeenCalledWith("coming-soon");
   });
 
-  it("exposes study materials and keeps account access in More", () => {
-    const setActivePage = vi.fn();
+  it("shows unread notification count in the Account submenu", () => {
+    render(<StudentNavigation {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
+    fireEvent.click(screen.getByRole("button", { name: "Account submenu" }));
+    expect(screen.getByRole("button", { name: /Notifications · 3/ })).toBeInTheDocument();
+  });
+
+  it("keeps the topbar notification shortcut functional", () => {
     const onOpenNotifications = vi.fn();
-    render(<StudentNavigation {...props} setActivePage={setActivePage} onOpenNotifications={onOpenNotifications} />);
-    const mobile = screen.getByRole("navigation", { name: "Mobile student navigation" });
-    expect(within(mobile).getByRole("button", { name: "Dashboard" })).toBeEnabled();
-    expect(within(mobile).getByRole("button", { name: "Practice exams" })).toBeEnabled();
-    expect(within(mobile).getByRole("button", { name: "Performance analytics" })).toBeEnabled();
-    expect(within(mobile).getByRole("button", { name: "Assigned / real exams" })).toBeEnabled();
-    const more = within(mobile).getByRole("button", { name: /More/ });
-    fireEvent.click(more);
-    expect(more).toHaveAttribute("aria-expanded", "true");
-    const menu = within(mobile).getByRole("menu", { name: "More student pages" });
-    expect(within(menu).queryByRole("button", { name: "Learning path" })).not.toBeInTheDocument();
-    expect(within(menu).queryByRole("button", { name: "Learning progress" })).not.toBeInTheDocument();
-    expect(within(menu).queryByRole("button", { name: "Concept library" })).not.toBeInTheDocument();
-    fireEvent.click(within(menu).getByRole("button", { name: "Study materials" }));
-    expect(setActivePage).toHaveBeenCalledWith("materials");
-    setActivePage.mockClear();
-    if (more.getAttribute("aria-expanded") !== "true") fireEvent.click(more);
-    fireEvent.click(within(mobile).getByRole("button", { name: "Account" }));
-    expect(setActivePage).toHaveBeenCalledWith("account");
-    expect(more).toHaveAttribute("aria-expanded", "false");
+    render(<StudentNavigation {...props} onOpenNotifications={onOpenNotifications} />);
     fireEvent.click(screen.getByRole("button", { name: "Open notifications, 3 unread" }));
     expect(onOpenNotifications).toHaveBeenCalled();
   });

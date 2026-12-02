@@ -1,6 +1,7 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { type Dispatch, type SetStateAction } from "react";
 import FeedbackSettings from "./components/FeedbackSettings";
 import ArcTesterMascot from "./components/ArcTesterMascot";
+import WebArcDock from "./WebArcDock";
 
 export type StudentPage =
   | "dashboard" | "path" | "lessons" | "learning-summary" | "practice" | "ai-practice"
@@ -12,6 +13,7 @@ interface StudentNavigationProps {
   activePage: StudentPage;
   setActivePage: Dispatch<SetStateAction<StudentPage>>;
   unreadNotificationCount: number;
+  reduceMotion: boolean;
   theme: "light" | "dark";
   onToggleTheme: () => void;
   onOpenNotifications: () => void;
@@ -40,40 +42,27 @@ const GROUPS: { id: NavItem["group"]; label: string }[] = [
   { id: "EXAMS", label: "Exams & results" },
   { id: "ACCOUNT", label: "Account" },
 ];
-const PRIMARY_MOBILE: StudentPage[] = ["dashboard", "practice", "analytics", "assignments"];
-const MOBILE_MORE = NAV_ITEMS.filter(({ page }) => !PRIMARY_MOBILE.includes(page));
 
 export default function StudentNavigation({
-  activePage, setActivePage, unreadNotificationCount,
+  activePage, setActivePage, unreadNotificationCount, reduceMotion,
   theme, onToggleTheme, onOpenNotifications, email, busy, onSignOut,
 }: StudentNavigationProps) {
-  const [moreOpen, setMoreOpen] = useState(false);
   const activeItem = NAV_ITEMS.find(({ page }) => page === activePage);
   const activeLabel = activeItem?.label ?? (activePage === "notifications" ? "Notifications" : "ArcTester");
   const activeGroup = activeItem?.group ?? "HOME";
 
-  useEffect(() => { setMoreOpen(false); }, [activePage]);
-
-  const countFor = (page: StudentPage) => page === "notifications" ? unreadNotificationCount : 0;
-
-  const renderItem = (item: NavItem, mobile = false) => {
-    const count = countFor(item.page);
-    const classes = "student-nav-item" + (activePage === item.page ? " active" : "") + (mobile ? " student-mobile-more-item" : "");
-    return (
-      <button
-        key={item.page}
-        type="button"
-        className={classes}
-        aria-current={activePage === item.page ? "page" : undefined}
-        aria-label={count > 0 ? item.label + " (" + count + ")" : item.label}
-        onClick={() => { setActivePage(item.page); setMoreOpen(false); }}
-      >
-        <span className="student-nav-icon" aria-hidden="true">{item.icon}</span>
-        <span>{item.label}</span>
-        {count > 0 ? <small aria-hidden="true">{count}</small> : null}
-      </button>
-    );
-  };
+  const renderItem = (item: NavItem) => (
+    <button
+      key={item.page}
+      type="button"
+      className={"student-nav-item" + (activePage === item.page ? " active" : "")}
+      aria-current={activePage === item.page ? "page" : undefined}
+      onClick={() => setActivePage(item.page)}
+    >
+      <span className="student-nav-icon" aria-hidden="true">{item.icon}</span>
+      <span>{item.label}</span>
+    </button>
+  );
 
   return (
     <>
@@ -89,7 +78,7 @@ export default function StudentNavigation({
               <details key={id} className="student-nav-group" open={activeGroup === id || id === "EXAMS"}>
                 <summary><span>{label}</span><span className="student-nav-chevron" aria-hidden="true">⌄</span></summary>
                 <div className="student-nav-group-items">
-                  {NAV_ITEMS.filter((item) => item.group === id).map((item) => renderItem(item))}
+                  {NAV_ITEMS.filter((item) => item.group === id).map(renderItem)}
                 </div>
               </details>
             ))}
@@ -112,29 +101,7 @@ export default function StudentNavigation({
         </div>
       </header>
 
-      <nav className="student-mobile-nav" aria-label="Mobile student navigation">
-        {PRIMARY_MOBILE.map((page) => {
-          const item = NAV_ITEMS.find((entry) => entry.page === page)!;
-          return renderItem(item, true);
-        })}
-        <div className="student-mobile-more-wrap">
-          <button type="button" className={"student-mobile-nav-button" + (moreOpen || MOBILE_MORE.some(({ page }) => page === activePage) ? " active" : "")} aria-expanded={moreOpen} aria-controls="student-mobile-more-menu" onClick={() => setMoreOpen((open) => !open)}>
-            <span aria-hidden="true">•••</span><small>More</small>
-          </button>
-          {moreOpen ? (
-            <div className="student-mobile-more-menu" id="student-mobile-more-menu" role="menu" aria-label="More student pages">
-              <div className="student-mobile-more-heading">More pages</div>
-              {MOBILE_MORE.map((item) => (
-                <div role="none" key={item.page}>{renderItem(item, true)}</div>
-              ))}
-              <div className="student-mobile-menu-actions">
-                <button type="button" onClick={onToggleTheme}>{theme === "light" ? "Switch to dark mode" : "Switch to light mode"}</button>
-                <button type="button" disabled={busy} onClick={onSignOut}>Sign out</button>
-              </div>
-            </div>
-          ) : null}
-        </div>
-      </nav>
+      <WebArcDock activePage={activePage} setActivePage={setActivePage} unreadNotificationCount={unreadNotificationCount} reduceMotion={reduceMotion} />
     </>
   );
 }

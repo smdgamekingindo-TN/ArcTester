@@ -45,7 +45,8 @@ async function loginUi(page: Page, email: string, password: string) {
   await page.fill('input[type="email"]', email);
   await page.fill('input[type="password"]', password);
   await page.click('button:has-text("Sign in")');
-  await page.getByRole("navigation", { name: "Student navigation" }).waitFor({ state: "visible", timeout: 15000 });
+  // On mobile, the desktop sidebar is intentionally hidden and ArcDock is the primary navigation.
+  await page.getByRole("button", { name: "Open ArcDock" }).waitFor({ state: "visible", timeout: 15000 });
 }
 
 /** Setup a student account against the seeded question bank. */
@@ -101,12 +102,13 @@ test.describe("Student Practice Flow", () => {
     // Login as student through UI
     await loginUi(page, studentEmail, E2E_STUDENT_PASSWORD);
 
-    // Should be on dashboard
-    await expect(page.getByRole("navigation", { name: "Student navigation" })).toBeVisible();
+    // Should be on dashboard with the mobile ArcDock available.
+    await expect(page.getByRole("button", { name: "Open ArcDock" })).toBeVisible();
 
-    // Navigate to practice
-    await page.getByRole("navigation", { name: "Student navigation" })
-      .getByRole("button", { name: "Practice exams", exact: true }).click();
+    // Navigate to practice through the nested web ArcDock.
+    await page.getByRole("button", { name: "Open ArcDock" }).click();
+    await page.getByRole("button", { name: "Exams submenu" }).click();
+    await page.getByRole("button", { name: "Practice", exact: true }).click();
 
     const library = page.locator('.saved-practice-exams');
     await expect(library).toBeVisible();
@@ -172,9 +174,10 @@ test.describe("Full Mock Test", () => {
     const { studentEmail } = await setupStudent(page);
     await loginUi(page, studentEmail, E2E_STUDENT_PASSWORD);
 
-    await expect(page.getByRole("navigation", { name: "Student navigation" })).toBeVisible();
-    await page.getByRole("navigation", { name: "Student navigation" })
-      .getByRole("button", { name: "Practice exams", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Open ArcDock" })).toBeVisible();
+    await page.getByRole("button", { name: "Open ArcDock" }).click();
+    await page.getByRole("button", { name: "Exams submenu" }).click();
+    await page.getByRole("button", { name: "Practice", exact: true }).click();
     await page.getByRole("button", { name: "Start mock test" }).click();
 
     // CI intentionally seeds a small starter bank. A full mock must fail closed

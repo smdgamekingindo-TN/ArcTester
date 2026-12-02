@@ -16,13 +16,13 @@ const props = {
 };
 
 describe("StudentNavigation", () => {
-  it("uses the five-section ArcDock as the student navigation instead of a duplicate sidebar", () => {
+  it("uses the four-section ArcDock as the student navigation instead of a duplicate sidebar", () => {
     render(<StudentNavigation {...props} />);
     expect(screen.getByRole("navigation", { name: "Student navigation" })).toBeInTheDocument();
     expect(screen.queryByRole("complementary", { name: "Student workspace" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
     const main = screen.getByRole("group", { name: "Semicircular navigation" });
-    for (const label of ["Dashboard", "Learning", "Exams", "Progress", "Account"]) {
+    for (const label of ["Dashboard", "Exams", "Progress", "Account"]) {
       expect(within(main).getByRole("button", { name: label })).toBeInTheDocument();
     }
   });
@@ -38,13 +38,11 @@ describe("StudentNavigation", () => {
     expect(screen.getByRole("button", { name: "Open ArcDock" })).toBeInTheDocument();
   });
 
-  it("exposes learning destinations in the second curved ring", () => {
-    const setActivePage = vi.fn();
-    render(<StudentNavigation {...props} setActivePage={setActivePage} />);
+  it("hides unfinished lesson destinations from the dock", () => {
+    render(<StudentNavigation {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
-    fireEvent.click(screen.getByRole("button", { name: "Learning" }));
-    fireEvent.click(screen.getByRole("button", { name: "Coming soon" }));
-    expect(setActivePage).toHaveBeenCalledWith("coming-soon");
+    expect(screen.queryByRole("button", { name: "Learning" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Lessons" })).not.toBeInTheDocument();
   });
 
   it("shows the unread notification count on the Home ring", () => {

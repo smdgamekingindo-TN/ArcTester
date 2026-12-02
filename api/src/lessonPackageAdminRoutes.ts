@@ -85,7 +85,7 @@ export async function publishLessonDraftVersion(
     if (scene.interaction) {
       const { publicInteraction, answerKey } = splitLessonInteraction(scene.interaction);
       checkpointKeys.push({ lessonVersionId: version.id, sceneId, answerKeyJson: JSON.stringify(answerKey) });
-      publishedScene = { ...scene, interaction: publicInteraction as typeof scene.interaction };
+      publishedScene = { ...scene, interaction: publicInteraction as unknown as typeof scene.interaction };
     }
     // Only student-visible presentation fields enter the immutable package.
     const bytes = new TextEncoder().encode(canonicalLessonPackageJson(publishedScene));

@@ -11,7 +11,7 @@ import { GoogleDriveObjectStorage, GoogleDriveStorageError, getDriveConnection }
 import { LessonSceneSchema } from "./lessonGeneration.js";
 import { isContentAudienceVisible, type ContentAudience } from "./contentAudience.js";
 import { z } from "zod";
-import { evaluateLessonInteraction, evaluateParameterChange, evaluateTraceState, LessonInteractionSchema } from "./lessonInteractions.js";
+import { evaluateLessonInteraction, evaluateParameterChange, evaluateTraceState, restoreLessonInteraction } from "./lessonInteractions.js";
 
 const Identifier = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -217,20 +217,7 @@ export function lessonCatalogRouter(db: PrismaClient): Router {
         select: { answerKeyJson: true },
       });
       if (!keyRecord) return res.status(409).json({ error: "Checkpoint grading is not configured for this lesson version." });
-      const keySchema = z.object({
-        correctOptionIndices: z.array(z.number().int().min(0).max(7)).min(1).max(8),
-        parameterTargetValue: z.number().finite().optional(),
-        traceExpectedState: z.array(z.string().max(120)).min(1).max(8).optional(),
-      }).strict();
-      const key = keySchema.parse(JSON.parse(keyRecord.answerKeyJson) as unknown);
-      const restored = LessonInteractionSchema.parse({
-        ...scene.interaction,
-        correctOptionIndices: key.correctOptionIndices,
-        ...(scene.interaction.parameterControl && key.parameterTargetValue !== undefined
-          ? { parameterControl: { ...scene.interaction.parameterControl, targetValue: key.parameterTargetValue } } : {}),
-        ...(scene.interaction.traceControl && key.traceExpectedState
-          ? { traceControl: { ...scene.interaction.traceControl, expectedState: key.traceExpectedState } } : {}),
-      });
+      const restored = restoreLessonInteraction(scene.interaction, JSON.parse(keyRecord.answerKeyJson) as unknown);
       const attempts = await db.lessonCheckpointAttempt.findMany({
         where: { userId: account.id, lessonVersionId: versionId, sceneId },
         select: { attemptNumber: true, correct: true },

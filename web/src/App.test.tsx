@@ -2,6 +2,14 @@ import { act, render, screen, fireEvent, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
+
+async function navigateArcDock(group: string, destination: string) {
+  fireEvent.click(await screen.findByRole("button", { name: "Open ArcDock" }));
+  const dock = screen.getByRole("group", { name: "Semicircular navigation" });
+  fireEvent.click(within(dock).getByRole("button", { name: group }));
+  fireEvent.click(within((dock.querySelector(".web-arc-dock__submenu-segments") ?? dock) as HTMLElement).getByRole("button", { name: destination }));
+}
+
 function response(status: number, body: unknown): Response {
   return {
     ok: status >= 200 && status < 300,
@@ -49,10 +57,7 @@ describe("live Vite application", () => {
     });
 
     render(<App />);
-    const nav = await screen.findByRole("navigation", { name: "Student navigation" });
-    const learning = within(nav).getByText("Learning resources").closest("details")!;
-    fireEvent.click(within(learning).getByText("Learning resources"));
-    fireEvent.click(within(learning).getByRole("button", { name: "Coming soon" }));
+    await navigateArcDock("Learning", "Coming soon");
     expect(await screen.findByRole("heading", { name: "More ways to learn are on the way" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Coming in future updates" })).toBeInTheDocument();
   });
@@ -385,7 +390,7 @@ describe("live Vite application", () => {
     });
 
     render(<App />);
-    fireEvent.click(await within(await screen.findByRole("complementary", { name: "Student workspace" })).findByRole("button", { name: "Practice exams" }));
+    await navigateArcDock("Exams", "Practice");
     fireEvent.click(screen.getByRole("checkbox", { name: /Maths 3 questions available/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /Physics 2 questions available/ }));
     fireEvent.click(screen.getAllByLabelText(/Algebra/)[0]);
@@ -431,7 +436,7 @@ describe("live Vite application", () => {
 
     expect(await screen.findByText(/Secure sign-out failed/)).toBeInTheDocument();
     expect(screen.getByText("learner@example.com")).toBeInTheDocument();
-    expect(within(screen.getByRole("complementary", { name: "Student workspace" })).getByRole("button", { name: "Practice exams" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open ArcDock" })).toBeInTheDocument();
   });
 
   it("lets students switch tabs during a mock test and resume with answers intact", async () => {
@@ -470,20 +475,18 @@ describe("live Vite application", () => {
     });
 
     render(<App />);
-    fireEvent.click(await within(await screen.findByRole("complementary", { name: "Student workspace" })).findByRole("button", { name: "Practice exams" }));
+    await navigateArcDock("Exams", "Practice");
     fireEvent.click(await screen.findByRole("button", { name: "Start mock test" }));
     const question = await screen.findByText("Which structure follows FIFO?");
     const questionCard = question.closest("article");
     expect(questionCard).not.toBeNull();
     fireEvent.click(within(questionCard!).getByRole("button", { name: /Queue/ }));
 
-    const sidebar = within(await screen.findByRole("complementary", { name: "Student workspace" }));
-    fireEvent.click(sidebar.getByText("Account", { selector: "summary span" }));
-    fireEvent.click(sidebar.getByRole("button", { name: "Account" }));
+    await navigateArcDock("Account", "Account");
     expect(await screen.findByRole("heading", { name: "Account" })).toBeInTheDocument();
     expect(screen.queryByText("Which structure follows FIFO?")).not.toBeInTheDocument();
 
-    fireEvent.click(within(screen.getByRole("complementary", { name: "Student workspace" })).getByRole("button", { name: "Practice exams" }));
+    await navigateArcDock("Exams", "Practice");
     const resumedQuestion = await screen.findByText("Which structure follows FIFO?");
     const resumedCard = resumedQuestion.closest("article");
     expect(resumedCard).not.toBeNull();
@@ -516,7 +519,7 @@ describe("live Vite application", () => {
     });
 
     render(<App />);
-    fireEvent.click(await screen.findByRole("button", { name: "Question bank" }));
+    await navigateArcDock("Exams", "Question bank");
     fireEvent.click(await screen.findByRole("button", { name: /Maths/ }));
 
     expect(await screen.findByText("What is 2 + 2?")).toBeInTheDocument();
@@ -583,7 +586,7 @@ describe("live Vite application", () => {
     });
 
     render(<App />);
-    fireEvent.click(await within(await screen.findByRole("complementary", { name: "Student workspace" })).findByRole("button", { name: "Practice exams" }));
+    await navigateArcDock("Exams", "Practice");
     fireEvent.click(await screen.findByRole("button", { name: "Start mock test" }));
     expect(await screen.findByText("Timed question?")).toBeInTheDocument();
     expect(screen.getByText("01:00 remaining")).toBeInTheDocument();

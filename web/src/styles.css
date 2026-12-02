@@ -1994,3 +1994,8 @@ html[data-admin-density="compact"] .bank-question{padding:12px 16px}
 .lesson-animation-multitrack-lane{position:relative;height:18px;border-radius:5px;background:repeating-linear-gradient(to right,transparent 0,transparent calc(25% - 1px),var(--border,#d8dce5) calc(25% - 1px),var(--border,#d8dce5) 25%)}
 .lesson-animation-multitrack-cue{position:absolute;top:3px;height:12px;min-width:4px;border-radius:4px;background:var(--accent,#6479d8);opacity:.85}
 @media(max-width:600px){.lesson-animation-multitrack-row{grid-template-columns:1fr;gap:4px}.lesson-animation-multitrack-ruler{margin-left:0}}
+
+/* Classic ArcDock owns student navigation; use the full viewport width without the retired sidebar column. */
+.student-shell{grid-template-columns:minmax(0,1fr);grid-template-rows:70px minmax(0,1fr)}
+.student-shell>.student-topbar{grid-column:1;grid-row:1}
+.student-shell>.main-content{grid-column:1;grid-row:2}

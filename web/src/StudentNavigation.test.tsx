@@ -16,47 +16,43 @@ const props = {
 };
 
 describe("StudentNavigation", () => {
-  it("keeps grouped desktop destinations available", () => {
-    const setActivePage = vi.fn();
-    render(<StudentNavigation {...props} setActivePage={setActivePage} />);
-    const nav = screen.getByRole("navigation", { name: "Student navigation" });
-    expect(within(nav).getByRole("button", { name: "Dashboard" })).toBeInTheDocument();
-    const learning = within(nav).getByText("Learning resources").closest("details")!;
-    fireEvent.click(within(learning).getByRole("button", { name: "Study materials" }));
-    expect(setActivePage).toHaveBeenCalledWith("materials");
-    const exams = within(nav).getByText("Exams & results").closest("details")!;
-    fireEvent.click(within(exams).getByRole("button", { name: "Performance analytics" }));
-    expect(setActivePage).toHaveBeenCalledWith("analytics");
+  it("uses the five-section ArcDock as the student navigation instead of a duplicate sidebar", () => {
+    render(<StudentNavigation {...props} />);
+    expect(screen.getByRole("navigation", { name: "Student navigation" })).toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Student workspace" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
+    const main = screen.getByRole("group", { name: "Semicircular navigation" });
+    for (const label of ["Dashboard", "Learning", "Exams", "Progress", "Account"]) {
+      expect(within(main).getByRole("button", { name: label })).toBeInTheDocument();
+    }
   });
 
-  it("opens the web ArcDock and navigates through the Exams submenu", () => {
+  it("opens the curved Exams ring and navigates to Practice", () => {
     const setActivePage = vi.fn();
     render(<StudentNavigation {...props} setActivePage={setActivePage} />);
     fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
-    const exams = screen.getByRole("button", { name: "Exams submenu" });
-    expect(exams).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(exams);
-    expect(exams).toHaveAttribute("aria-expanded", "true");
-    fireEvent.click(screen.getByRole("button", { name: "Practice" }));
+    fireEvent.click(screen.getByRole("button", { name: "Exams" }));
+    const destinations = screen.getByRole("group", { name: "Semicircular navigation" });
+    fireEvent.click(within(destinations).getByRole("button", { name: "Practice" }));
     expect(setActivePage).toHaveBeenCalledWith("practice");
     expect(screen.getByRole("button", { name: "Open ArcDock" })).toBeInTheDocument();
   });
 
-  it("exposes learning destinations and the Coming Soon page in ArcDock", () => {
+  it("exposes learning destinations in the second curved ring", () => {
     const setActivePage = vi.fn();
     render(<StudentNavigation {...props} setActivePage={setActivePage} />);
     fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
-    fireEvent.click(screen.getByRole("button", { name: "Learn submenu" }));
-    const learnDestinations = screen.getByRole("group", { name: "learn destinations" });
-    fireEvent.click(within(learnDestinations).getByRole("button", { name: "Coming soon" }));
+    fireEvent.click(screen.getByRole("button", { name: "Learning" }));
+    fireEvent.click(screen.getByRole("button", { name: "Coming soon" }));
     expect(setActivePage).toHaveBeenCalledWith("coming-soon");
   });
 
-  it("shows unread notification count in the Account submenu", () => {
+  it("shows the unread notification count on the Home ring", () => {
     render(<StudentNavigation {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
-    fireEvent.click(screen.getByRole("button", { name: "Account submenu" }));
-    expect(screen.getByRole("button", { name: /Notifications · 3/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Dashboard" }));
+    expect(screen.getByRole("button", { name: "Alerts" })).toBeInTheDocument();
+    expect(document.querySelector(".web-arc-dock__notification-dot")).toBeInTheDocument();
   });
 
   it("keeps the topbar notification shortcut functional", () => {

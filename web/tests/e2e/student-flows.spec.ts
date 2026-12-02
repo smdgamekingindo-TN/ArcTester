@@ -107,7 +107,7 @@ test.describe("Student Practice Flow", () => {
 
     // Navigate to practice through the nested web ArcDock.
     await page.getByRole("button", { name: "Open ArcDock" }).click();
-    await page.getByRole("button", { name: "Exams submenu" }).click();
+    await page.getByRole("button", { name: "Exams" }).click();
     await page.getByRole("button", { name: "Practice", exact: true }).click();
 
     const library = page.locator('.saved-practice-exams');
@@ -176,7 +176,7 @@ test.describe("Full Mock Test", () => {
 
     await expect(page.getByRole("button", { name: "Open ArcDock" })).toBeVisible();
     await page.getByRole("button", { name: "Open ArcDock" }).click();
-    await page.getByRole("button", { name: "Exams submenu" }).click();
+    await page.getByRole("button", { name: "Exams" }).click();
     await page.getByRole("button", { name: "Practice", exact: true }).click();
     await page.getByRole("button", { name: "Start mock test" }).click();
 

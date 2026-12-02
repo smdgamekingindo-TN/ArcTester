@@ -1,7 +1,7 @@
 # ArcTester Completion Tracker
 
-**Last reconciled:** 2026-11-29  
-**Main baseline:** `a05d409114927044bb53b707280732786d42b9dc` (PR #274 merged)
+**Last reconciled:** 2026-12-02  
+**Main baseline:** PR #305 merged; lesson asset registry delivered through PRs #306–#311
 
 ## What the percentages mean
 
@@ -53,12 +53,12 @@ These capabilities are already implemented and are included only in the full-roa
 
 ## Full-roadmap snapshot
 
-- Done: 5 items / 28 effort points (P-01 and L-01 through L-04).
-- In progress: 3 items / 15 effort points (P-02, L-05 and L-06).
-- Not started: 8 items / 50 effort points (L-07 through L-14).
+- Done: 6 items / 33 effort points (P-01, L-01 through L-04, and L-07).
+- In progress: 4 items / 23 effort points (P-02, L-05, L-06 and L-08).
+- Not started: 6 items / 42 effort points (L-09 through L-14).
 - Total currently scoped: 98 effort points.
-- Full-roadmap verified progress: 28 / 98 = 28.6%.
-- Remaining full-roadmap effort: 70 points.
+- Full-roadmap verified progress: 33 / 98 = 33.7%.
+- Remaining full-roadmap effort: 65 points.
 
 The full-roadmap percentage is intentionally separate from the 62% first-release readiness figure. Post-launch items are visible for planning but are not prerequisites for the first usable release.
 

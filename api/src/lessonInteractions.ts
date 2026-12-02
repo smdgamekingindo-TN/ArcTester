@@ -41,16 +41,12 @@ export const LessonInteractionSchema = z.object({
       ctx.addIssue({ code: "custom", message: "This interaction type requires exactly one correct option.", path: ["correctOptionIndices"] });
     }
   }
-  if (interaction.type === "trace") {
+  if (interaction.type === "trace" && interaction.traceControl) {
     const control = interaction.traceControl;
-    if (!control) {
-      ctx.addIssue({ code: "custom", message: "Trace checkpoints require a structured trace-state control.", path: ["traceControl"] });
-    } else {
-      if (new Set(control.variables).size !== control.variables.length) ctx.addIssue({ code: "custom", message: "Trace variable names must be unique.", path: ["traceControl", "variables"] });
-      if (control.initialState.length !== control.variables.length) ctx.addIssue({ code: "custom", message: "Initial state must provide one value for every trace variable.", path: ["traceControl", "initialState"] });
-      if (control.expectedState.length !== control.variables.length) ctx.addIssue({ code: "custom", message: "Expected state must provide one value for every trace variable.", path: ["traceControl", "expectedState"] });
-    }
-  } else if (interaction.traceControl !== undefined) {
+    if (new Set(control.variables).size !== control.variables.length) ctx.addIssue({ code: "custom", message: "Trace variable names must be unique.", path: ["traceControl", "variables"] });
+    if (control.initialState.length !== control.variables.length) ctx.addIssue({ code: "custom", message: "Initial state must provide one value for every trace variable.", path: ["traceControl", "initialState"] });
+    if (control.expectedState.length !== control.variables.length) ctx.addIssue({ code: "custom", message: "Expected state must provide one value for every trace variable.", path: ["traceControl", "expectedState"] });
+  } else if (interaction.type !== "trace" && interaction.traceControl !== undefined) {
     ctx.addIssue({ code: "custom", message: "Trace-state controls are only valid for trace checkpoints.", path: ["traceControl"] });
   }
   if (interaction.type === "parameter_change") {

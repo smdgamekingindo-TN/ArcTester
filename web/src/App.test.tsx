@@ -475,7 +475,7 @@ describe("live Vite application", () => {
     });
 
     render(<App />);
-    fireEvent.click(await within(await screen.findByRole("complementary", { name: "Student workspace" })).findByRole("button", { name: "Practice exams" }));
+    await navigateArcDock("Exams", "Practice");
     fireEvent.click(await screen.findByRole("button", { name: "Start mock test" }));
     const question = await screen.findByText("Which structure follows FIFO?");
     const questionCard = question.closest("article");
@@ -586,7 +586,7 @@ describe("live Vite application", () => {
     });
 
     render(<App />);
-    fireEvent.click(await within(await screen.findByRole("complementary", { name: "Student workspace" })).findByRole("button", { name: "Practice exams" }));
+    await navigateArcDock("Exams", "Practice");
     fireEvent.click(await screen.findByRole("button", { name: "Start mock test" }));
     expect(await screen.findByText("Timed question?")).toBeInTheDocument();
     expect(screen.getByText("01:00 remaining")).toBeInTheDocument();

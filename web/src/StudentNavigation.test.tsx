@@ -45,6 +45,23 @@ describe("StudentNavigation", () => {
     expect(screen.queryByRole("button", { name: "Lessons" })).not.toBeInTheDocument();
   });
 
+  it("opens a destination by holding a section and dragging to an option", () => {
+    const setActivePage = vi.fn();
+    render(<StudentNavigation {...props} setActivePage={setActivePage} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
+    const dock = screen.getByRole("group", { name: "Semicircular navigation" });
+    fireEvent.pointerDown(within(dock).getByRole("button", { name: "Exams" }), { button: 0 });
+    const practice = within(dock).getByRole("button", { name: "Practice" });
+    const original = document.elementFromPoint;
+    Object.defineProperty(document, "elementFromPoint", { configurable: true, value: vi.fn(() => practice) });
+    fireEvent.pointerMove(window, { clientX: 200, clientY: 100 });
+    fireEvent.pointerUp(window);
+    expect(setActivePage).toHaveBeenCalledWith("practice");
+    expect(screen.getByRole("button", { name: "Open ArcDock" })).toBeInTheDocument();
+    if (original) Object.defineProperty(document, "elementFromPoint", { configurable: true, value: original });
+    else delete (document as Document & { elementFromPoint?: (x: number, y: number) => Element | null }).elementFromPoint;
+  });
+
   it("shows the unread notification count on the Home ring", () => {
     render(<StudentNavigation {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));

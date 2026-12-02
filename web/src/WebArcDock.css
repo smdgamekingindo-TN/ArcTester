@@ -29,3 +29,8 @@
 @media(max-height:700px){.web-arc-dock{transform:translateX(-50%) scale(.86);transform-origin:50% 100%}}
 @media(prefers-reduced-motion:reduce){.web-arc-dock *{animation:none!important;transition-duration:.01ms!important}}
 .web-arc-dock.reduce-motion *{animation:none!important;transition-duration:.01ms!important}
+
+/* Radial-menu drag selection: press a section, drag to a destination, release to navigate. */
+.web-arc-dock__segment{touch-action:none;user-select:none;-webkit-user-select:none}
+.web-arc-dock__segment.drag-target .web-arc-dock__segment-shape{fill:url(#arc-segment-selected);stroke:#fff;stroke-width:2.8;filter:drop-shadow(0 0 11px #75caffd9)}
+.web-arc-dock.is-open:has(.web-arc-dock__segment.drag-target){cursor:grabbing}

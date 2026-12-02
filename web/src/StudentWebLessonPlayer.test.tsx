@@ -380,7 +380,8 @@ describe("StudentWebLessonPlayer", () => {
     mockedRequest
       .mockResolvedValueOnce({ ok: true, lessons: [summary] } as never)
       .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
-      .mockResolvedValueOnce(noRetryPayload as never);
+      .mockResolvedValueOnce(noRetryPayload as never)
+      .mockResolvedValueOnce({ correct: false, canRetry: false, attemptsRemaining: 0, attemptNumber: 1 } as never);
     render(<StudentWebLessonPlayer />);
     fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));
     fireEvent.click(await screen.findByRole("button", { name: /Next scene/ }));

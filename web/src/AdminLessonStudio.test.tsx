@@ -255,7 +255,8 @@ describe("AdminLessonStudio", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Open draft" }));
     expect(await screen.findByRole("heading", { name: "Review lesson draft" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Add checkpoint interaction" }));
+    fireEvent.change(screen.getByLabelText("Scene 3 type"), { target: { value: "checkpoint" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Add checkpoint interaction" }));
     fireEvent.change(screen.getByLabelText("Scene 3 interaction prompt"), { target: { value: "Which item is popped first?" } });
     fireEvent.change(screen.getByLabelText("Scene 3 interaction options"), { target: { value: "A\nB\nC" } });
     fireEvent.change(screen.getByLabelText("Scene 3 correct option indexes"), { target: { value: "1" } });

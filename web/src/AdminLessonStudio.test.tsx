@@ -376,6 +376,7 @@ describe("AdminLessonStudio", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Create starter lesson" }));
 
     expect(await screen.findByRole("heading", { name: "Review lesson draft" })).toBeInTheDocument();
+    expect(screen.getByText("Advanced JSON editors · optional")).toBeInTheDocument();
     expect(screen.getByLabelText("Scene 2 title")).toHaveValue("Explain with steps");
     expect(screen.getByRole("region", { name: "Scene 2 animation preview" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Narration waveform editor" })).toBeInTheDocument();

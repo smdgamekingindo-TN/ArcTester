@@ -110,6 +110,19 @@ export async function loadVerifiedLessonScenes(
   return { manifest: loaded.manifest, scenes };
 }
 
+export function mergeAnimatedLessonProgress(
+  existing: { furthestSceneIndex: number; completedAt: Date | null } | null,
+  sceneIndex: number,
+  sceneCount: number,
+  now: Date,
+) {
+  return {
+    currentSceneIndex: sceneIndex,
+    furthestSceneIndex: Math.max(existing?.furthestSceneIndex ?? 0, sceneIndex),
+    completedAt: existing?.completedAt ?? (sceneIndex === sceneCount - 1 ? now : null),
+  };
+}
+
 export function lessonCatalogRouter(db: PrismaClient): Router {
   const router = Router();
 
@@ -151,17 +164,15 @@ export function lessonCatalogRouter(db: PrismaClient): Router {
         });
         if (!existing) {
           return tx.animatedLessonProgress.create({
-            data: { userId: account.id, lessonVersionId: versionId, currentSceneIndex: sceneIndex, furthestSceneIndex: sceneIndex, lastViewedAt: now, completedAt: sceneIndex === sceneCount - 1 ? now : null },
+            data: { userId: account.id, lessonVersionId: versionId, ...mergeAnimatedLessonProgress(null, sceneIndex, sceneCount, now), lastViewedAt: now },
             select: { currentSceneIndex: true, furthestSceneIndex: true, startedAt: true, lastViewedAt: true, completedAt: true },
           });
         }
         return tx.animatedLessonProgress.update({
           where: { id: existing.id },
           data: {
-            currentSceneIndex: sceneIndex,
-            furthestSceneIndex: Math.max(existing.furthestSceneIndex, sceneIndex),
+            ...mergeAnimatedLessonProgress(existing, sceneIndex, sceneCount, now),
             lastViewedAt: now,
-            completedAt: existing.completedAt ?? (sceneIndex === sceneCount - 1 ? now : null),
           },
           select: { currentSceneIndex: true, furthestSceneIndex: true, startedAt: true, lastViewedAt: true, completedAt: true },
         });

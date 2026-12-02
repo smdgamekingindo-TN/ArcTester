@@ -230,7 +230,7 @@ Reusable types:
 
 Each interaction includes objective/concept tag, accessible prompt, answer/explanation, hints, retry policy, feedback animation, event IDs and mastery signal. Reuse existing ArcTester progress/mastery/XP where compatible. Keep learning recommendations transparent and do not claim adaptive ML before it is implemented and evaluated.
 
-**Current checkpoint support:** single/multiple choice, true/false, ordering, prediction, trace and parameter-change are represented as validated declarative interaction types. Trace and parameter-change currently use the existing bounded single-answer option contract; richer trace-state input, matching pairs, parameter controls, and server-owned lesson mastery/progress remain follow-up work. The published package answer keys are visible to the student client, so this runtime is formative practice—not a secure exam or authoritative mastery record.
+**Current checkpoint support:** single/multiple choice, true/false, ordering, prediction, trace, parameter-change and one-to-one matching are represented as validated declarative interaction types. Trace and parameter-change currently use the existing bounded single-answer option contract; richer trace-state input, matching pairs, parameter controls, and server-owned lesson mastery/progress remain follow-up work. The published package answer keys are visible to the student client, so this runtime is formative practice—not a secure exam or authoritative mastery record.
 
 ## 12. Accessibility, performance and offline
 

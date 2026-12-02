@@ -51,7 +51,8 @@ describe("declarative lesson interactions", () => {
     expect(evaluateTraceState(trace, ["B", "2"], 1)).toEqual({ correct: true, canRetry: false, attemptsRemaining: 2 });
     expect(evaluateTraceState(trace, ["A", "2"], 1)).toEqual({ correct: false, canRetry: true, attemptsRemaining: 2 });
     expect(evaluateTraceState(trace, ["B"], 2)).toEqual({ correct: false, canRetry: true, attemptsRemaining: 1 });
-    expect(LessonInteractionSchema.safeParse({ ...base, type: "trace" }).success).toBe(false);
+    // Legacy trace checkpoints without structured state controls remain valid.
+    expect(LessonInteractionSchema.safeParse({ ...base, type: "trace" }).success).toBe(true);
     expect(LessonInteractionSchema.safeParse({ ...base, type: "trace", traceControl: { variables: ["top", "top"], initialState: ["A", "1"], expectedState: ["B", "2"] } }).success).toBe(false);
     expect(LessonInteractionSchema.safeParse({ ...base, type: "trace", traceControl: { variables: ["top", "size"], initialState: ["A"], expectedState: ["B", "2"] } }).success).toBe(false);
     expect(LessonInteractionSchema.safeParse({ ...base, traceControl: { variables: ["top"], initialState: ["A"], expectedState: ["B"] } }).success).toBe(false);

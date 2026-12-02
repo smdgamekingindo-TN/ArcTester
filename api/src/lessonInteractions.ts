@@ -9,6 +9,16 @@ export const LessonInteractionSchema = z.object({
   prompt: z.string().trim().min(5).max(500),
   options: z.array(z.string().trim().min(1).max(240)).min(2).max(8),
   matchingPrompts: z.array(z.string().trim().min(1).max(240)).min(2).max(8).optional(),
+  parameterControl: z.object({
+    name: z.string().trim().min(1).max(80),
+    min: z.number().finite().min(-1000000).max(1000000),
+    max: z.number().finite().min(-1000000).max(1000000),
+    step: z.number().finite().positive().max(1000000),
+    initialValue: z.number().finite(),
+    targetValue: z.number().finite(),
+    tolerance: z.number().finite().min(0).max(1000000).default(0),
+    unit: z.string().trim().max(24).default(""),
+  }).strict().optional(),
   correctOptionIndices: z.array(z.number().int().min(0).max(7)).min(1).max(8),
   explanation: z.string().trim().min(10).max(1200),
   hint: z.string().trim().max(500).default(""),
@@ -25,6 +35,21 @@ export const LessonInteractionSchema = z.object({
     if (interaction.correctOptionIndices.length !== 1) {
       ctx.addIssue({ code: "custom", message: "This interaction type requires exactly one correct option.", path: ["correctOptionIndices"] });
     }
+  }
+  if (interaction.type === "parameter_change") {
+    const control = interaction.parameterControl;
+    if (!control) {
+      ctx.addIssue({ code: "custom", message: "Parameter-change checkpoints require numeric parameter controls.", path: ["parameterControl"] });
+    } else {
+      if (control.min >= control.max) ctx.addIssue({ code: "custom", message: "Parameter minimum must be lower than maximum.", path: ["parameterControl", "min"] });
+      if (control.initialValue < control.min || control.initialValue > control.max) ctx.addIssue({ code: "custom", message: "Initial value must be within the parameter range.", path: ["parameterControl", "initialValue"] });
+      if (control.targetValue < control.min || control.targetValue > control.max) ctx.addIssue({ code: "custom", message: "Target value must be within the parameter range.", path: ["parameterControl", "targetValue"] });
+      if (control.initialValue === control.targetValue) ctx.addIssue({ code: "custom", message: "Initial and target values must differ for a parameter-change task.", path: ["parameterControl", "targetValue"] });
+      const steps = (control.targetValue - control.initialValue) / control.step;
+      if (Math.abs(steps - Math.round(steps)) > 1e-8) ctx.addIssue({ code: "custom", message: "Target value must align with the configured step size.", path: ["parameterControl", "step"] });
+    }
+  } else if (interaction.parameterControl !== undefined) {
+    ctx.addIssue({ code: "custom", message: "Parameter controls are only valid for parameter-change checkpoints.", path: ["parameterControl"] });
   }
   if (interaction.type === "true_false" && interaction.options.length !== 2) {
     ctx.addIssue({ code: "custom", message: "True/false interactions require exactly two options.", path: ["options"] });
@@ -47,6 +72,19 @@ export const LessonInteractionSchema = z.object({
 
 export type LessonInteraction = z.infer<typeof LessonInteractionSchema>;
 export type LessonInteractionResult = { correct: boolean; canRetry: boolean; attemptsRemaining: number };
+
+/** Grade a numeric parameter submission against a bounded, authored target. */
+export function evaluateParameterChange(
+  interaction: LessonInteraction & { type: "parameter_change"; parameterControl: NonNullable<LessonInteraction["parameterControl"]> },
+  submittedValue: number,
+  attemptNumber: number,
+): LessonInteractionResult {
+  const control = interaction.parameterControl;
+  const validInput = Number.isFinite(submittedValue) && submittedValue >= control.min && submittedValue <= control.max;
+  const correct = validInput && Math.abs(submittedValue - control.targetValue) <= control.tolerance;
+  const attemptsRemaining = Math.max(0, interaction.maxAttempts - Math.max(1, attemptNumber));
+  return { correct, canRetry: !correct && interaction.allowRetry && attemptsRemaining > 0, attemptsRemaining };
+}
 
 /** Compare selected option indexes without executing lesson-authored code. */
 export function evaluateLessonInteraction(

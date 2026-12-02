@@ -344,4 +344,47 @@ describe("AdminLessonStudio", () => {
   });
 
 
+  it("creates a starter draft and opens the visual authoring tools without a JSON upload", async () => {
+    let createdDraft = draft;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/admin/lesson-drafts" && (!init?.method || init.method === "GET")) {
+        return response({ drafts: createdDraft ? [createdDraft] : [] });
+      }
+      if (url.pathname === "/admin/lesson-drafts/import" && init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        createdDraft = {
+          ...draft,
+          title: body.title,
+          scriptJson: JSON.stringify(body.script),
+          storyboardJson: JSON.stringify(body.storyboard),
+        };
+        return response({ ok: true, draft: createdDraft }, 201);
+      }
+      if (url.pathname === "/admin/lesson-drafts/draft-1" && (!init?.method || init.method === "GET")) {
+        return response({ draft: createdDraft });
+      }
+      return response({ error: "Unexpected test request" }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<AdminLessonStudio />);
+
+    expect(screen.getByText("Visual scene builder")).toBeInTheDocument();
+    expect(screen.getByText("Timeline & motion")).toBeInTheDocument();
+    expect(screen.getByText("Audio & captions")).toBeInTheDocument();
+    expect(screen.getByText("Checkpoints & assets")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Create starter lesson" }));
+
+    expect(await screen.findByRole("heading", { name: "Review lesson draft" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Scene 2 title")).toHaveValue("Explain with steps");
+    expect(screen.getByRole("region", { name: "Scene 2 animation preview" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Narration waveform editor" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Scene 3 checkpoint interaction editor" })).toBeInTheDocument();
+    const importCall = fetchMock.mock.calls.find(call => String(call[0]).includes("/admin/lesson-drafts/import"));
+    const imported = JSON.parse(String((importCall?.[1] as RequestInit | undefined)?.body));
+    expect(imported).toMatchObject({ title: "New lesson · edit me", subject: "Computer Science", topic: "New topic" });
+    expect(imported.storyboard.scenes).toHaveLength(3);
+  });
+
+
 });

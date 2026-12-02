@@ -109,6 +109,43 @@ describe("StudentWebLessonPlayer", () => {
     expect(finish.disabled).toBe(false);
   });
 
+  it("collects and grades structured trace state in variable order", async () => {
+    const tracePayload = {
+      ...packagePayload,
+      scenes: packagePayload.scenes.map((entry, index) => index === 2 ? {
+        ...entry,
+        scene: {
+          ...entry.scene,
+          interaction: {
+            type: "trace",
+            prompt: "Enter the final stack state.",
+            options: ["A", "B"],
+            correctOptionIndices: [1],
+            traceControl: { variables: ["top", "size"], initialState: ["A", "1"], expectedState: ["B", "2"] },
+            explanation: "The final stack has B at the top and size 2.",
+            maxAttempts: 2,
+          },
+        },
+      } : entry),
+    };
+    mockedRequest.mockReset();
+    mockedRequest
+      .mockResolvedValueOnce({ ok: true, lessons: [summary] } as never)
+      .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
+      .mockResolvedValueOnce(tracePayload as never);
+    render(<StudentWebLessonPlayer />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Next scene/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Next scene/ }));
+    expect(await screen.findByLabelText("Final value for top")).toBeTruthy();
+    expect((screen.getByLabelText("Final value for top") as HTMLInputElement).value).toBe("A");
+    expect((screen.getByLabelText("Final value for size") as HTMLInputElement).value).toBe("1");
+    fireEvent.change(screen.getByLabelText("Final value for top"), { target: { value: "B" } });
+    fireEvent.change(screen.getByLabelText("Final value for size"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
+    expect(await screen.findByText("Correct!")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Finish lesson" }) as HTMLButtonElement).disabled).toBe(false);
+  });
   it("keeps legacy published lessons playable when no immutable package is attached", async () => {
     const legacySummary = { ...summary, package: null };
     mockedRequest.mockReset();

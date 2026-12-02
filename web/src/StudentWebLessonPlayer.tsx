@@ -24,7 +24,7 @@ type Scene = {
   visual: { label: string; items: string[]; connections: { from: string; to: string; label: string }[]; equation: string; steps: string[] };
   timeline?: TimelineAction[];
   captions?: { startMs: number; endMs: number; text: string }[];
-  interaction?: { type: "single_choice" | "multiple_choice" | "true_false" | "ordering" | "predict_next_state" | "trace" | "parameter_change" | "matching"; prompt: string; options: string[]; matchingPrompts?: string[]; parameterControl?: { name: string; min: number; max: number; step: number; initialValue: number; targetValue: number; tolerance?: number; unit?: string }; correctOptionIndices: number[]; explanation: string; hint?: string; allowRetry?: boolean; maxAttempts?: number };
+  interaction?: { type: "single_choice" | "multiple_choice" | "true_false" | "ordering" | "predict_next_state" | "trace" | "parameter_change" | "matching"; prompt: string; options: string[]; matchingPrompts?: string[]; parameterControl?: { name: string; min: number; max: number; step: number; initialValue: number; targetValue: number; tolerance?: number; unit?: string }; traceControl?: { variables: string[]; initialState: string[]; expectedState: string[] }; correctOptionIndices: number[]; explanation: string; hint?: string; allowRetry?: boolean; maxAttempts?: number };
 };
 type LessonScript = { title: string; learningObjectives: string[]; sections: { heading: string; explanation: string; example: string; teacherCue: string }[]; keyTakeaways: string[]; groundingNotes: string[] };
 type Lesson = {
@@ -72,6 +72,7 @@ export default function StudentWebLessonPlayer() {
   const [reducedMotion, setReducedMotion] = useState(false);
   const [interactionSelection, setInteractionSelection] = useState<number[]>([]);
   const [parameterInput, setParameterInput] = useState("");
+  const [traceStateInputs, setTraceStateInputs] = useState<string[]>([]);
   const [interactionAttempts, setInteractionAttempts] = useState(0);
   const [interactionFeedback, setInteractionFeedback] = useState<{ correct: boolean; canRetry: boolean; hint: string; explanation: string } | null>(null);
   const [completedCheckpointIndices, setCompletedCheckpointIndices] = useState<Set<number>>(new Set());
@@ -126,6 +127,8 @@ export default function StudentWebLessonPlayer() {
     setInteractionSelection([]);
     const parameterControl = active?.storyboard.scenes[sceneIndex]?.interaction?.parameterControl;
     setParameterInput(parameterControl ? String(parameterControl.initialValue) : "");
+    const traceControl = active?.storyboard.scenes[sceneIndex]?.interaction?.traceControl;
+    setTraceStateInputs(traceControl ? [...traceControl.initialState] : []);
     setInteractionAttempts(0);
     setInteractionFeedback(null);
   }, [active?.id, active?.storyboard.scenes, sceneIndex]);
@@ -336,10 +339,13 @@ export default function StudentWebLessonPlayer() {
     const selected = interaction.type === "ordering" || interaction.type === "matching" ? interactionSelection : [...interactionSelection].sort((a, b) => a - b);
     const expected = interaction.type === "ordering" || interaction.type === "matching" ? interaction.correctOptionIndices : [...interaction.correctOptionIndices].sort((a, b) => a - b);
     const control = interaction.parameterControl;
+    const traceControl = interaction.type === "trace" ? interaction.traceControl : undefined;
     const submittedValue = Number(parameterInput);
     const correct = interaction.type === "parameter_change" && control
       ? parameterInput.trim() !== "" && Number.isFinite(submittedValue) && submittedValue >= control.min && submittedValue <= control.max && Math.abs(submittedValue - control.targetValue) <= (control.tolerance ?? 0)
-      : selected.length === expected.length && selected.every((value, index) => value === expected[index]);
+      : traceControl
+        ? traceStateInputs.length === traceControl.variables.length && traceStateInputs.every((value, index) => value.trim() === traceControl.expectedState[index].trim())
+        : selected.length === expected.length && selected.every((value, index) => value === expected[index]);
     const remaining = Math.max(0, (interaction.maxAttempts ?? 3) - attempt);
     setInteractionAttempts(attempt);
     const canRetry = !correct && interaction.allowRetry !== false && remaining > 0;
@@ -393,6 +399,14 @@ export default function StudentWebLessonPlayer() {
               <label htmlFor="lesson-parameter-value">{scene.interaction.parameterControl.name}{scene.interaction.parameterControl.unit ? ` (${scene.interaction.parameterControl.unit})` : ""}</label>
               <input id="lesson-parameter-value" type="number" inputMode="decimal" min={scene.interaction.parameterControl.min} max={scene.interaction.parameterControl.max} step={scene.interaction.parameterControl.step} value={parameterInput} disabled={!!interactionFeedback && !interactionFeedback.canRetry} onChange={(event) => { setParameterInput(event.target.value); setInteractionFeedback(null); }} aria-describedby="lesson-parameter-range" />
               <p id="lesson-parameter-range" className="muted">Range: {scene.interaction.parameterControl.min} to {scene.interaction.parameterControl.max} · Step: {scene.interaction.parameterControl.step}</p>
+            </div> : scene.interaction.type === "trace" && scene.interaction.traceControl ? <div className="stack" aria-label="Trace state controls">
+              <p className="muted">Enter the final value for each variable, in the order shown.</p>
+              {scene.interaction.traceControl.variables.map((variable, index) => <label key={variable} htmlFor={`lesson-trace-${index}`}>{variable}
+                <input id={`lesson-trace-${index}`} type="text" value={traceStateInputs[index] ?? ""} disabled={!!interactionFeedback && !interactionFeedback.canRetry} onChange={(event) => {
+                  const next = [...traceStateInputs]; next[index] = event.target.value; setTraceStateInputs(next); setInteractionFeedback(null);
+                }} aria-label={`Final value for ${variable}`} />
+                <span className="muted">Initial: {scene.interaction!.traceControl!.initialState[index]}</span>
+              </label>)}
             </div> : scene.interaction.type === "matching" && scene.interaction.matchingPrompts ? scene.interaction.matchingPrompts.map((prompt, promptIndex) => {
               const selections = interactionSelection.length === scene.interaction!.matchingPrompts!.length ? interactionSelection : Array(scene.interaction!.matchingPrompts!.length).fill(-1);
               return <div key={promptIndex} className="stack">
@@ -424,11 +438,11 @@ export default function StudentWebLessonPlayer() {
             })}
             {scene.interaction.type === "ordering" ? <p className="muted">Tap options in the order they should appear. Tap again to remove an option.</p> : null}
             {scene.interaction.type === "matching" ? <p className="muted">Match every prompt to a different option.</p> : null}
-            {!interactionFeedback ? <button type="button" className="primary" disabled={scene.interaction.type === "parameter_change" ? parameterInput.trim() === "" || !Number.isFinite(Number(parameterInput)) : scene.interaction.type === "matching" ? interactionSelection.length !== scene.interaction.matchingPrompts?.length || interactionSelection.some(value => value < 0) : interactionSelection.length === 0} onClick={submitLessonInteraction}>Check answer</button> : <div role="status" className={interactionFeedback.correct ? "success" : "error"}>
+            {!interactionFeedback ? <button type="button" className="primary" disabled={scene.interaction.type === "parameter_change" ? parameterInput.trim() === "" || !Number.isFinite(Number(parameterInput)) : scene.interaction.type === "trace" && scene.interaction.traceControl ? traceStateInputs.length !== scene.interaction.traceControl.variables.length || traceStateInputs.some(value => value.trim() === "") : scene.interaction.type === "matching" ? interactionSelection.length !== scene.interaction.matchingPrompts?.length || interactionSelection.some(value => value < 0) : interactionSelection.length === 0} onClick={submitLessonInteraction}>Check answer</button> : <div role="status" className={interactionFeedback.correct ? "success" : "error"}>
               <strong>{interactionFeedback.correct ? "Correct!" : "Not quite."}</strong>
               {interactionFeedback.hint ? <p>Hint: {interactionFeedback.hint}</p> : null}
               <p>{interactionFeedback.explanation}</p>
-              {interactionFeedback.canRetry ? <button type="button" className="ghost" onClick={() => { setInteractionSelection([]); setInteractionFeedback(null); }}>Try again</button> : null}
+              {interactionFeedback.canRetry ? <button type="button" className="ghost" onClick={() => { setInteractionSelection([]); if (scene.interaction?.traceControl) setTraceStateInputs([...scene.interaction.traceControl.initialState]); setInteractionFeedback(null); }}>Try again</button> : null}
             </div>}
           </div> : <p>Pause and recall the key idea before finishing this lesson.</p>}
         </div> : null}

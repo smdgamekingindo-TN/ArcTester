@@ -39,6 +39,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
   const [completed, setCompleted] = useState(false);
   const [interactionSelection, setInteractionSelection] = useState<number[]>([]);
   const [parameterInput, setParameterInput] = useState("");
+  const [traceStateInputs, setTraceStateInputs] = useState<string[]>([]);
   const [interactionAttempts, setInteractionAttempts] = useState(0);
   const [interactionFeedback, setInteractionFeedback] = useState<{ correct: boolean; canRetry: boolean; hint: string; explanation: string } | null>(null);
   const [showNotes, setShowNotes] = useState(false);
@@ -113,6 +114,8 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     setInteractionSelection([]);
     const parameterControl = activeLesson?.storyboard.scenes[safeIndex]?.interaction?.parameterControl;
     setParameterInput(parameterControl ? String(parameterControl.initialValue) : "");
+    const traceControl = activeLesson?.storyboard.scenes[safeIndex]?.interaction?.traceControl;
+    setTraceStateInputs(traceControl ? [...traceControl.initialState] : []);
     setInteractionAttempts(0);
     setInteractionFeedback(null);
   }, [activeLesson?.id, activeLesson?.storyboard.scenes, safeIndex, audioPlayer]);
@@ -308,10 +311,13 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     const selected = interaction.type === "ordering" || interaction.type === "matching" ? interactionSelection : [...interactionSelection].sort((a, b) => a - b);
     const expected = interaction.type === "ordering" || interaction.type === "matching" ? interaction.correctOptionIndices : [...interaction.correctOptionIndices].sort((a, b) => a - b);
     const control = interaction.parameterControl;
+    const traceControl = interaction.type === "trace" ? interaction.traceControl : undefined;
     const submittedValue = Number(parameterInput);
     const correct = interaction.type === "parameter_change" && control
       ? parameterInput.trim() !== "" && Number.isFinite(submittedValue) && submittedValue >= control.min && submittedValue <= control.max && Math.abs(submittedValue - control.targetValue) <= (control.tolerance ?? 0)
-      : selected.length === expected.length && selected.every((value, index) => value === expected[index]);
+      : traceControl
+        ? traceStateInputs.length === traceControl.variables.length && traceStateInputs.every((value, index) => value.trim() === traceControl.expectedState[index].trim())
+        : selected.length === expected.length && selected.every((value, index) => value === expected[index]);
     const remaining = Math.max(0, (interaction.maxAttempts ?? 3) - attempt);
     setInteractionAttempts(attempt);
     const canRetry = !correct && interaction.allowRetry !== false && remaining > 0;
@@ -438,6 +444,16 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
                     setInteractionFeedback(null);
                   }} style={[styles.smallControlButton, { borderColor: palette.border, backgroundColor: palette.surface, flex: 1 }]}><Text style={[styles.controlText, { color: palette.text }]}>{direction < 0 ? "− Decrease" : "+ Increase"}</Text></TouchableOpacity>)}
                 </View>
+              </View> : scene.interaction.type === "trace" && scene.interaction.traceControl ? <View style={{ gap: spacing["2"] }}>
+                <Text style={[styles.progressLabel, { color: palette.muted }]}>Enter the final value for each variable, in the order shown.</Text>
+                {scene.interaction.traceControl.variables.map((variable, index) => <View key={variable} style={{ gap: spacing["1"] }}>
+                  <Text style={[styles.checkpointText, { color: palette.text }]}>{variable}</Text>
+                  <TextInput accessibilityLabel={`Final value for ${variable}`} value={traceStateInputs[index] ?? ""} editable={!interactionFeedback || interactionFeedback.canRetry} onChangeText={(value) => {
+                    setTraceStateInputs((current) => { const next = [...current]; next[index] = value; return next; });
+                    setInteractionFeedback(null);
+                  }} placeholder={`Initial: ${scene.interaction!.traceControl!.initialState[index]}`} placeholderTextColor={palette.muted} style={{ minHeight: 48, borderWidth: 1, borderColor: palette.border, borderRadius: radius.md, paddingHorizontal: spacing["3"], color: palette.text, backgroundColor: palette.surface, fontSize: typeScale.size.md }} />
+                  <Text style={[styles.progressLabel, { color: palette.muted }]}>Initial value: {scene.interaction!.traceControl!.initialState[index]}</Text>
+                </View>)}
               </View> : scene.interaction.type === "matching" && scene.interaction.matchingPrompts ? scene.interaction.matchingPrompts.map((prompt, promptIndex) => {
                 const selections = interactionSelection.length === scene.interaction!.matchingPrompts!.length ? interactionSelection : Array(scene.interaction!.matchingPrompts!.length).fill(-1);
                 return <View key={promptIndex} style={{ gap: spacing["2"] }}>
@@ -473,11 +489,11 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
               })}
               {scene.interaction.type === "ordering" ? <Text style={[styles.progressLabel, { color: palette.muted }]}>Tap in the correct order. Tap again to remove.</Text> : null}
               {scene.interaction.type === "matching" ? <Text style={[styles.progressLabel, { color: palette.muted }]}>Match every prompt to a different option.</Text> : null}
-              {!interactionFeedback ? <TouchableOpacity disabled={scene.interaction.type === "parameter_change" ? parameterInput.trim() === "" || !Number.isFinite(Number(parameterInput)) : scene.interaction.type === "matching" ? interactionSelection.length !== scene.interaction.matchingPrompts?.length || interactionSelection.some(value => value < 0) : interactionSelection.length === 0} onPress={submitLessonInteraction} style={[styles.voiceButton, { backgroundColor: palette.primary, borderColor: palette.primary, opacity: interactionSelection.length === 0 ? 0.5 : 1 }]}><Text style={[styles.voiceButtonText, { color: palette.onPrimary }]}>Check answer</Text></TouchableOpacity> : <View style={{ gap: spacing["2"] }}>
+              {!interactionFeedback ? <TouchableOpacity disabled={scene.interaction.type === "parameter_change" ? parameterInput.trim() === "" || !Number.isFinite(Number(parameterInput)) : scene.interaction.type === "trace" && scene.interaction.traceControl ? traceStateInputs.length !== scene.interaction.traceControl.variables.length || traceStateInputs.some(value => value.trim() === "") : scene.interaction.type === "matching" ? interactionSelection.length !== scene.interaction.matchingPrompts?.length || interactionSelection.some(value => value < 0) : interactionSelection.length === 0} onPress={submitLessonInteraction} style={[styles.voiceButton, { backgroundColor: palette.primary, borderColor: palette.primary, opacity: interactionSelection.length === 0 ? 0.5 : 1 }]}><Text style={[styles.voiceButtonText, { color: palette.onPrimary }]}>Check answer</Text></TouchableOpacity> : <View style={{ gap: spacing["2"] }}>
                 <Text style={[styles.checkpointText, { color: interactionFeedback.correct ? palette.success : palette.danger }]}>{interactionFeedback.correct ? "Correct!" : "Not quite."}</Text>
                 {interactionFeedback.hint ? <Text style={[styles.checkpointText, { color: palette.text }]}>Hint: {interactionFeedback.hint}</Text> : null}
                 <Text style={[styles.checkpointText, { color: palette.text }]}>{interactionFeedback.explanation}</Text>
-                {interactionFeedback.canRetry ? <TouchableOpacity onPress={() => { setInteractionSelection([]); setInteractionFeedback(null); }} style={[styles.voiceButton, { borderColor: palette.border }]}><Text style={[styles.voiceButtonText, { color: palette.text }]}>Try again</Text></TouchableOpacity> : null}
+                {interactionFeedback.canRetry ? <TouchableOpacity onPress={() => { setInteractionSelection([]); if (scene.interaction?.traceControl) setTraceStateInputs([...scene.interaction.traceControl.initialState]); setInteractionFeedback(null); }} style={[styles.voiceButton, { borderColor: palette.border }]}><Text style={[styles.voiceButtonText, { color: palette.text }]}>Try again</Text></TouchableOpacity> : null}
               </View>}
             </View> : <><MaterialCommunityIcons name="check-circle" size={20} color={palette.success} /><Text style={[styles.checkpointText, { color: palette.text }]}>{completed ? "Lesson completed. You can replay or return to the library." : "Pause and recall the key idea before finishing."}</Text></>}
           </View> : null}

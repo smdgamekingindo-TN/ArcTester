@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateLessonInteraction, LessonInteractionSchema } from "./lessonInteractions.js";
+import { evaluateLessonInteraction, evaluateParameterChange, LessonInteractionSchema } from "./lessonInteractions.js";
 
 const base = {
   type: "single_choice" as const,
@@ -21,12 +21,21 @@ describe("declarative lesson interactions", () => {
   });
 
   it("validates and evaluates trace and parameter-change checkpoints as single-answer tasks", () => {
-    for (const type of ["trace", "parameter_change"] as const) {
-      const interaction = LessonInteractionSchema.parse({ ...base, type });
-      expect(interaction.type).toBe(type);
-      expect(evaluateLessonInteraction(interaction, [1], 1).correct).toBe(true);
-      expect(evaluateLessonInteraction(interaction, [0], 1).correct).toBe(false);
-    }
+    const trace = LessonInteractionSchema.parse({ ...base, type: "trace" });
+    expect(trace.type).toBe("trace");
+    expect(evaluateLessonInteraction(trace, [1], 1).correct).toBe(true);
+    expect(evaluateLessonInteraction(trace, [0], 1).correct).toBe(false);
+    const parameter = LessonInteractionSchema.parse({
+      ...base,
+      type: "parameter_change",
+      parameterControl: { name: "capacity", min: 1, max: 20, step: 1, initialValue: 4, targetValue: 8, tolerance: 0, unit: "items" },
+    });
+    expect(evaluateParameterChange(parameter, 8, 1).correct).toBe(true);
+    expect(evaluateParameterChange(parameter, 7, 1).correct).toBe(false);
+    expect(evaluateParameterChange(parameter, 21, 1)).toEqual({ correct: false, canRetry: true, attemptsRemaining: 2 });
+    expect(LessonInteractionSchema.safeParse({ ...base, type: "parameter_change" }).success).toBe(false);
+    expect(LessonInteractionSchema.safeParse({ ...base, type: "parameter_change", parameterControl: { name: "capacity", min: 10, max: 1, step: 1, initialValue: 4, targetValue: 8 } }).success).toBe(false);
+    expect(LessonInteractionSchema.safeParse({ ...base, parameterControl: { name: "capacity", min: 1, max: 20, step: 1, initialValue: 4, targetValue: 8 } }).success).toBe(false);
   });
 
   it("rejects duplicate, missing and out-of-range answer keys", () => {

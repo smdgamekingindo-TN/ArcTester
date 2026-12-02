@@ -135,7 +135,8 @@ export const LessonCheckpointAnswerKeySchema = z.object({
 export function restoreLessonInteraction(publicValue: unknown, answerKeyValue: unknown): LessonInteraction {
   const publicInteraction = z.record(z.unknown()).parse(publicValue);
   const answerKey = LessonCheckpointAnswerKeySchema.parse(answerKeyValue);
-  const { correctOptionIndices: _legacyAnswers, ...safeFields } = publicInteraction;
+  const safeFields = { ...publicInteraction };
+  delete safeFields.correctOptionIndices;
   const parameterControl = safeFields.parameterControl && typeof safeFields.parameterControl === "object"
     ? { ...(safeFields.parameterControl as Record<string, unknown>) }
     : undefined;

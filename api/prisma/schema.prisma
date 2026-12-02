@@ -119,6 +119,7 @@ model User {
   examSessionEvents ExamSessionEvent[] @relation("ExamSessionEventActor")
   lessonProgress UserLessonProgress[]
   animatedLessonProgress AnimatedLessonProgress[]
+  lessonCheckpointAttempts LessonCheckpointAttempt[]
   unitTestProgress UserUnitTestProgress[]
   pathAnswers PathAnswer[]
   gamification UserGamification?
@@ -837,6 +838,7 @@ model LessonVersion {
   activeFor            LessonDraft? @relation("ActiveLessonVersion")
   studentProgress      AnimatedLessonProgress[]
   checkpointKeys       LessonCheckpointKey[]
+  checkpointAttempts   LessonCheckpointAttempt[]
 
   @@unique([lessonDraftId, version])
   @@index([lessonDraftId, status, version])
@@ -873,6 +875,23 @@ model LessonCheckpointKey {
   createdAt        DateTime @default(now())
   @@unique([lessonVersionId, sceneId])
   @@index([lessonVersionId, createdAt])
+}
+
+/// Server-recorded checkpoint attempts. Request IDs make retries idempotent per student and checkpoint.
+model LessonCheckpointAttempt {
+  id               String   @id @default(cuid())
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId           Int
+  lessonVersion    LessonVersion @relation(fields: [lessonVersionId], references: [id], onDelete: Cascade)
+  lessonVersionId  String
+  sceneId          String
+  requestId        String
+  attemptNumber    Int
+  correct          Boolean
+  createdAt        DateTime @default(now())
+  @@unique([userId, lessonVersionId, sceneId, requestId])
+  @@unique([userId, lessonVersionId, sceneId, attemptNumber])
+  @@index([userId, lessonVersionId, sceneId, createdAt])
 }
 
 model LessonVersionAsset {

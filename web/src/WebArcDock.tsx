@@ -60,10 +60,6 @@ function sector(outer: number, inner: number, start: number, end: number): strin
   const large = end - start > 180 ? 1 : 0;
   return `M ${p1[0]} ${p1[1]} A ${outer} ${outer} 0 ${large} 1 ${p2[0]} ${p2[1]} L ${p3[0]} ${p3[1]} A ${inner} ${inner} 0 ${large} 0 ${p4[0]} ${p4[1]} Z`;
 }
-function groupForPage(page: StudentPage): GroupId {
-  return GROUPS.find(group => group.items.some(item => item.page === page))?.id ?? "home";
-}
-
 export default function WebArcDock({ activePage, setActivePage, unreadNotificationCount, reduceMotion }: Props) {
   const [open, setOpen] = useState(false);
   const [submenu, setSubmenu] = useState<GroupId | null>(null);

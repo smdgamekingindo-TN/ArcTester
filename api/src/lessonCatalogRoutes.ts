@@ -207,7 +207,7 @@ export function lessonCatalogRouter(db: PrismaClient): Router {
       });
       if (existingRequest) {
         const total = await db.lessonCheckpointAttempt.count({ where: { userId: account.id, lessonVersionId: versionId, sceneId } });
-        return res.json({ correct: existingRequest.correct, attemptNumber: existingRequest.attemptNumber, attemptsRemaining: Math.max(0, 10 - total), canRetry: !existingRequest.correct && total < 10, replayed: true });
+        return res.json({ correct: existingRequest.correct, attemptNumber: existingRequest.attemptNumber, attemptsRemaining: 0, canRetry: false, replayed: true });
       }
       if (!(await getDriveConnection(db))) return res.status(503).json({ error: "Versioned lesson package delivery is not connected to Google Drive." });
       const loaded = await loadVerifiedLessonScenes(db, lessonId, versionId, new GoogleDriveObjectStorage(db));
@@ -245,10 +245,18 @@ export function lessonCatalogRouter(db: PrismaClient): Router {
       let result;
       if (restored.type === "parameter_change") {
         if (body.data.submittedValue === undefined || body.data.selectedOptionIndices !== undefined || body.data.submittedState !== undefined) return res.status(400).json({ error: "A numeric parameter value is required." });
-        result = evaluateParameterChange(restored as Extract<typeof restored, { type: "parameter_change" }>, body.data.submittedValue, attemptNumber);
+        result = evaluateParameterChange(
+          restored as typeof restored & { type: "parameter_change"; parameterControl: NonNullable<typeof restored.parameterControl> },
+          body.data.submittedValue,
+          attemptNumber,
+        );
       } else if (restored.type === "trace" && restored.traceControl) {
         if (!body.data.submittedState || body.data.selectedOptionIndices !== undefined || body.data.submittedValue !== undefined) return res.status(400).json({ error: "A complete trace state is required." });
-        result = evaluateTraceState(restored as Extract<typeof restored, { type: "trace" }> & { traceControl: NonNullable<typeof restored.traceControl> }, body.data.submittedState, attemptNumber);
+        result = evaluateTraceState(
+          restored as typeof restored & { type: "trace"; traceControl: NonNullable<typeof restored.traceControl> },
+          body.data.submittedState,
+          attemptNumber,
+        );
       } else {
         if (!body.data.selectedOptionIndices || body.data.submittedValue !== undefined || body.data.submittedState !== undefined) return res.status(400).json({ error: "Selected answer options are required." });
         if (body.data.selectedOptionIndices.some((index) => index >= restored.options.length)) return res.status(400).json({ error: "A selected option is outside the checkpoint." });

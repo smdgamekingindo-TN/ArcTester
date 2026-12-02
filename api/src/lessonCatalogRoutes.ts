@@ -113,6 +113,63 @@ export async function loadVerifiedLessonScenes(
 export function lessonCatalogRouter(db: PrismaClient): Router {
   const router = Router();
 
+  // Progress is account-owned and version-scoped. It records navigation only;
+  // checkpoint correctness/mastery is deliberately not inferred from client input.
+  router.get("/lessons/:id/versions/:versionId/progress", requireAuth, async (req: AuthedRequest, res, next) => {
+    try {
+      const account = await db.user.findUnique({ where: { id: req.user!.id }, select: { id: true, role: true, collegeCode: true, collegeName: true, branchCode: true, branchName: true } });
+      if (account?.role !== "STUDENT") return res.status(403).json({ error: "Lesson progress is available to student accounts." });
+      const { id: lessonId, versionId } = req.params;
+      if (!lessonId || !Identifier.test(lessonId) || !versionId || !Identifier.test(versionId)) return res.status(400).json({ error: "Lesson or version ID is invalid." });
+      const lesson = await getActiveLessonVersion(db, lessonId, versionId);
+      if (!lesson || !isContentAudienceVisible(lesson as ContentAudience, account)) return res.status(404).json({ error: "Published lesson version was not found." });
+      const progress = await db.animatedLessonProgress.findUnique({
+        where: { userId_lessonVersionId: { userId: account.id, lessonVersionId: versionId } },
+        select: { currentSceneIndex: true, furthestSceneIndex: true, startedAt: true, lastViewedAt: true, completedAt: true },
+      });
+      return res.json({ progress });
+    } catch (error) { return next(error); }
+  });
+
+  router.post("/lessons/:id/versions/:versionId/progress", requireAuth, async (req: AuthedRequest, res, next) => {
+    try {
+      const account = await db.user.findUnique({ where: { id: req.user!.id }, select: { id: true, role: true, collegeCode: true, collegeName: true, branchCode: true, branchName: true } });
+      if (account?.role !== "STUDENT") return res.status(403).json({ error: "Lesson progress is available to student accounts." });
+      const { id: lessonId, versionId } = req.params;
+      if (!lessonId || !Identifier.test(lessonId) || !versionId || !Identifier.test(versionId)) return res.status(400).json({ error: "Lesson or version ID is invalid." });
+      const sceneIndex = req.body?.sceneIndex;
+      if (!Number.isInteger(sceneIndex) || sceneIndex < 0 || sceneIndex > 499) return res.status(400).json({ error: "Scene index must be an integer from 0 to 499." });
+      const lesson = await getActiveLessonVersion(db, lessonId, versionId);
+      if (!lesson || !isContentAudienceVisible(lesson as ContentAudience, account)) return res.status(404).json({ error: "Published lesson version was not found." });
+      const sceneCount = await db.lessonVersionAsset.count({ where: { lessonVersionId: versionId, role: "SCENE" } });
+      if (sceneCount < 1 || sceneIndex >= sceneCount) return res.status(400).json({ error: "Scene index is outside the published lesson." });
+      const now = new Date();
+      const progress = await db.$transaction(async (tx) => {
+        const existing = await tx.animatedLessonProgress.findUnique({
+          where: { userId_lessonVersionId: { userId: account.id, lessonVersionId: versionId } },
+          select: { id: true, furthestSceneIndex: true, completedAt: true },
+        });
+        if (!existing) {
+          return tx.animatedLessonProgress.create({
+            data: { userId: account.id, lessonVersionId: versionId, currentSceneIndex: sceneIndex, furthestSceneIndex: sceneIndex, lastViewedAt: now, completedAt: sceneIndex === sceneCount - 1 ? now : null },
+            select: { currentSceneIndex: true, furthestSceneIndex: true, startedAt: true, lastViewedAt: true, completedAt: true },
+          });
+        }
+        return tx.animatedLessonProgress.update({
+          where: { id: existing.id },
+          data: {
+            currentSceneIndex: sceneIndex,
+            furthestSceneIndex: Math.max(existing.furthestSceneIndex, sceneIndex),
+            lastViewedAt: now,
+            completedAt: existing.completedAt ?? (sceneIndex === sceneCount - 1 ? now : null),
+          },
+          select: { currentSceneIndex: true, furthestSceneIndex: true, startedAt: true, lastViewedAt: true, completedAt: true },
+        });
+      });
+      return res.json({ progress });
+    } catch (error) { return next(error); }
+  });
+
   router.get("/lessons/:id/versions/:versionId/package", requireAuth, async (req: AuthedRequest, res, next) => {
     try {
       const account = await db.user.findUnique({ where: { id: req.user!.id }, select: { id: true, role: true, collegeCode: true, collegeName: true, branchCode: true, branchName: true } });

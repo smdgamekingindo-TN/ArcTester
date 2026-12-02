@@ -452,7 +452,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
                     setTraceStateInputs((current) => { const next = [...current]; next[index] = value; return next; });
                     setInteractionFeedback(null);
                   }} placeholder={`Initial: ${scene.interaction!.traceControl!.initialState[index]}`} placeholderTextColor={palette.muted} style={{ minHeight: 48, borderWidth: 1, borderColor: palette.border, borderRadius: radius.md, paddingHorizontal: spacing["3"], color: palette.text, backgroundColor: palette.surface, fontSize: typeScale.size.md }} />
-                  <Text style={[styles.progressLabel, { color: palette.muted }]}>Initial value: {scene.interaction.traceControl.initialState[index]}</Text>
+                  <Text style={[styles.progressLabel, { color: palette.muted }]}>Initial value: {scene.interaction!.traceControl!.initialState[index]}</Text>
                 </View>)}
               </View> : scene.interaction.type === "matching" && scene.interaction.matchingPrompts ? scene.interaction.matchingPrompts.map((prompt, promptIndex) => {
                 const selections = interactionSelection.length === scene.interaction!.matchingPrompts!.length ? interactionSelection : Array(scene.interaction!.matchingPrompts!.length).fill(-1);

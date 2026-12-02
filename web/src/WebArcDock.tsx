@@ -50,9 +50,10 @@ type Props = {
   activePage: StudentPage;
   setActivePage: Dispatch<SetStateAction<StudentPage>>;
   unreadNotificationCount: number;
+  reduceMotion: boolean;
 };
 
-export default function WebArcDock({ activePage, setActivePage, unreadNotificationCount }: Props) {
+export default function WebArcDock({ activePage, setActivePage, unreadNotificationCount, reduceMotion }: Props) {
   const [open, setOpen] = useState(false);
   const [submenu, setSubmenu] = useState<DockGroup | null>(null);
 
@@ -87,7 +88,7 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
   }
 
   return (
-    <div className={"web-arc-dock" + (open ? " is-open" : "")}>
+    <div className={"web-arc-dock" + (open ? " is-open" : "") + (reduceMotion ? " reduce-motion" : "")}>
       {open ? <button className="web-arc-dock__scrim" type="button" aria-label="Close ArcDock menu" onClick={close} /> : null}
       <div className="web-arc-dock__stage" aria-label="ArcDock navigation">
         <div className="web-arc-dock__dome" aria-hidden="true" />
@@ -112,7 +113,7 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
                 ))}
               </div>
             ) : null}
-            <p className="web-arc-dock__hint">{submenu ? GROUPS.find(group => group.id === submenu)?.label.toUpperCase() + " · SELECT A DESTINATION" : "STUDENT NAVIGATION"}</p>
+            <p className="web-arc-dock__hint">{submenu ? (GROUPS.find(group => group.id === submenu)?.label ?? "Navigation").toUpperCase() + " · SELECT A DESTINATION" : "STUDENT NAVIGATION"}</p>
           </>
         ) : null}
         <button type="button" className="web-arc-dock__toggle" onClick={toggleDock} aria-label={open ? "Close ArcDock" : "Open ArcDock"} aria-expanded={open}>

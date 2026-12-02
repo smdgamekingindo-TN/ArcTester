@@ -13,6 +13,7 @@ interface StudentNavigationProps {
   activePage: StudentPage;
   setActivePage: Dispatch<SetStateAction<StudentPage>>;
   unreadNotificationCount: number;
+  reduceMotion: boolean;
   theme: "light" | "dark";
   onToggleTheme: () => void;
   onOpenNotifications: () => void;
@@ -43,7 +44,7 @@ const GROUPS: { id: NavItem["group"]; label: string }[] = [
 ];
 
 export default function StudentNavigation({
-  activePage, setActivePage, unreadNotificationCount,
+  activePage, setActivePage, unreadNotificationCount, reduceMotion,
   theme, onToggleTheme, onOpenNotifications, email, busy, onSignOut,
 }: StudentNavigationProps) {
   const activeItem = NAV_ITEMS.find(({ page }) => page === activePage);
@@ -100,7 +101,7 @@ export default function StudentNavigation({
         </div>
       </header>
 
-      <WebArcDock activePage={activePage} setActivePage={setActivePage} unreadNotificationCount={unreadNotificationCount} />
+      <WebArcDock activePage={activePage} setActivePage={setActivePage} unreadNotificationCount={unreadNotificationCount} reduceMotion={reduceMotion} />
     </>
   );
 }

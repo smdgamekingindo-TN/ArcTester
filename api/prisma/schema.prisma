@@ -836,6 +836,7 @@ model LessonVersion {
   assets               LessonVersionAsset[]
   activeFor            LessonDraft? @relation("ActiveLessonVersion")
   studentProgress      AnimatedLessonProgress[]
+  checkpointKeys       LessonCheckpointKey[]
 
   @@unique([lessonDraftId, version])
   @@index([lessonDraftId, status, version])
@@ -858,6 +859,20 @@ model AnimatedLessonProgress {
   @@unique([userId, lessonVersionId])
   @@index([userId, lastViewedAt])
   @@index([lessonVersionId, completedAt])
+}
+
+
+/// Private answer material for a published checkpoint. Never expose this model
+/// through student package or catalog responses.
+model LessonCheckpointKey {
+  id               String   @id @default(cuid())
+  lessonVersion    LessonVersion @relation(fields: [lessonVersionId], references: [id], onDelete: Cascade)
+  lessonVersionId  String
+  sceneId          String
+  answerKeyJson    String
+  createdAt        DateTime @default(now())
+  @@unique([lessonVersionId, sceneId])
+  @@index([lessonVersionId, createdAt])
 }
 
 model LessonVersionAsset {

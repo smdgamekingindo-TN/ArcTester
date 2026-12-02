@@ -519,7 +519,7 @@ describe("live Vite application", () => {
     });
 
     render(<App />);
-    fireEvent.click(await screen.findByRole("button", { name: "Question bank" }));
+    await navigateArcDock("Exams", "Question bank");
     fireEvent.click(await screen.findByRole("button", { name: /Maths/ }));
 
     expect(await screen.findByText("What is 2 + 2?")).toBeInTheDocument();

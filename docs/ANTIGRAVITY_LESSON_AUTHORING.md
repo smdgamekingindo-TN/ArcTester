@@ -40,6 +40,7 @@ The MCP service enforces administrator authorization, per-tool scopes, audit log
 5. Use `create_lesson_draft` to save the first version as DRAFT.
 6. Call `get_lesson_draft` before every edit. Pass its exact `updatedAt` value to every mutation. If a concurrency conflict occurs, fetch again and reconcile; never retry with a stale timestamp.
 7. Use `get_lesson_scene_templates` to inspect reusable patterns, then `apply_lesson_scene_template` to insert a customized scene. The tool defaults to inserting before the final checkpoint and validates the entire storyboard. Use scene-level tools for focused edits. Use `set_lesson_animation_track` to author x/y position, scale, rotation and opacity keyframes for a diagram item; use timeline actions to reveal, highlight or emphasize content. Keep all lesson content declarative; do not generate JavaScript, HTML, shell commands or executable expressions.
+7a. For a `trace` checkpoint, author a structured `traceControl` with ordered `variables`, matching `initialState` values, and matching `expectedState` values. Use 1–8 unique variable names; each state array must contain exactly one string value per variable. The player input controls are being rolled out separately, so retain the existing checkpoint answer fields until that player work lands.
 8. Run `validate_lesson_draft`, then `analyze_lesson_quality`. Fix warnings and repeat both checks.
 9. Request human review. AI-created material stays DRAFT; these tools do not approve or publish lessons.
 

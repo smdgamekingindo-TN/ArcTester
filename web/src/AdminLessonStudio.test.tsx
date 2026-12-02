@@ -380,6 +380,16 @@ describe("AdminLessonStudio", () => {
     expect(screen.getByRole("region", { name: "Scene 2 animation preview" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Narration waveform editor" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Scene 3 checkpoint interaction editor" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add checkpoint interaction" }));
+    const interactionType = screen.getByLabelText("Scene 3 interaction type");
+    fireEvent.change(interactionType, { target: { value: "matching" } });
+    expect(screen.getByLabelText("Scene 3 matching prompts")).toBeInTheDocument();
+    expect(screen.getByLabelText("Scene 3 interaction options")).toBeInTheDocument();
+    fireEvent.change(interactionType, { target: { value: "parameter_change" } });
+    expect(screen.getByLabelText("Scene 3 parameter target value")).toHaveValue(5);
+    fireEvent.change(interactionType, { target: { value: "trace" } });
+    expect(screen.getByLabelText("Scene 3 trace variables")).toHaveValue("x");
+    expect(screen.getByLabelText("Scene 3 trace expected state")).toHaveValue("1");
     const importCall = fetchMock.mock.calls.find(call => String(call[0]).includes("/admin/lesson-drafts/import"));
     const imported = JSON.parse(String((importCall?.[1] as RequestInit | undefined)?.body));
     expect(imported).toMatchObject({ title: "New lesson · edit me", subject: "Computer Science", topic: "New topic" });

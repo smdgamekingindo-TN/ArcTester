@@ -5,9 +5,10 @@ import { z } from "zod";
  * learning package, not a secure exam: high-stakes scoring must stay server-side.
  */
 export const LessonInteractionSchema = z.object({
-  type: z.enum(["single_choice", "multiple_choice", "true_false", "ordering", "predict_next_state", "trace", "parameter_change"]),
+  type: z.enum(["single_choice", "multiple_choice", "true_false", "ordering", "predict_next_state", "trace", "parameter_change", "matching"]),
   prompt: z.string().trim().min(5).max(500),
   options: z.array(z.string().trim().min(1).max(240)).min(2).max(8),
+  matchingPrompts: z.array(z.string().trim().min(1).max(240)).min(2).max(8).optional(),
   correctOptionIndices: z.array(z.number().int().min(0).max(7)).min(1).max(8),
   explanation: z.string().trim().min(10).max(1200),
   hint: z.string().trim().max(500).default(""),
@@ -28,6 +29,17 @@ export const LessonInteractionSchema = z.object({
   if (interaction.type === "true_false" && interaction.options.length !== 2) {
     ctx.addIssue({ code: "custom", message: "True/false interactions require exactly two options.", path: ["options"] });
   }
+  if (interaction.type === "matching") {
+    if (!interaction.matchingPrompts || interaction.matchingPrompts.length !== interaction.options.length ||
+      interaction.correctOptionIndices.length !== interaction.matchingPrompts.length) {
+      ctx.addIssue({ code: "custom", message: "Matching checkpoints require one right-side option and answer key for every prompt.", path: ["matchingPrompts"] });
+    }
+    if (new Set(interaction.correctOptionIndices).size !== interaction.correctOptionIndices.length) {
+      ctx.addIssue({ code: "custom", message: "Each matching option must be used exactly once.", path: ["correctOptionIndices"] });
+    }
+  } else if (interaction.matchingPrompts !== undefined) {
+    ctx.addIssue({ code: "custom", message: "Matching prompts are only valid for matching checkpoints.", path: ["matchingPrompts"] });
+  }
   if (interaction.type === "ordering" && interaction.correctOptionIndices.length !== interaction.options.length) {
     ctx.addIssue({ code: "custom", message: "Ordering interactions must define a complete correct order.", path: ["correctOptionIndices"] });
   }
@@ -42,10 +54,10 @@ export function evaluateLessonInteraction(
   selectedOptionIndices: number[],
   attemptNumber: number,
 ): LessonInteractionResult {
-  const selected = interaction.type === "ordering"
+  const selected = interaction.type === "ordering" || interaction.type === "matching"
     ? selectedOptionIndices
     : [...selectedOptionIndices].sort((a, b) => a - b);
-  const expected = interaction.type === "ordering"
+  const expected = interaction.type === "ordering" || interaction.type === "matching"
     ? interaction.correctOptionIndices
     : [...interaction.correctOptionIndices].sort((a, b) => a - b);
   const correct = selected.length === expected.length && selected.every((value, index) => value === expected[index]);

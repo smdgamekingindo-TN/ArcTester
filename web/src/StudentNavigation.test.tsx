@@ -27,6 +27,15 @@ describe("StudentNavigation", () => {
     }
   });
 
+  it("keeps Study materials available separately from unfinished learning-game features", () => {
+    const setActivePage = vi.fn();
+    render(<StudentNavigation {...props} setActivePage={setActivePage} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dashboard" }));
+    fireEvent.click(screen.getByRole("button", { name: "Study materials" }));
+    expect(setActivePage).toHaveBeenCalledWith("materials");
+  });
+
   it("opens the curved Exams ring and navigates to Practice", () => {
     const setActivePage = vi.fn();
     render(<StudentNavigation {...props} setActivePage={setActivePage} />);
@@ -43,6 +52,8 @@ describe("StudentNavigation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
     expect(screen.queryByRole("button", { name: "Learning" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Lessons" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Study materials" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Coming soon" })).toBeInTheDocument();
   });
 
   it("opens a destination by holding a section and dragging to an option", () => {

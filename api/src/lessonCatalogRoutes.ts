@@ -206,7 +206,6 @@ export function lessonCatalogRouter(db: PrismaClient): Router {
         select: { correct: true, attemptNumber: true },
       });
       if (existingRequest) {
-        const total = await db.lessonCheckpointAttempt.count({ where: { userId: account.id, lessonVersionId: versionId, sceneId } });
         return res.json({ correct: existingRequest.correct, attemptNumber: existingRequest.attemptNumber, attemptsRemaining: 0, canRetry: false, replayed: true });
       }
       if (!(await getDriveConnection(db))) return res.status(503).json({ error: "Versioned lesson package delivery is not connected to Google Drive." });

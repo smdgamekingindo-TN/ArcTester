@@ -6,6 +6,7 @@ import { diagnoseSceneTimeline } from "./lessonTimelineDiagnostics";
 import type { MorphShape, TimelineAction } from "./lessonAnimation";
 import LessonAnimationPreview from "./LessonAnimationPreview";
 import LessonAudioWaveform from "./LessonAudioWaveform";
+import "./LessonStudioOverview.css";
 import { addLessonScene, duplicateLessonScene, moveLessonScene, removeLessonScene } from "./lessonSceneEditor";
 
 const API = (import.meta.env.VITE_API_URL || "https://arctester.onrender.com").replace(/\/+$/, "");

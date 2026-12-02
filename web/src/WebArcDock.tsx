@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type PointerEvent as ReactPointerEvent, type SetStateAction } from "react";
 import type { StudentPage } from "./StudentNavigation";
 import "./WebArcDock.css";
 
@@ -103,7 +103,7 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
     };
   }, [setActivePage]);
 
-  function beginDrag(group: GroupId, event: React.PointerEvent<SVGGElement>) {
+  function beginDrag(group: GroupId, event: ReactPointerEvent<SVGGElement>) {
     if (event.button !== 0) return;
     event.preventDefault();
     suppressClickRef.current = true;

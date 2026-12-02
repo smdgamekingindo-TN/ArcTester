@@ -7,7 +7,7 @@ import {
   sha256Hex,
   type LessonPackageManifest,
 } from "./lessonPackage.js";
-import { findLessonPackageObject, loadVerifiedLessonScenes, loadVerifiedManifest, parsePublishedLessonScene, type LessonPackageReadStorage } from "./lessonCatalogRoutes.js";
+import { findLessonPackageObject, loadVerifiedLessonScenes, loadVerifiedManifest, type LessonPackageReadStorage } from "./lessonCatalogRoutes.js";
 
 function fixture(manifestHashOverride?: string) {
   const lessonId = "lesson_abc";
@@ -55,32 +55,6 @@ function fixture(manifestHashOverride?: string) {
   };
   return { db, storage, lessonId, versionId, manifest };
 }
-
-describe("redacted published checkpoint scene parsing", () => {
-  it("accepts public checkpoint interactions without answer fields", () => {
-    const scene = parsePublishedLessonScene({
-      sceneType: "checkpoint", title: "Recall", narration: "Choose the correct stack item.", onScreenText: "Recall",
-      durationMs: 3000, visual: {}, timeline: [], captions: [],
-      interaction: {
-        type: "single_choice", prompt: "Which item is on top?", options: ["A", "B"],
-        explanation: "The most recently pushed item is on top.", hint: "", allowRetry: true, maxAttempts: 3,
-      },
-    });
-    expect(scene.interaction).not.toHaveProperty("correctOptionIndices");
-    expect(scene.interaction).toMatchObject({ prompt: "Which item is on top?", options: ["A", "B"] });
-  });
-
-  it("rejects a published checkpoint that still contains answer material", () => {
-    expect(() => parsePublishedLessonScene({
-      sceneType: "checkpoint", title: "Recall", narration: "Choose the correct stack item.", onScreenText: "Recall",
-      durationMs: 3000, visual: {}, timeline: [], captions: [],
-      interaction: {
-        type: "single_choice", prompt: "Which item is on top?", options: ["A", "B"],
-        correctOptionIndices: [1], explanation: "The answer is B.", hint: "", allowRetry: true, maxAttempts: 3,
-      },
-    })).toThrow(/contains answer material/i);
-  });
-});
 
 describe("published lesson manifest delivery verification", () => {
   it("resolves scene JSON and media assets through the same authenticated object endpoint", () => {

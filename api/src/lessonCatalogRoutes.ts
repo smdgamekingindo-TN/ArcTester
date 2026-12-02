@@ -81,6 +81,49 @@ export async function loadVerifiedManifest(
   return { version, manifest, bytes: object.bytes };
 }
 
+export function parsePublishedLessonScene(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return LessonSceneSchema.parse(value);
+  const source = value as Record<string, unknown>;
+  const interaction = source.interaction;
+  if (!interaction || typeof interaction !== "object" || Array.isArray(interaction)) {
+    return LessonSceneSchema.parse(value);
+  }
+  const publicInteraction = interaction as Record<string, unknown>;
+  // Published scenes intentionally omit answer material. Validate their public
+  // shape with temporary, non-persisted placeholders, then return the original
+  // redacted interaction unchanged.
+  if ("correctOptionIndices" in publicInteraction) {
+    throw new Error("Published lesson checkpoint contains answer material.");
+  }
+  const options = Array.isArray(publicInteraction.options) ? publicInteraction.options : [];
+  const type = publicInteraction.type;
+  const matchingPrompts = Array.isArray(publicInteraction.matchingPrompts) ? publicInteraction.matchingPrompts : [];
+  const placeholderAnswers = type === "ordering"
+    ? options.map((_, index) => index)
+    : type === "matching"
+      ? matchingPrompts.map((_, index) => index)
+      : [0];
+  const parameterControl = publicInteraction.parameterControl && typeof publicInteraction.parameterControl === "object"
+    ? publicInteraction.parameterControl as Record<string, unknown>
+    : undefined;
+  const traceControl = publicInteraction.traceControl && typeof publicInteraction.traceControl === "object"
+    ? publicInteraction.traceControl as Record<string, unknown>
+    : undefined;
+  const parameterTarget = parameterControl
+    ? (Number(parameterControl.initialValue) + Number(parameterControl.step) <= Number(parameterControl.max)
+        ? Number(parameterControl.initialValue) + Number(parameterControl.step)
+        : Number(parameterControl.initialValue) - Number(parameterControl.step))
+    : undefined;
+  const validationInteraction = {
+    ...publicInteraction,
+    correctOptionIndices: placeholderAnswers,
+    ...(parameterControl ? { parameterControl: { ...parameterControl, targetValue: parameterTarget } } : {}),
+    ...(traceControl ? { traceControl: { ...traceControl, expectedState: traceControl.initialState } } : {}),
+  };
+  const parsed = LessonSceneSchema.parse({ ...source, interaction: validationInteraction });
+  return { ...parsed, interaction: publicInteraction } as unknown as ReturnType<typeof LessonSceneSchema.parse>;
+}
+
 export async function loadVerifiedLessonScenes(
   db: PrismaClient,
   lessonId: string,
@@ -103,7 +146,7 @@ export async function loadVerifiedLessonScenes(
     if (object.bytes.byteLength !== descriptor.sizeBytes || sha256Hex(object.bytes) !== descriptor.sha256) {
       throw new Error("Published lesson scene failed its integrity check.");
     }
-    const scene = LessonSceneSchema.parse(JSON.parse(new TextDecoder().decode(object.bytes)) as unknown);
+    const scene = parsePublishedLessonScene(JSON.parse(new TextDecoder().decode(object.bytes)) as unknown);
     if (scene.durationMs !== descriptor.durationMs) throw new Error("Published lesson scene duration does not match its manifest.");
     return { sceneId: descriptor.sceneId, position: descriptor.position, scene };
   }));

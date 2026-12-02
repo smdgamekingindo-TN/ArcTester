@@ -26,3 +26,4 @@
 @keyframes web-arc-dock-pop{from{opacity:0;transform:translate(-50%,8px) scale(.97)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
 @media(max-width:520px){.web-arc-dock__stage{height:74px}.web-arc-dock__main{height:145px}.web-arc-dock__group--exams{left:24%;bottom:58px}.web-arc-dock__group--learn{left:52%;bottom:58px}.web-arc-dock__item{width:62px;height:62px}.web-arc-dock__submenu{bottom:145px;grid-template-columns:repeat(3,minmax(68px,1fr));width:min(94vw,360px)}}
 @media(prefers-reduced-motion:reduce){.web-arc-dock *{animation:none!important;transition:none!important}}
+.web-arc-dock.reduce-motion *{animation:none!important;transition:none!important}

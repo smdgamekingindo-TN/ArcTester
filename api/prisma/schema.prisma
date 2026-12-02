@@ -118,6 +118,7 @@ model User {
   examSessions      ExamSession[]
   examSessionEvents ExamSessionEvent[] @relation("ExamSessionEventActor")
   lessonProgress UserLessonProgress[]
+  animatedLessonProgress AnimatedLessonProgress[]
   unitTestProgress UserUnitTestProgress[]
   pathAnswers PathAnswer[]
   gamification UserGamification?
@@ -834,9 +835,29 @@ model LessonVersion {
   publishedAt          DateTime?
   assets               LessonVersionAsset[]
   activeFor            LessonDraft? @relation("ActiveLessonVersion")
+  studentProgress      AnimatedLessonProgress[]
 
   @@unique([lessonDraftId, version])
   @@index([lessonDraftId, status, version])
+}
+
+
+/// Student progress is scoped to an immutable animated lesson version. Publishing a
+/// new version creates a separate progress record and never rewrites prior history.
+model AnimatedLessonProgress {
+  id                 String   @id @default(cuid())
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId             Int
+  lessonVersion      LessonVersion @relation(fields: [lessonVersionId], references: [id], onDelete: Cascade)
+  lessonVersionId    String
+  currentSceneIndex  Int      @default(0)
+  furthestSceneIndex Int      @default(0)
+  startedAt          DateTime @default(now())
+  lastViewedAt       DateTime @default(now())
+  completedAt        DateTime?
+  @@unique([userId, lessonVersionId])
+  @@index([userId, lastViewedAt])
+  @@index([lessonVersionId, completedAt])
 }
 
 model LessonVersionAsset {

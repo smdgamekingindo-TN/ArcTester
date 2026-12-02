@@ -84,6 +84,47 @@ export const LessonInteractionSchema = z.object({
 });
 
 export type LessonInteraction = z.infer<typeof LessonInteractionSchema>;
+
+export type LessonCheckpointAnswerKey = {
+  correctOptionIndices: number[];
+  parameterTargetValue?: number;
+  traceExpectedState?: string[];
+};
+
+/**
+ * Separate student-visible checkpoint presentation from grading secrets.
+ * Callers must persist answerKeyJson in LessonCheckpointKey and publish only
+ * publicInteraction. Never serialize the answer key into a student package.
+ */
+export function splitLessonInteraction(interaction: LessonInteraction): {
+  publicInteraction: Omit<LessonInteraction, "correctOptionIndices"> & {
+    correctOptionIndices?: never;
+    parameterControl?: Omit<NonNullable<LessonInteraction["parameterControl"]>, "targetValue">;
+    traceControl?: Omit<NonNullable<LessonInteraction["traceControl"]>, "expectedState">;
+  };
+  answerKey: LessonCheckpointAnswerKey;
+} {
+  const { correctOptionIndices, parameterControl, traceControl, ...publicFields } = interaction;
+  const { targetValue, ...publicParameterControl } = parameterControl ?? { targetValue: undefined };
+  const { expectedState, ...publicTraceControl } = traceControl ?? { expectedState: undefined };
+  return {
+    publicInteraction: {
+      ...publicFields,
+      ...(parameterControl ? { parameterControl: publicParameterControl } : {}),
+      ...(traceControl ? { traceControl: publicTraceControl } : {}),
+    } as Omit<LessonInteraction, "correctOptionIndices"> & {
+      correctOptionIndices?: never;
+      parameterControl?: Omit<NonNullable<LessonInteraction["parameterControl"]>, "targetValue">;
+      traceControl?: Omit<NonNullable<LessonInteraction["traceControl"]>, "expectedState">;
+    },
+    answerKey: {
+      correctOptionIndices: [...correctOptionIndices],
+      ...(targetValue !== undefined ? { parameterTargetValue: targetValue } : {}),
+      ...(expectedState !== undefined ? { traceExpectedState: [...expectedState] } : {}),
+    },
+  };
+}
+
 export type LessonInteractionResult = { correct: boolean; canRetry: boolean; attemptsRemaining: number };
 
 /** Grade a numeric parameter submission against a bounded, authored target. */

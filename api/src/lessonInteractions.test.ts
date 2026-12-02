@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateLessonInteraction, evaluateParameterChange, evaluateTraceState, LessonInteractionSchema } from "./lessonInteractions.js";
+import { evaluateLessonInteraction, evaluateParameterChange, evaluateTraceState, LessonInteractionSchema, splitLessonInteraction } from "./lessonInteractions.js";
 
 const base = {
   type: "single_choice" as const,
@@ -94,5 +94,37 @@ describe("declarative lesson interactions", () => {
   it("supports a no-retry checkpoint policy", () => {
     const noRetry = LessonInteractionSchema.parse({ ...base, allowRetry: false, maxAttempts: 1 });
     expect(evaluateLessonInteraction(noRetry, [0], 1).canRetry).toBe(false);
+  });
+});
+
+describe("checkpoint answer-key separation", () => {
+  it("removes choice and trace answers from student-visible interaction data", () => {
+    const interaction = LessonInteractionSchema.parse({
+      type: "trace",
+      prompt: "What is the final stack state?",
+      options: ["A", "B"],
+      correctOptionIndices: [1],
+      traceControl: { variables: ["top"], initialState: ["A"], expectedState: ["B"] },
+      explanation: "The top pointer advances to the next item.",
+    });
+    const split = splitLessonInteraction(interaction);
+    expect(split.publicInteraction).not.toHaveProperty("correctOptionIndices");
+    expect(split.publicInteraction.traceControl).not.toHaveProperty("expectedState");
+    expect(split.answerKey).toEqual({ correctOptionIndices: [1], traceExpectedState: ["B"] });
+  });
+
+  it("keeps numeric target values private while retaining public input bounds", () => {
+    const interaction = LessonInteractionSchema.parse({
+      type: "parameter_change",
+      prompt: "Set the capacity to the required value.",
+      options: ["Continue", "Retry"],
+      correctOptionIndices: [0],
+      parameterControl: { name: "capacity", min: 1, max: 20, step: 1, initialValue: 4, targetValue: 8, tolerance: 0, unit: "items" },
+      explanation: "The configured capacity must match the required target.",
+    });
+    const split = splitLessonInteraction(interaction);
+    expect(split.publicInteraction.parameterControl).toMatchObject({ min: 1, max: 20, initialValue: 4 });
+    expect(split.publicInteraction.parameterControl).not.toHaveProperty("targetValue");
+    expect(split.answerKey).toEqual({ correctOptionIndices: [0], parameterTargetValue: 8 });
   });
 });

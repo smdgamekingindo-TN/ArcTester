@@ -114,7 +114,7 @@ describe("admin immutable lesson version publishing", () => {
       sceneId: "scene_3",
       answerKeyJson: JSON.stringify({ correctOptionIndices: [1] }),
     }]);
-    const sceneEntry = [...store.objects.entries()].find(([key]) => key.includes("/scene_3/"));
+    const sceneEntry = [...store.objects.entries()].find(([, item]) => item.contentType === "application/json" && JSON.parse(new TextDecoder().decode(item.bytes)).title === "Recall");
     expect(sceneEntry).toBeTruthy();
     const publishedScene = JSON.parse(new TextDecoder().decode(sceneEntry![1].bytes));
     expect(publishedScene.interaction).not.toHaveProperty("correctOptionIndices");

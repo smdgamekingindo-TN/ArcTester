@@ -149,7 +149,7 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
         {open ? <p className="web-arc-dock__hint">{submenu ? GROUPS.find(group => group.id === submenu)!.label.toUpperCase() + " · SELECT A DESTINATION" : "MAIN MENU · SELECT A SECTION"}</p> : null}
         <button type="button" className="web-arc-dock__toggle" onClick={() => {
           if (open) close();
-          else { setOpen(true); setSubmenu(activeGroup); }
+          else { setOpen(true); setSubmenu(null); }
         }} aria-label={open ? "Close ArcDock" : "Open ArcDock"} aria-expanded={open}>
           {open ? <span className="web-arc-dock__close-label">CLOSE ×</span> : <span aria-hidden="true">⌃</span>}
         </button>

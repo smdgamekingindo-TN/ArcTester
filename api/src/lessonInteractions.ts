@@ -133,7 +133,7 @@ export const LessonCheckpointAnswerKeySchema = z.object({
 
 /** Rebuild the grading interaction using only the private database answer key. */
 export function restoreLessonInteraction(publicValue: unknown, answerKeyValue: unknown): LessonInteraction {
-  const publicInteraction = z.record(z.unknown()).parse(publicValue);
+  const publicInteraction = z.record(z.string(), z.unknown()).parse(publicValue);
   const answerKey = LessonCheckpointAnswerKeySchema.parse(answerKeyValue);
   const safeFields = { ...publicInteraction };
   delete safeFields.correctOptionIndices;

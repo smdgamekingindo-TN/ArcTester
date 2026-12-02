@@ -127,6 +127,41 @@ export default function AdminLessonStudio() {
     return () => { active = false; };
   }, []);
 
+  async function createStarterDraft() {
+    setError(""); setNotice(""); setBusy(true);
+    const starterPackage = {
+      title: "New lesson · edit me",
+      subject: "Computer Science",
+      topic: "New topic",
+      fileName: "arctester-starter-lesson.json",
+      script: {
+        title: "New lesson · edit me",
+        learningObjectives: ["Explain the core concept", "Work through a simple example"],
+        sections: [
+          { heading: "Core idea", explanation: "Replace this text with a clear explanation of the concept.", example: "Add a practical example that makes the idea concrete.", teacherCue: "" },
+          { heading: "Worked example", explanation: "Break the example into small, understandable steps.", example: "Show the expected result and why it is correct.", teacherCue: "" },
+        ],
+        keyTakeaways: ["Summarise the first important idea", "Summarise the second important idea"],
+        groundingNotes: [],
+      },
+      storyboard: { scenes: [
+        { sceneType: "title_card", title: "Introduce the concept", narration: "Introduce the topic and explain what the learner will understand.", onScreenText: "Your lesson title", durationMs: 3000, visual: {} },
+        { sceneType: "step_sequence", title: "Explain with steps", narration: "Walk through the idea one step at a time.", onScreenText: "Step-by-step example", durationMs: 6000, visual: { steps: ["First step", "Second step"] } },
+        { sceneType: "checkpoint", title: "Knowledge check", narration: "Answer this question to check your understanding.", onScreenText: "Quick check", durationMs: 5000, visual: {}, interaction: { type: "single_choice", prompt: "Which statement best describes the concept you just learned?", options: ["The first key idea", "An unrelated idea"], correctOptionIndices: [0], explanation: "Replace this explanation with the reason the first option is correct.", hint: "Review the core idea from the previous scene.", allowRetry: true, maxAttempts: 3 } },
+      ] },
+    };
+    try {
+      const result = await request<{draft:DraftRecord}>("/admin/lesson-drafts/import", { method: "POST", body: JSON.stringify(starterPackage) });
+      await refreshDrafts();
+      await openDraft(result.draft.id);
+      setNotice("Starter lesson created. Replace the sample content, build the scenes visually, then save and publish when reviewed.");
+    } catch (e) {
+      setError((e as Error).message || "Could not create a starter lesson.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function importLessonPackage(file: File) {
     setError(""); setNotice("");
     if (file.size > MAX_IMPORT_FILE_BYTES) {
@@ -451,17 +486,23 @@ export default function AdminLessonStudio() {
   }
 
   return <div className="stack admin-lesson-studio">
-    <div className="admin-page-title"><div><p className="eyebrow">LESSON CONTENT WORKSHOP</p><h1>Lesson Studio</h1><p>Author and review JSON lessons with deterministic client-side animation timelines before publishing.</p></div><div className="row wrap"><button className="button button-secondary" type="button" aria-expanded={showAssetBrowser} aria-controls="lesson-asset-browser-panel" onClick={() => setShowAssetBrowser(value => !value)}>{showAssetBrowser ? "Hide asset library" : "Browse published assets"}</button><button className="ghost" disabled={busy} onClick={() => void refreshDrafts().catch(e => setError((e as Error).message))}>Refresh drafts</button></div></div>
+    <div className="admin-page-title"><div><p className="eyebrow">LESSON CONTENT WORKSHOP</p><h1>Lesson Studio</h1><p>Build visual lessons with animated scenes, timed captions, narration, checkpoints, and versioned publishing.</p></div><div className="row wrap"><button className="button button-secondary" type="button" aria-expanded={showAssetBrowser} aria-controls="lesson-asset-browser-panel" onClick={() => setShowAssetBrowser(value => !value)}>{showAssetBrowser ? "Hide asset library" : "Browse published assets"}</button><button className="ghost" disabled={busy} onClick={() => void refreshDrafts().catch(e => setError((e as Error).message))}>Refresh drafts</button></div></div>
     {error && <div className="admin-alert error" role="alert">{error}</div>}
     {notice && <div className="admin-alert success" role="status">{notice}</div>}
     {showAssetBrowser && <div id="lesson-asset-browser-panel"><AdminLessonAssetBrowser /></div>}
+    <section className="lesson-studio-feature-grid" aria-label="Lesson Studio capabilities">
+      <article className="lesson-studio-feature"><span>01 · AUTHOR</span><h3>Visual scene builder</h3><p>Add, duplicate, reorder, and edit scenes with a live preview. Keep the final checkpoint in place.</p></article>
+      <article className="lesson-studio-feature"><span>02 · ANIMATE</span><h3>Timeline & motion</h3><p>Preview keyframes, item motion, shape morphs, diagram connections, step reveals, and camera pan/zoom.</p></article>
+      <article className="lesson-studio-feature"><span>03 · NARRATE</span><h3>Audio & captions</h3><p>Upload per-scene narration, inspect the waveform, and place timed captions against the scene clock.</p></article>
+      <article className="lesson-studio-feature"><span>04 · PUBLISH</span><h3>Checkpoints & assets</h3><p>Configure learning interactions, review reusable published assets, and publish immutable lesson versions.</p></article>
+    </section>
     <div className="admin-two-col lesson-studio-layout">
       <section className="admin-panel">
         <div className="admin-panel-head"><div><p className="eyebrow">STEP 1 · IMPORT</p><h2>Prepared lesson package</h2></div></div>
-        <p className="muted">Import a prepared JSON package or edit its scenes and animation cues here. The student client renders the published JSON dynamically; lessons are not prerecorded videos.</p>
+        <p className="muted">Start with a ready-to-edit lesson or import a prepared package. Then build scenes, preview motion, add checkpoints and narration, and publish a verified version. Lessons are rendered dynamically—not prerecorded videos.</p>
         <label>Import finished lesson package (.json)<input ref={importFileRef} aria-label="Import finished lesson package" type="file" accept=".json,application/json" disabled={busy} onChange={e => { const file = e.target.files?.[0]; if (file) void importLessonPackage(file); }}/></label>
         <p className="muted">The package is saved as an unpublished draft. Review the script and storyboard, then publish it explicitly. Max 256 KB.</p>
-        <p className="muted">Format: docs/STATIC_LESSON_IMPORT_FORMAT.md · Generator: api/scripts/generate_static_lesson.py</p>
+        <div className="row wrap"><button type="button" className="primary" disabled={busy} onClick={() => void createStarterDraft()}>Create starter lesson</button><small className="muted">No JSON file needed · opens the visual editor</small></div><p className="muted">Advanced import format: docs/STATIC_LESSON_IMPORT_FORMAT.md</p>
       </section>
       <section className="admin-panel">
         <div className="admin-panel-head"><div><p className="eyebrow">DRAFT LIBRARY</p><h2>Saved drafts ({drafts.length})</h2></div></div>

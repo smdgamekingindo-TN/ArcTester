@@ -47,7 +47,8 @@ describe("StudentNavigation", () => {
     render(<StudentNavigation {...props} setActivePage={setActivePage} />);
     fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
     fireEvent.click(screen.getByRole("button", { name: "Learn submenu" }));
-    fireEvent.click(screen.getByRole("button", { name: "Coming soon" }));
+    const learnDestinations = screen.getByRole("group", { name: "learn destinations" });
+    fireEvent.click(within(learnDestinations).getByRole("button", { name: "Coming soon" }));
     expect(setActivePage).toHaveBeenCalledWith("coming-soon");
   });
 

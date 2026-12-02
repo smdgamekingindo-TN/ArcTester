@@ -169,6 +169,14 @@ describe("static lesson content contracts", () => {
     expect(LessonSceneSchema.safeParse(checkpoint).success).toBe(true);
     expect(LessonSceneSchema.safeParse({ ...checkpoint, sceneType: "text_reveal" }).success).toBe(false);
     expect(LessonSceneSchema.safeParse({ ...checkpoint, interaction: { ...interaction, correctOptionIndices: [9] } }).success).toBe(false);
+    expect(LessonSceneSchema.safeParse({ ...checkpoint, interaction: {
+      ...interaction, type: "matching", matchingPrompts: ["Push", "Pop"],
+      options: ["Add item", "Remove top"], correctOptionIndices: [0, 1],
+    } }).success).toBe(true);
+    expect(LessonSceneSchema.safeParse({ ...checkpoint, interaction: {
+      ...interaction, type: "matching", matchingPrompts: ["Push", "Pop"],
+      options: ["Add item", "Remove top"], correctOptionIndices: [0, 0],
+    } }).success).toBe(false);
   });
   it("validates diagram shape morph actions and requires a supported target shape", () => {
     const scene = {

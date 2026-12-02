@@ -10,6 +10,8 @@ import {
 import { GoogleDriveObjectStorage, GoogleDriveStorageError, getDriveConnection } from "./googleDriveStorage.js";
 import { LessonSceneSchema } from "./lessonGeneration.js";
 import { isContentAudienceVisible, type ContentAudience } from "./contentAudience.js";
+import { z } from "zod";
+import { evaluateLessonInteraction, evaluateParameterChange, evaluateTraceState, restoreLessonInteraction } from "./lessonInteractions.js";
 
 const Identifier = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -179,6 +181,86 @@ export function lessonCatalogRouter(db: PrismaClient): Router {
       });
       return res.json({ progress });
     } catch (error) { return next(error); }
+  });
+
+  router.post("/lessons/:id/versions/:versionId/checkpoints/:sceneId/attempts", requireAuth, async (req: AuthedRequest, res, next) => {
+    try {
+      const account = await db.user.findUnique({ where: { id: req.user!.id }, select: { id: true, role: true, collegeCode: true, collegeName: true, branchCode: true, branchName: true } });
+      if (account?.role !== "STUDENT") return res.status(403).json({ error: "Checkpoint attempts are available to student accounts." });
+      const { id: lessonId, versionId, sceneId } = req.params;
+      if (!lessonId || !Identifier.test(lessonId) || !versionId || !Identifier.test(versionId) || !sceneId || !Identifier.test(sceneId)) {
+        return res.status(400).json({ error: "Lesson, version or scene ID is invalid." });
+      }
+      const bodySchema = z.object({
+        requestId: z.string().uuid(),
+        selectedOptionIndices: z.array(z.number().int().min(0).max(7)).max(8).optional(),
+        submittedValue: z.number().finite().optional(),
+        submittedState: z.array(z.string().max(120)).max(8).optional(),
+      }).strict();
+      const body = bodySchema.safeParse(req.body);
+      if (!body.success) return res.status(400).json({ error: "Checkpoint submission is invalid." });
+      const lesson = await getActiveLessonVersion(db, lessonId, versionId);
+      if (!lesson || !isContentAudienceVisible(lesson as ContentAudience, account)) return res.status(404).json({ error: "Published lesson version was not found." });
+      const existingRequest = await db.lessonCheckpointAttempt.findUnique({
+        where: { userId_lessonVersionId_sceneId_requestId: { userId: account.id, lessonVersionId: versionId, sceneId, requestId: body.data.requestId } },
+        select: { correct: true, attemptNumber: true },
+      });
+      if (existingRequest) {
+        return res.json({ correct: existingRequest.correct, attemptNumber: existingRequest.attemptNumber, attemptsRemaining: 0, canRetry: false, replayed: true });
+      }
+      if (!(await getDriveConnection(db))) return res.status(503).json({ error: "Versioned lesson package delivery is not connected to Google Drive." });
+      const loaded = await loadVerifiedLessonScenes(db, lessonId, versionId, new GoogleDriveObjectStorage(db));
+      const scene = loaded?.scenes.find((item) => item.sceneId === sceneId)?.scene;
+      if (!scene?.interaction) return res.status(404).json({ error: "Checkpoint was not found in the published lesson." });
+      const keyRecord = await db.lessonCheckpointKey.findUnique({
+        where: { lessonVersionId_sceneId: { lessonVersionId: versionId, sceneId } },
+        select: { answerKeyJson: true },
+      });
+      if (!keyRecord) return res.status(409).json({ error: "Checkpoint grading is not configured for this lesson version." });
+      const restored = restoreLessonInteraction(scene.interaction, JSON.parse(keyRecord.answerKeyJson) as unknown);
+      const attempts = await db.lessonCheckpointAttempt.findMany({
+        where: { userId: account.id, lessonVersionId: versionId, sceneId },
+        select: { attemptNumber: true, correct: true },
+        orderBy: { attemptNumber: "asc" },
+      });
+      if (attempts.some((attempt) => attempt.correct)) return res.status(409).json({ error: "This checkpoint has already been completed." });
+      const attemptNumber = attempts.length + 1;
+      if (attemptNumber > restored.maxAttempts || (!restored.allowRetry && attemptNumber > 1)) {
+        return res.status(429).json({ error: "No checkpoint attempts remain." });
+      }
+      let result;
+      if (restored.type === "parameter_change") {
+        if (body.data.submittedValue === undefined || body.data.selectedOptionIndices !== undefined || body.data.submittedState !== undefined) return res.status(400).json({ error: "A numeric parameter value is required." });
+        result = evaluateParameterChange(
+          restored as typeof restored & { type: "parameter_change"; parameterControl: NonNullable<typeof restored.parameterControl> },
+          body.data.submittedValue,
+          attemptNumber,
+        );
+      } else if (restored.type === "trace" && restored.traceControl) {
+        if (!body.data.submittedState || body.data.selectedOptionIndices !== undefined || body.data.submittedValue !== undefined) return res.status(400).json({ error: "A complete trace state is required." });
+        result = evaluateTraceState(
+          restored as typeof restored & { type: "trace"; traceControl: NonNullable<typeof restored.traceControl> },
+          body.data.submittedState,
+          attemptNumber,
+        );
+      } else {
+        if (!body.data.selectedOptionIndices || body.data.submittedValue !== undefined || body.data.submittedState !== undefined) return res.status(400).json({ error: "Selected answer options are required." });
+        if (body.data.selectedOptionIndices.some((index) => index >= restored.options.length)) return res.status(400).json({ error: "A selected option is outside the checkpoint." });
+        result = evaluateLessonInteraction(restored, body.data.selectedOptionIndices, attemptNumber);
+      }
+      try {
+        await db.lessonCheckpointAttempt.create({
+          data: { userId: account.id, lessonVersionId: versionId, sceneId, requestId: body.data.requestId, attemptNumber, correct: result.correct },
+        });
+      } catch (error) {
+        if (error && typeof error === "object" && "code" in error && error.code === "P2002") return res.status(409).json({ error: "A checkpoint attempt was submitted concurrently. Refresh the checkpoint and try again." });
+        throw error;
+      }
+      return res.json({ ...result, attemptNumber, replayed: false, ...(result.correct ? { explanation: restored.explanation } : {}) });
+    } catch (error) {
+      if (error instanceof GoogleDriveStorageError) return res.status(error.statusCode === 404 ? 502 : 503).json({ error: "Published lesson checkpoint is temporarily unavailable." });
+      return next(error);
+    }
   });
 
   router.get("/lessons/:id/versions/:versionId/package", requireAuth, async (req: AuthedRequest, res, next) => {

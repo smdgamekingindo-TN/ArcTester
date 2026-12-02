@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateLessonInteraction, evaluateParameterChange, evaluateTraceState, LessonInteractionSchema, splitLessonInteraction } from "./lessonInteractions.js";
+import { evaluateLessonInteraction, evaluateParameterChange, evaluateTraceState, LessonInteractionSchema, restoreLessonInteraction, splitLessonInteraction } from "./lessonInteractions.js";
 
 const base = {
   type: "single_choice" as const,
@@ -126,5 +126,54 @@ describe("checkpoint answer-key separation", () => {
     expect(split.publicInteraction.parameterControl).toMatchObject({ min: 1, max: 20, initialValue: 4 });
     expect(split.publicInteraction.parameterControl).not.toHaveProperty("targetValue");
     expect(split.answerKey).toEqual({ correctOptionIndices: [0], parameterTargetValue: 8 });
+  });
+});
+
+describe("private checkpoint grading key restoration", () => {
+  it("uses the private database key instead of legacy package answer fields", () => {
+    const publicInteraction = {
+      type: "single_choice",
+      prompt: "Which item is at the top?",
+      options: ["A", "B"],
+      correctOptionIndices: [0],
+      explanation: "The most recently pushed item is at the top.",
+      hint: "",
+      allowRetry: true,
+      maxAttempts: 2,
+    };
+    const restored = restoreLessonInteraction(publicInteraction, { correctOptionIndices: [1] });
+    expect(restored.correctOptionIndices).toEqual([1]);
+    expect(evaluateLessonInteraction(restored, [1], 1).correct).toBe(true);
+    expect(evaluateLessonInteraction(restored, [0], 1).correct).toBe(false);
+  });
+
+  it("restores numeric and trace targets only from the private key", () => {
+    const numeric = restoreLessonInteraction({
+      type: "parameter_change", prompt: "Set the capacity to eight.", options: ["Continue", "Retry"],
+      parameterControl: { name: "capacity", min: 1, max: 20, step: 1, initialValue: 4, tolerance: 0, unit: "items" },
+      explanation: "The configured capacity must match the target.", hint: "", allowRetry: true, maxAttempts: 3,
+    }, { correctOptionIndices: [0], parameterTargetValue: 8 });
+    expect(numeric.type).toBe("parameter_change");
+    if (numeric.type === "parameter_change" && numeric.parameterControl) {
+      expect(numeric.parameterControl.targetValue).toBe(8);
+    } else {
+      throw new Error("Numeric interaction was not restored.");
+    }
+
+    const trace = restoreLessonInteraction({
+      type: "trace", prompt: "What is the final state?", options: ["Continue", "Retry"],
+      traceControl: { variables: ["top"], initialState: ["A"] },
+      explanation: "The top pointer advances to B.", hint: "", allowRetry: true, maxAttempts: 3,
+    }, { correctOptionIndices: [0], traceExpectedState: ["B"] });
+    expect(trace.type).toBe("trace");
+    if (trace.type === "trace" && trace.traceControl) expect(trace.traceControl.expectedState).toEqual(["B"]);
+    else throw new Error("Trace interaction was not restored.");
+  });
+
+  it("rejects malformed or incomplete private answer keys", () => {
+    expect(() => restoreLessonInteraction({
+      type: "single_choice", prompt: "Choose the correct answer.", options: ["A", "B"],
+      explanation: "The correct answer is B.", hint: "", allowRetry: true, maxAttempts: 3,
+    }, { correctOptionIndices: [8] })).toThrow();
   });
 });

@@ -125,6 +125,36 @@ export function splitLessonInteraction(interaction: LessonInteraction): {
   };
 }
 
+export const LessonCheckpointAnswerKeySchema = z.object({
+  correctOptionIndices: z.array(z.number().int().min(0).max(7)).min(1).max(8),
+  parameterTargetValue: z.number().finite().optional(),
+  traceExpectedState: z.array(z.string().max(120)).min(1).max(8).optional(),
+}).strict();
+
+/** Rebuild the grading interaction using only the private database answer key. */
+export function restoreLessonInteraction(publicValue: unknown, answerKeyValue: unknown): LessonInteraction {
+  const publicInteraction = z.record(z.string(), z.unknown()).parse(publicValue);
+  const answerKey = LessonCheckpointAnswerKeySchema.parse(answerKeyValue);
+  const safeFields = { ...publicInteraction };
+  delete safeFields.correctOptionIndices;
+  const parameterControl = safeFields.parameterControl && typeof safeFields.parameterControl === "object"
+    ? { ...(safeFields.parameterControl as Record<string, unknown>) }
+    : undefined;
+  const traceControl = safeFields.traceControl && typeof safeFields.traceControl === "object"
+    ? { ...(safeFields.traceControl as Record<string, unknown>) }
+    : undefined;
+  if (parameterControl) delete parameterControl.targetValue;
+  if (traceControl) delete traceControl.expectedState;
+  return LessonInteractionSchema.parse({
+    ...safeFields,
+    correctOptionIndices: answerKey.correctOptionIndices,
+    ...(parameterControl && answerKey.parameterTargetValue !== undefined
+      ? { parameterControl: { ...parameterControl, targetValue: answerKey.parameterTargetValue } } : {}),
+    ...(traceControl && answerKey.traceExpectedState
+      ? { traceControl: { ...traceControl, expectedState: answerKey.traceExpectedState } } : {}),
+  });
+}
+
 export type LessonInteractionResult = { correct: boolean; canRetry: boolean; attemptsRemaining: number };
 
 /** Grade a numeric parameter submission against a bounded, authored target. */

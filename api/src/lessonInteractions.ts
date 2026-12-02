@@ -112,6 +112,10 @@ export function splitLessonInteraction(interaction: LessonInteraction): {
       ...publicFields,
       ...(parameterControl ? { parameterControl: publicParameterControl } : {}),
       ...(traceControl ? { traceControl: publicTraceControl } : {}),
+    } as Omit<LessonInteraction, "correctOptionIndices"> & {
+      correctOptionIndices?: never;
+      parameterControl?: Omit<NonNullable<LessonInteraction["parameterControl"]>, "targetValue">;
+      traceControl?: Omit<NonNullable<LessonInteraction["traceControl"]>, "expectedState">;
     },
     answerKey: {
       correctOptionIndices: [...correctOptionIndices],

@@ -7,7 +7,7 @@ async function navigateArcDock(group: string, destination: string) {
   fireEvent.click(await screen.findByRole("button", { name: "Open ArcDock" }));
   const dock = screen.getByRole("group", { name: "Semicircular navigation" });
   fireEvent.click(within(dock).getByRole("button", { name: group }));
-  fireEvent.click(within(dock.querySelector(".web-arc-dock__submenu-segments") ?? dock).getByRole("button", { name: destination }));
+  fireEvent.click(within((dock.querySelector(".web-arc-dock__submenu-segments") ?? dock) as HTMLElement).getByRole("button", { name: destination }));
 }
 
 function response(status: number, body: unknown): Response {

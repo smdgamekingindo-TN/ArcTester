@@ -111,10 +111,11 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     timelineRef.current = pendingSeek ?? 0;
     setTimelineMs(pendingSeek ?? 0);
     setInteractionSelection([]);
-    setParameterInput(scene?.interaction?.parameterControl ? String(scene.interaction.parameterControl.initialValue) : "");
+    const parameterControl = activeLesson?.storyboard.scenes[safeIndex]?.interaction?.parameterControl;
+    setParameterInput(parameterControl ? String(parameterControl.initialValue) : "");
     setInteractionAttempts(0);
     setInteractionFeedback(null);
-  }, [activeLesson?.id, safeIndex, audioPlayer]);
+  }, [activeLesson?.id, activeLesson?.storyboard.scenes, safeIndex, audioPlayer]);
 
   useEffect(() => {
     sceneProgress.setValue(0);

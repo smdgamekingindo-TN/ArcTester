@@ -141,9 +141,9 @@ describe("mobile checkpoint-aware lesson seeking", () => {
   const interactiveStoryboard: LessonStoryboard = {
     scenes: [
       storyboard.scenes[0],
-      { ...storyboard.scenes[1], interaction: { type: "single_choice", prompt: "Choose", options: ["A", "B"], correctOptionIndices: [0], explanation: "A" } },
+      { ...storyboard.scenes[1], interaction: { type: "single_choice", prompt: "Choose", options: ["A", "B"], explanation: "A" } },
       { ...storyboard.scenes[2], sceneType: "text_reveal" },
-      { ...storyboard.scenes[2], interaction: { type: "multiple_choice", prompt: "Choose", options: ["A", "B"], correctOptionIndices: [1], explanation: "B" } },
+      { ...storyboard.scenes[2], interaction: { type: "multiple_choice", prompt: "Choose", options: ["A", "B"], explanation: "B" } },
     ],
   };
 

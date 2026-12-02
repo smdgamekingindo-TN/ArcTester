@@ -25,7 +25,7 @@ const GROUPS: DockGroup[] = [
     { page: "practice", label: "Practice", icon: "✎" },
     { page: "assignments", label: "Assigned", icon: "▣" },
     { page: "ai-practice", label: "AI + MCP", icon: "✧" },
-    { page: "question-bank", label: "Questions", icon: "▦" },
+    { page: "question-bank", label: "Question bank", icon: "▦" },
     { page: "history", label: "History", icon: "◷" },
   ] },
   { id: "progress", label: "Progress", icon: "↗", items: [

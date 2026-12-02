@@ -124,10 +124,11 @@ export default function StudentWebLessonPlayer() {
     animationBaseRef.current = initialTime;
     setAnimationPlaying(false);
     setInteractionSelection([]);
-    setParameterInput(scene?.interaction?.parameterControl ? String(scene.interaction.parameterControl.initialValue) : "");
+    const parameterControl = active?.storyboard.scenes[sceneIndex]?.interaction?.parameterControl;
+    setParameterInput(parameterControl ? String(parameterControl.initialValue) : "");
     setInteractionAttempts(0);
     setInteractionFeedback(null);
-  }, [active?.id, sceneIndex]);
+  }, [active?.id, active?.storyboard.scenes, sceneIndex]);
 
   useEffect(() => {
     const currentScene = active?.storyboard.scenes[sceneIndex];

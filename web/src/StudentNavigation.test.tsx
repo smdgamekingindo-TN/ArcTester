@@ -31,8 +31,9 @@ describe("StudentNavigation", () => {
     const setActivePage = vi.fn();
     render(<StudentNavigation {...props} setActivePage={setActivePage} />);
     fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
-    fireEvent.click(screen.getByRole("button", { name: "Dashboard" }));
-    fireEvent.click(screen.getByRole("button", { name: "Study materials" }));
+    const dock = screen.getByRole("group", { name: "Semicircular navigation" });
+    fireEvent.click(within(dock).getByRole("button", { name: "Dashboard" }));
+    fireEvent.click(within(dock).getByRole("button", { name: "Study materials" }));
     expect(setActivePage).toHaveBeenCalledWith("materials");
   });
 
@@ -40,8 +41,8 @@ describe("StudentNavigation", () => {
     const setActivePage = vi.fn();
     render(<StudentNavigation {...props} setActivePage={setActivePage} />);
     fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
-    fireEvent.click(screen.getByRole("button", { name: "Exams" }));
     const destinations = screen.getByRole("group", { name: "Semicircular navigation" });
+    fireEvent.click(within(destinations).getByRole("button", { name: "Exams" }));
     fireEvent.click(within(destinations).getByRole("button", { name: "Practice" }));
     expect(setActivePage).toHaveBeenCalledWith("practice");
     expect(screen.getByRole("button", { name: "Open ArcDock" })).toBeInTheDocument();
@@ -50,10 +51,12 @@ describe("StudentNavigation", () => {
   it("hides unfinished lesson destinations from the dock", () => {
     render(<StudentNavigation {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
-    expect(screen.queryByRole("button", { name: "Learning" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Lessons" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Study materials" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Coming soon" })).toBeInTheDocument();
+    const dock = screen.getByRole("group", { name: "Semicircular navigation" });
+    expect(within(dock).queryByRole("button", { name: "Learning" })).not.toBeInTheDocument();
+    expect(within(dock).queryByRole("button", { name: "Lessons" })).not.toBeInTheDocument();
+    fireEvent.click(within(dock).getByRole("button", { name: "Dashboard" }));
+    expect(within(dock).getByRole("button", { name: "Study materials" })).toBeInTheDocument();
+    expect(within(dock).getByRole("button", { name: "Coming soon" })).toBeInTheDocument();
   });
 
   it("opens a destination by holding a section and dragging to an option", () => {

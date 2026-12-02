@@ -304,25 +304,46 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     }
   };
 
-  const submitLessonInteraction = () => {
+  const submitLessonInteraction = async () => {
     const interaction = scene?.interaction;
-    if (!interaction || interactionFeedback?.correct) return;
-    const attempt = interactionAttempts + 1;
-    const selected = interaction.type === "ordering" || interaction.type === "matching" ? interactionSelection : [...interactionSelection].sort((a, b) => a - b);
-    const expected = interaction.type === "ordering" || interaction.type === "matching" ? interaction.correctOptionIndices : [...interaction.correctOptionIndices].sort((a, b) => a - b);
-    const control = interaction.parameterControl;
-    const traceControl = interaction.type === "trace" ? interaction.traceControl : undefined;
-    const submittedValue = Number(parameterInput);
-    const correct = interaction.type === "parameter_change" && control
-      ? parameterInput.trim() !== "" && Number.isFinite(submittedValue) && submittedValue >= control.min && submittedValue <= control.max && Math.abs(submittedValue - control.targetValue) <= (control.tolerance ?? 0)
-      : traceControl
-        ? traceStateInputs.length === traceControl.variables.length && traceStateInputs.every((value, index) => value.trim() === traceControl.expectedState[index].trim())
-        : selected.length === expected.length && selected.every((value, index) => value === expected[index]);
-    const remaining = Math.max(0, (interaction.maxAttempts ?? 3) - attempt);
-    setInteractionAttempts(attempt);
-    const canRetry = !correct && interaction.allowRetry !== false && remaining > 0;
-    setInteractionFeedback({ correct, canRetry, hint: !correct ? interaction.hint ?? "" : "", explanation: interaction.explanation });
-    if (correct || !canRetry) setCompletedCheckpointIndices((current) => new Set([...current, safeIndex]));
+    if (!interaction || interactionFeedback?.correct || !activeLesson?.package || !authToken) {
+      setError("Connect to the internet and sign in to submit this checkpoint.");
+      return;
+    }
+    const body: { requestId: string; selectedOptionIndices?: number[]; submittedValue?: number; submittedState?: string[] } = {
+      requestId: "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (character) => {
+        const random = Math.floor(Math.random() * 16);
+        return (character === "x" ? random : (random & 0x3) | 0x8).toString(16);
+      }),
+    };
+    if (interaction.type === "parameter_change") {
+      if (parameterInput.trim() === "" || !Number.isFinite(Number(parameterInput))) return;
+      body.submittedValue = Number(parameterInput);
+    } else if (interaction.type === "trace" && interaction.traceControl) {
+      body.submittedState = traceStateInputs;
+    } else {
+      body.selectedOptionIndices = interactionSelection;
+    }
+    try {
+      const response = await fetch(
+        `${apiBaseUrl}/lessons/${encodeURIComponent(activeLesson.id)}/versions/${encodeURIComponent(activeLesson.package.versionId)}/checkpoints/scene_${safeIndex + 1}/attempts`,
+        { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${authToken}` }, body: JSON.stringify(body) },
+      );
+      const result = await response.json().catch(() => ({})) as { error?: string; correct?: boolean; canRetry?: boolean; attemptNumber?: number; explanation?: string };
+      if (!response.ok || typeof result.correct !== "boolean" || typeof result.canRetry !== "boolean" || typeof result.attemptNumber !== "number") {
+        throw new Error(result.error || "Could not submit this checkpoint.");
+      }
+      setInteractionAttempts(result.attemptNumber);
+      setInteractionFeedback({
+        correct: result.correct,
+        canRetry: result.canRetry,
+        hint: !result.correct ? interaction.hint ?? "" : "",
+        explanation: result.explanation ?? "",
+      });
+      if (result.correct || !result.canRetry) setCompletedCheckpointIndices((current) => new Set([...current, safeIndex]));
+    } catch (cause) {
+      setError((cause as Error).message || "Could not submit this checkpoint.");
+    }
   };
 
   const nextScene = () => {

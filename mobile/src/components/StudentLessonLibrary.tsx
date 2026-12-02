@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Easing, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Animated, Easing, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { getLocalValue, setLocalValue } from "../localSettings";
@@ -38,6 +38,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
   const [error, setError] = useState("");
   const [completed, setCompleted] = useState(false);
   const [interactionSelection, setInteractionSelection] = useState<number[]>([]);
+  const [parameterInput, setParameterInput] = useState("");
   const [interactionAttempts, setInteractionAttempts] = useState(0);
   const [interactionFeedback, setInteractionFeedback] = useState<{ correct: boolean; canRetry: boolean; hint: string; explanation: string } | null>(null);
   const [showNotes, setShowNotes] = useState(false);
@@ -110,6 +111,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     timelineRef.current = pendingSeek ?? 0;
     setTimelineMs(pendingSeek ?? 0);
     setInteractionSelection([]);
+    setParameterInput(scene?.interaction?.parameterControl ? String(scene.interaction.parameterControl.initialValue) : "");
     setInteractionAttempts(0);
     setInteractionFeedback(null);
   }, [activeLesson?.id, safeIndex, audioPlayer]);
@@ -304,7 +306,11 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     const attempt = interactionAttempts + 1;
     const selected = interaction.type === "ordering" || interaction.type === "matching" ? interactionSelection : [...interactionSelection].sort((a, b) => a - b);
     const expected = interaction.type === "ordering" || interaction.type === "matching" ? interaction.correctOptionIndices : [...interaction.correctOptionIndices].sort((a, b) => a - b);
-    const correct = selected.length === expected.length && selected.every((value, index) => value === expected[index]);
+    const control = interaction.parameterControl;
+    const submittedValue = Number(parameterInput);
+    const correct = interaction.type === "parameter_change" && control
+      ? parameterInput.trim() !== "" && Number.isFinite(submittedValue) && submittedValue >= control.min && submittedValue <= control.max && Math.abs(submittedValue - control.targetValue) <= (control.tolerance ?? 0)
+      : selected.length === expected.length && selected.every((value, index) => value === expected[index]);
     const remaining = Math.max(0, (interaction.maxAttempts ?? 3) - attempt);
     setInteractionAttempts(attempt);
     const canRetry = !correct && interaction.allowRetry !== false && remaining > 0;
@@ -419,7 +425,19 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
             {scene.interaction ? <View style={{ flex: 1, gap: spacing["2"] }}>
               <Text style={[styles.checkpointText, { color: palette.text }]}>{scene.interaction.prompt}</Text>
               <Text style={[styles.progressLabel, { color: palette.muted }]}>Attempt {Math.min(interactionAttempts + (interactionFeedback ? 0 : 1), scene.interaction.maxAttempts ?? 3)} of {scene.interaction.maxAttempts ?? 3}</Text>
-              {scene.interaction.type === "matching" && scene.interaction.matchingPrompts ? scene.interaction.matchingPrompts.map((prompt, promptIndex) => {
+              {scene.interaction.type === "parameter_change" && scene.interaction.parameterControl ? <View style={{ gap: spacing["2"] }}>
+                <Text style={[styles.checkpointText, { color: palette.text }]}>{scene.interaction.parameterControl.name}{scene.interaction.parameterControl.unit ? ` (${scene.interaction.parameterControl.unit})` : ""}</Text>
+                <TextInput accessibilityLabel={`Enter ${scene.interaction.parameterControl.name}`} keyboardType="decimal-pad" value={parameterInput} editable={!interactionFeedback || interactionFeedback.canRetry} onChangeText={(value) => { setParameterInput(value); setInteractionFeedback(null); }} placeholder={`${scene.interaction.parameterControl.min} – ${scene.interaction.parameterControl.max}`} placeholderTextColor={palette.muted} style={{ minHeight: 48, borderWidth: 1, borderColor: palette.border, borderRadius: radius.md, paddingHorizontal: spacing["3"], color: palette.text, backgroundColor: palette.surface, fontSize: typeScale.size.md }} />
+                <Text style={[styles.progressLabel, { color: palette.muted }]}>Range {scene.interaction.parameterControl.min}–{scene.interaction.parameterControl.max} · Step {scene.interaction.parameterControl.step}</Text>
+                <View style={{ flexDirection: "row", gap: spacing["2"] }}>
+                  {[-1, 1].map((direction) => <TouchableOpacity key={direction} accessibilityRole="button" accessibilityLabel={direction < 0 ? "Decrease parameter" : "Increase parameter"} disabled={!!interactionFeedback && !interactionFeedback.canRetry} onPress={() => {
+                    const current = parameterInput.trim() === "" ? scene.interaction!.parameterControl!.initialValue : Number(parameterInput);
+                    const next = Math.min(scene.interaction!.parameterControl!.max, Math.max(scene.interaction!.parameterControl!.min, current + direction * scene.interaction!.parameterControl!.step));
+                    setParameterInput(String(Number(next.toFixed(8))));
+                    setInteractionFeedback(null);
+                  }} style={[styles.smallControlButton, { borderColor: palette.border, backgroundColor: palette.surface, flex: 1 }]}><Text style={[styles.controlText, { color: palette.text }]}>{direction < 0 ? "− Decrease" : "+ Increase"}</Text></TouchableOpacity>)}
+                </View>
+              </View> : scene.interaction.type === "matching" && scene.interaction.matchingPrompts ? scene.interaction.matchingPrompts.map((prompt, promptIndex) => {
                 const selections = interactionSelection.length === scene.interaction!.matchingPrompts!.length ? interactionSelection : Array(scene.interaction!.matchingPrompts!.length).fill(-1);
                 return <View key={promptIndex} style={{ gap: spacing["2"] }}>
                   <Text style={[styles.checkpointText, { color: palette.text }]}>{prompt}</Text>
@@ -454,7 +472,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
               })}
               {scene.interaction.type === "ordering" ? <Text style={[styles.progressLabel, { color: palette.muted }]}>Tap in the correct order. Tap again to remove.</Text> : null}
               {scene.interaction.type === "matching" ? <Text style={[styles.progressLabel, { color: palette.muted }]}>Match every prompt to a different option.</Text> : null}
-              {!interactionFeedback ? <TouchableOpacity disabled={scene.interaction.type === "matching" ? interactionSelection.length !== scene.interaction.matchingPrompts?.length || interactionSelection.some(value => value < 0) : interactionSelection.length === 0} onPress={submitLessonInteraction} style={[styles.voiceButton, { backgroundColor: palette.primary, borderColor: palette.primary, opacity: interactionSelection.length === 0 ? 0.5 : 1 }]}><Text style={[styles.voiceButtonText, { color: palette.onPrimary }]}>Check answer</Text></TouchableOpacity> : <View style={{ gap: spacing["2"] }}>
+              {!interactionFeedback ? <TouchableOpacity disabled={scene.interaction.type === "parameter_change" ? parameterInput.trim() === "" || !Number.isFinite(Number(parameterInput)) : scene.interaction.type === "matching" ? interactionSelection.length !== scene.interaction.matchingPrompts?.length || interactionSelection.some(value => value < 0) : interactionSelection.length === 0} onPress={submitLessonInteraction} style={[styles.voiceButton, { backgroundColor: palette.primary, borderColor: palette.primary, opacity: interactionSelection.length === 0 ? 0.5 : 1 }]}><Text style={[styles.voiceButtonText, { color: palette.onPrimary }]}>Check answer</Text></TouchableOpacity> : <View style={{ gap: spacing["2"] }}>
                 <Text style={[styles.checkpointText, { color: interactionFeedback.correct ? palette.success : palette.danger }]}>{interactionFeedback.correct ? "Correct!" : "Not quite."}</Text>
                 {interactionFeedback.hint ? <Text style={[styles.checkpointText, { color: palette.text }]}>Hint: {interactionFeedback.hint}</Text> : null}
                 <Text style={[styles.checkpointText, { color: palette.text }]}>{interactionFeedback.explanation}</Text>

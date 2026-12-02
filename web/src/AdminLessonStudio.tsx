@@ -353,6 +353,58 @@ export default function AdminLessonStudio() {
     }
   }
 
+  async function uploadSceneAudio(sceneIndex: number, file: File) {
+    if (!selectedId || selectedStatus !== "DRAFT") return;
+    if (!["audio/wav", "audio/mpeg", "audio/ogg"].includes(file.type)) {
+      setError("Choose a WAV, MP3, or OGG narration file.");
+      return;
+    }
+    if (file.size < 44 || file.size > 12 * 1024 * 1024) {
+      setError("Narration audio must be between 44 bytes and 12 MB.");
+      return;
+    }
+
+    let script: unknown, storyboard: unknown;
+    try { script = JSON.parse(scriptText); } catch { setError("Script editor contains invalid JSON."); return; }
+    try { storyboard = JSON.parse(storyboardText); } catch { setError("Storyboard JSON must be valid before uploading narration."); return; }
+    const studentIdParts = targetStudentIds.split(/[,\s]+/).filter(Boolean);
+    const selectedStudentIds = studentIdParts.map(Number);
+    if (audienceScope === "STUDENTS" && (!selectedStudentIds.length || selectedStudentIds.some((id) => !Number.isSafeInteger(id) || id < 1) || new Set(selectedStudentIds).size !== selectedStudentIds.length)) {
+      setError("Enter unique positive student account IDs, separated by commas.");
+      return;
+    }
+
+    setBusy(true); setError(""); setNotice("");
+    try {
+      // Persist the exact narration text before upload: the API binds audio to its narration hash.
+      await request(`/admin/lesson-drafts/${encodeURIComponent(selectedId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ title: title.trim(), script, storyboard, audienceScope, targetCollegeCode, targetCollegeName, targetBranchCode, targetBranchName, targetStudentIds: selectedStudentIds }),
+      });
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = typeof reader.result === "string" ? reader.result : "";
+          const separator = result.indexOf(",");
+          if (separator < 0) reject(new Error("Could not read the selected narration file."));
+          else resolve(result.slice(separator + 1));
+        };
+        reader.onerror = () => reject(new Error("Could not read the selected narration file."));
+        reader.readAsDataURL(file);
+      });
+      await request(`/admin/lesson-drafts/${encodeURIComponent(selectedId)}/scenes/${sceneIndex}/audio`, {
+        method: "POST",
+        body: JSON.stringify({ base64, mimeType: file.type, voice: "unknown", model: "unknown" }),
+      });
+      await refreshDrafts();
+      setNotice(`Narration uploaded for Scene ${sceneIndex + 1}. It will be included in the next immutable package while this scene's narration text remains unchanged.`);
+    } catch (e) {
+      setError((e as Error).message || "Could not upload scene narration.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveDraft() {
     if (!selectedId || selectedStatus !== "DRAFT") return;
     setError(""); setNotice("");
@@ -489,6 +541,14 @@ export default function AdminLessonStudio() {
               <button type="button" className="button button-secondary" aria-label={`Add Scene ${index + 1} caption`} disabled={busy || selectedStatus !== "DRAFT" || (scene.captions?.length ?? 0) >= 100} onClick={() => addSceneCaption(index)}>Add caption cue</button>
               <small className="muted">Captions appear only during their time range and follow the narration/animation clock. Cues must be ordered and must not overlap.</small>
             </section>
+            <label className="lesson-audio-upload">Upload narration for Scene {index + 1} (WAV, MP3, or OGG · max 12 MB)
+              <input aria-label={`Upload narration for Scene ${index + 1}`} type="file" accept="audio/wav,audio/mpeg,audio/ogg" disabled={busy || selectedStatus !== "DRAFT"} onChange={event => {
+                const file = event.target.files?.[0];
+                if (file) void uploadSceneAudio(index, file);
+                event.currentTarget.value = "";
+              }}/>
+            </label>
+            <small className="muted">The current draft is saved before upload so the audio checksum is linked to the exact narration text.</small>
             <LessonAudioWaveform sceneDurationMs={scene.durationMs} captions={scene.captions ?? []} />
             <div className="lesson-timeline-editor">
               <div className="lesson-scene-top"><strong>Animation timeline</strong><small>{scene.timeline?.length ?? 0} cues</small></div>

@@ -40,8 +40,8 @@ These capabilities are already implemented and are included only in the full-roa
 
 | ID | Work item / completion evidence | Points | Status | Notes |
 |---|---|---:|---|---|
-| L-05 | Additional declarative primitives, transitions and deterministic cross-scene seeking | 5 | Not started | Shape morph, path draw, camera controls and richer transitions |
-| L-06 | Waveform editing and robust audio-clock/timeline synchronization | 5 | Not started | Audio remains the timing authority; verify drift on real devices |
+| L-05 | Additional declarative primitives, transitions and deterministic cross-scene seeking | 5 | In progress | Shape morph and camera pan/zoom are implemented; path drawing and richer transitions remain |
+| L-06 | Waveform editing and robust audio-clock/timeline synchronization | 5 | In progress | Timed captions, waveform preview and per-scene narration upload are implemented; verify clock drift on real devices |
 | L-07 | Searchable asset registry with source, license, version, hash and accessibility metadata | 5 | Not started | Reuse existing storage; no new database without measured need |
 | L-08 | Reusable prediction, trace, matching/order, parameter-change and feedback interactions | 8 | Not started | Reuse server-owned progress/mastery; no client-side scoring authority |
 | L-09 | End-to-end authoring: scene editing, preview, validation, export/import and publish/rollback | 8 | Not started | Current editor is foundational, not a complete production studio |
@@ -54,8 +54,8 @@ These capabilities are already implemented and are included only in the full-roa
 ## Full-roadmap snapshot
 
 - Done: 5 items / 28 effort points (P-01 and L-01 through L-04).
-- In progress: 1 item / 5 effort points (P-02).
-- Not started: 10 items / 65 effort points (L-05 through L-14).
+- In progress: 3 items / 15 effort points (P-02, L-05 and L-06).
+- Not started: 8 items / 50 effort points (L-07 through L-14).
 - Total currently scoped: 98 effort points.
 - Full-roadmap verified progress: 28 / 98 = 28.6%.
 - Remaining full-roadmap effort: 70 points.

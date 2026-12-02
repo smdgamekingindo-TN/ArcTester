@@ -65,6 +65,41 @@ describe("AdminLessonStudio", () => {
     expect(screen.getByText(/Imported stacks.lesson.json as an unpublished draft/)).toBeInTheDocument();
   });
 
+  it("saves the current narration before uploading scene audio to private storage", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/admin/lesson-drafts" && (!init?.method || init.method === "GET")) return response({ drafts: [draft] });
+      if (url.pathname === "/admin/lesson-drafts/draft-1" && (!init?.method || init.method === "GET")) return response({ draft });
+      if (url.pathname === "/admin/lesson-drafts/draft-1" && init?.method === "PATCH") return response({ ok: true, draft });
+      if (url.pathname === "/admin/lesson-drafts/draft-1/scenes/1/audio" && init?.method === "POST") return response({ ok: true, audio: { sceneIndex: 1, mimeType: "audio/mpeg" } }, 201);
+      return response({ error: "Unexpected test request" }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<AdminLessonStudio />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open draft" }));
+    expect(await screen.findByRole("heading", { name: "Review lesson draft" })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Scene 2 narration"), { target: { value: "Updated narration for the push operation." } });
+    const audioFile = new File([new Uint8Array(128)], "push-narration.mp3", { type: "audio/mpeg" });
+    fireEvent.change(screen.getByLabelText("Upload narration for Scene 2"), { target: { files: [audioFile] } });
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/admin/lesson-drafts/draft-1/scenes/1/audio"),
+      expect.objectContaining({ method: "POST", credentials: "include" }),
+    ));
+    const calls = fetchMock.mock.calls;
+    const patchIndex = calls.findIndex(call => (call[1] as RequestInit | undefined)?.method === "PATCH");
+    const uploadIndex = calls.findIndex(call => String(call[0]).includes("/scenes/1/audio"));
+    expect(patchIndex).toBeGreaterThanOrEqual(0);
+    expect(uploadIndex).toBeGreaterThan(patchIndex);
+    const saved = JSON.parse(String((calls[patchIndex][1] as RequestInit).body));
+    expect(saved.storyboard.scenes[1].narration).toBe("Updated narration for the push operation.");
+    const uploaded = JSON.parse(String((calls[uploadIndex][1] as RequestInit).body));
+    expect(uploaded).toMatchObject({ mimeType: "audio/mpeg", voice: "unknown", model: "unknown" });
+    expect(uploaded.base64).toBeTruthy();
+    expect(await screen.findByText(/Narration uploaded for Scene 2/)).toBeInTheDocument();
+  });
+
   it("opens an existing draft, reviews and publishes it without remote generation", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));

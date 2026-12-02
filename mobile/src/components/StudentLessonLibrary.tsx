@@ -302,8 +302,8 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     const interaction = scene?.interaction;
     if (!interaction || interactionFeedback?.correct) return;
     const attempt = interactionAttempts + 1;
-    const selected = interaction.type === "ordering" ? interactionSelection : [...interactionSelection].sort((a, b) => a - b);
-    const expected = interaction.type === "ordering" ? interaction.correctOptionIndices : [...interaction.correctOptionIndices].sort((a, b) => a - b);
+    const selected = interaction.type === "ordering" || interaction.type === "matching" ? interactionSelection : [...interactionSelection].sort((a, b) => a - b);
+    const expected = interaction.type === "ordering" || interaction.type === "matching" ? interaction.correctOptionIndices : [...interaction.correctOptionIndices].sort((a, b) => a - b);
     const correct = selected.length === expected.length && selected.every((value, index) => value === expected[index]);
     const remaining = Math.max(0, (interaction.maxAttempts ?? 3) - attempt);
     setInteractionAttempts(attempt);
@@ -419,7 +419,28 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
             {scene.interaction ? <View style={{ flex: 1, gap: spacing["2"] }}>
               <Text style={[styles.checkpointText, { color: palette.text }]}>{scene.interaction.prompt}</Text>
               <Text style={[styles.progressLabel, { color: palette.muted }]}>Attempt {Math.min(interactionAttempts + (interactionFeedback ? 0 : 1), scene.interaction.maxAttempts ?? 3)} of {scene.interaction.maxAttempts ?? 3}</Text>
-              {scene.interaction.options.map((option, index) => {
+              {scene.interaction.type === "matching" && scene.interaction.matchingPrompts ? scene.interaction.matchingPrompts.map((prompt, promptIndex) => {
+                const selections = interactionSelection.length === scene.interaction!.matchingPrompts!.length ? interactionSelection : Array(scene.interaction!.matchingPrompts!.length).fill(-1);
+                return <View key={promptIndex} style={{ gap: spacing["2"] }}>
+                  <Text style={[styles.checkpointText, { color: palette.text }]}>{prompt}</Text>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing["2"] }}>
+                    {scene.interaction!.options.map((option, optionIndex) => {
+                      const selected = selections[promptIndex] === optionIndex;
+                      const used = selections.some((value, rowIndex) => rowIndex !== promptIndex && value === optionIndex);
+                      return <TouchableOpacity key={optionIndex} accessibilityRole="button" accessibilityState={{ selected, disabled: used }} disabled={(!!interactionFeedback && !interactionFeedback.canRetry) || used} onPress={() => {
+                        setInteractionFeedback(null);
+                        setInteractionSelection(current => {
+                          const next = current.length === scene.interaction!.matchingPrompts!.length ? [...current] : Array(scene.interaction!.matchingPrompts!.length).fill(-1);
+                          next[promptIndex] = optionIndex;
+                          return next;
+                        });
+                      }} style={{ borderWidth: 1, borderColor: selected ? palette.primary : palette.border, backgroundColor: selected ? palette.primarySoft : palette.surface, padding: spacing["3"], borderRadius: radius.md }}>
+                        <Text style={[styles.checkpointText, { color: selected ? palette.primary : palette.text }]}>{option}</Text>
+                      </TouchableOpacity>;
+                    })}
+                  </View>
+                </View>;
+              }) : scene.interaction.options.map((option, index) => {
                 const selected = interactionSelection.includes(index);
                 return <TouchableOpacity key={index} accessibilityRole="button" accessibilityState={{ selected }} disabled={!!interactionFeedback && !interactionFeedback.canRetry} onPress={() => {
                   setInteractionFeedback(null);
@@ -432,7 +453,8 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
                 </TouchableOpacity>;
               })}
               {scene.interaction.type === "ordering" ? <Text style={[styles.progressLabel, { color: palette.muted }]}>Tap in the correct order. Tap again to remove.</Text> : null}
-              {!interactionFeedback ? <TouchableOpacity disabled={interactionSelection.length === 0} onPress={submitLessonInteraction} style={[styles.voiceButton, { backgroundColor: palette.primary, borderColor: palette.primary, opacity: interactionSelection.length === 0 ? 0.5 : 1 }]}><Text style={[styles.voiceButtonText, { color: palette.onPrimary }]}>Check answer</Text></TouchableOpacity> : <View style={{ gap: spacing["2"] }}>
+              {scene.interaction.type === "matching" ? <Text style={[styles.progressLabel, { color: palette.muted }]}>Match every prompt to a different option.</Text> : null}
+              {!interactionFeedback ? <TouchableOpacity disabled={scene.interaction.type === "matching" ? interactionSelection.length !== scene.interaction.matchingPrompts?.length || interactionSelection.some(value => value < 0) : interactionSelection.length === 0} onPress={submitLessonInteraction} style={[styles.voiceButton, { backgroundColor: palette.primary, borderColor: palette.primary, opacity: interactionSelection.length === 0 ? 0.5 : 1 }]}><Text style={[styles.voiceButtonText, { color: palette.onPrimary }]}>Check answer</Text></TouchableOpacity> : <View style={{ gap: spacing["2"] }}>
                 <Text style={[styles.checkpointText, { color: interactionFeedback.correct ? palette.success : palette.danger }]}>{interactionFeedback.correct ? "Correct!" : "Not quite."}</Text>
                 {interactionFeedback.hint ? <Text style={[styles.checkpointText, { color: palette.text }]}>Hint: {interactionFeedback.hint}</Text> : null}
                 <Text style={[styles.checkpointText, { color: palette.text }]}>{interactionFeedback.explanation}</Text>

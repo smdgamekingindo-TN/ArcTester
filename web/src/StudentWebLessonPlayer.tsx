@@ -83,6 +83,7 @@ export default function StudentWebLessonPlayer() {
   const [query, setQuery] = useState("");
   const audioUrlRef = useRef<string | null>(null);
   const narrationRequestRef = useRef(0);
+  const progressSyncQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -154,6 +155,17 @@ export default function StudentWebLessonPlayer() {
     return () => window.cancelAnimationFrame(frame);
   }, [animationPlaying, active?.id, sceneIndex]);
 
+
+  useEffect(() => {
+    const versionId = activePackage?.versionId;
+    if (!active || !versionId) return;
+    const url = `/lessons/${encodeURIComponent(active.id)}/versions/${encodeURIComponent(versionId)}/progress`;
+    const payload = JSON.stringify({ sceneIndex });
+    progressSyncQueueRef.current = progressSyncQueueRef.current
+      .then(async () => { await request(url, { method: "POST", body: payload }); })
+      .catch(() => { /* Keep lesson playback available when progress sync is temporarily unavailable. */ });
+  }, [active?.id, activePackage?.versionId, sceneIndex]);
+
   const subjects = useMemo(() => [...new Set(lessons.map((lesson) => lesson.subject))].sort(), [lessons]);
   const filtered = useMemo(() => lessons.filter((lesson) =>
     (subjectFilter === "all" || lesson.subject === subjectFilter) &&
@@ -197,10 +209,24 @@ export default function StudentWebLessonPlayer() {
         const result = await request<{ ok: boolean; lesson: Lesson }>(`/lessons/${encodeURIComponent(summary.id)}`);
         lesson = result.lesson;
       }
+      let restoredSceneIndex = 0;
+      let restoredCheckpointSceneIds: string[] = [];
+      if (packagePlayback) {
+        try {
+          const remote = await request<{ progress?: { currentSceneIndex?: unknown; completedAt?: string | null } | null; completedCheckpointSceneIds?: string[] }>(`/lessons/${encodeURIComponent(lesson.id)}/versions/${encodeURIComponent(packagePlayback.versionId)}/progress`);
+          if (typeof remote.progress?.currentSceneIndex === "number" && Number.isInteger(remote.progress.currentSceneIndex)) {
+            restoredSceneIndex = Math.max(0, Math.min(lesson.storyboard.scenes.length - 1, remote.progress.currentSceneIndex));
+          }
+          restoredCheckpointSceneIds = Array.isArray(remote.completedCheckpointSceneIds) ? remote.completedCheckpointSceneIds : [];
+        } catch { /* A progress read failure must not prevent lesson playback. */ }
+      }
       setActive(lesson);
-      setCompletedCheckpointIndices(new Set());
+      setCompletedCheckpointIndices(new Set(restoredCheckpointSceneIds.flatMap((sceneId) => {
+        const match = /^scene_(\\d+)$/.exec(sceneId);
+        return match ? [Number(match[1]) - 1] : [];
+      }).filter((index) => Number.isInteger(index) && index >= 0 && index < lesson.storyboard.scenes.length)));
       setActivePackage(packagePlayback);
-      setSceneIndex(0);
+      setSceneIndex(restoredSceneIndex);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not open this lesson.");
     } finally {

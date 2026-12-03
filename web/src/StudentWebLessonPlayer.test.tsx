@@ -149,10 +149,14 @@ describe("StudentWebLessonPlayer", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Next scene/ }));
     fireEvent.click(await screen.findByRole("button", { name: /Next scene/ }));
     expect(await screen.findByLabelText("Final value for top")).toBeTruthy();
-    expect((screen.getByLabelText("Final value for top") as HTMLInputElement).value).toBe("A");
-    expect((screen.getByLabelText("Final value for size") as HTMLInputElement).value).toBe("1");
+    expect((screen.getByLabelText("Final value for top") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Final value for size") as HTMLInputElement).value).toBe("");
+    expect(screen.getByRole("status").textContent).toContain("0 / 2 filled");
+    expect(screen.getByText("A")).toBeTruthy();
+    expect(screen.getByText("1")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Final value for top"), { target: { value: "B" } });
     fireEvent.change(screen.getByLabelText("Final value for size"), { target: { value: "2" } });
+    expect(screen.getByRole("status").textContent).toContain("2 / 2 filled");
     fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
     expect(await screen.findByText("Correct!")).toBeTruthy();
     expect(mockedRequest).toHaveBeenLastCalledWith(

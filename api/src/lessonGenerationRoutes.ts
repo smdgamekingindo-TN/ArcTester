@@ -6,6 +6,7 @@ import { requireAdmin, requireAuth, type AuthedRequest } from "./auth.js";
 import { badRequest, notFound } from "./errors.js";
 import { LessonScriptSchema, LessonStoryboardSchema } from "./lessonGeneration.js";
 import { isContentAudienceVisible, type ContentAudience } from "./contentAudience.js";
+import { validateLessonAuthoringJson } from "./lessonAuthoringService.js";
 
 const UpdateLessonDraftSchema = z.object({
   title: z.string().trim().min(3).max(160),
@@ -103,8 +104,7 @@ export function parsePublishedLessonScript(scriptJson: string) {
 }
 
 export function validateLessonDraftForPublish(scriptJson: string, storyboardJson: string) {
-  const script = LessonScriptSchema.parse(JSON.parse(scriptJson) as unknown);
-  const storyboard = LessonStoryboardSchema.parse(JSON.parse(storyboardJson) as unknown);
+  const { script, storyboard } = validateLessonAuthoringJson(scriptJson, storyboardJson);
   return { script, storyboard };
 }
 

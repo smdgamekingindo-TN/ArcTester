@@ -120,6 +120,7 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
         setSubmenu(null);
       }
       pendingGroupRef.current = null;
+      submenuRef.current = null;
       dragTargetRef.current = null;
       armedTargetRef.current = null;
       setDragTarget(null);
@@ -192,7 +193,7 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
             const [x, y] = polar(101, (start + end) / 2);
             const currentGroup = GROUPS.find(candidate => candidate.items.some(item => item.page === activePage))?.id ?? "home";
             const selected = submenu === group.id || (!submenu && currentGroup === group.id);
-            return <g key={group.id} className={"web-arc-dock__segment is-mainsegment" + (selected ? " selected" : "")} role="button" tabIndex={open && !submenu ? 0 : -1} aria-label={group.label} aria-pressed={selected} onPointerDown={event => beginDrag(group.id, event)} onClick={() => { if (suppressClickRef.current) { suppressClickRef.current = false; return; } (() => { const next = submenuRef.current === group.id ? null : group.id; submenuRef.current = next; setSubmenu(next); })(); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSubmenu(current => current === group.id ? null : group.id); } }}>
+            return <g key={group.id} className={"web-arc-dock__segment is-mainsegment" + (selected ? " selected" : "")} role="button" tabIndex={open && !submenu ? 0 : -1} aria-label={group.label} aria-pressed={selected} onPointerDown={event => beginDrag(group.id, event)} onClick={() => { if (suppressClickRef.current) { suppressClickRef.current = false; return; } (() => { const next = submenuRef.current === group.id ? null : group.id; submenuRef.current = next; setSubmenu(next); })(); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); (() => { const next = submenuRef.current === group.id ? null : group.id; submenuRef.current = next; setSubmenu(next); })(); } }}>
               <path className="web-arc-dock__segment-shape" d={sector(120, 82, start, end)} />
               <text className="web-arc-dock__glyph" x={x} y={y - 2}>{group.icon}</text>
               <text className="web-arc-dock__caption" x={x} y={y + 11}>{group.label}</text>

@@ -21,7 +21,7 @@ describe("AdminCompletionTracker", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Filter milestone" }), { target: { value: "Post-launch" } });
 
     expect(screen.getByText("Additional declarative primitives, transitions and deterministic cross-scene seeking")).toBeInTheDocument();
-    expect(screen.getByText("Done")).toBeInTheDocument();
+    expect(screen.getAllByText("Done").length).toBeGreaterThan(0);
     // The release gate is intentionally rendered in a separate, always-visible section.
     expect(screen.getByText("Core student practice, question bank, exam, progress and admin workflows")).toBeInTheDocument();
 

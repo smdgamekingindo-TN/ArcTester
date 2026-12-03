@@ -80,3 +80,9 @@ Scope changes must be added with an estimate, status, milestone classification (
 - PR #333: complete immutable version export (manifest + scene/media bytes); merged as `307891e`.
 - Current branch: `chatgpt/phase-l09-immutable-package-import` adds lossless private checkpoint-key export and import as a fresh immutable version, with object integrity checks, new object namespaces, transactional asset/key persistence, active-pointer compare-and-swap, and Lesson Studio import control.
 - Import does not copy student progress or checkpoint-attempt history. It is restricted to the original lesson and 25 MB decoded payload.
+
+
+### L-10 shared authoring services
+- Current branch `chatgpt/phase-l10-shared-lesson-validation` extracts canonical script/storyboard validation into `lessonAuthoringService.ts`.
+- Visual-admin draft publishing validation and Admin MCP `validate_lesson_draft` now call the same service. MCP can validate either a saved `lessonId` or a supplied script/storyboard pair without modifying or publishing content.
+- Added parity and invalid-content tests. Broader shared review/publish orchestration and visual-admin/MCP parity remain in progress.

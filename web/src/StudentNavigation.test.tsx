@@ -104,6 +104,29 @@ describe("StudentNavigation", () => {
     vi.useRealTimers();
   });
 
+  it("cancels an armed drag when the browser sends pointercancel", () => {
+    vi.useFakeTimers();
+    const setActivePage = vi.fn();
+    render(<StudentNavigation {...props} setActivePage={setActivePage} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
+    const dock = screen.getByRole("group", { name: "Semicircular navigation" });
+    const exams = within(dock).getByRole("button", { name: "Exams" });
+    const originalDescriptor = Object.getOwnPropertyDescriptor(document, "elementFromPoint");
+    Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => within(dock).queryByRole("button", { name: "Practice" }) });
+
+    fireEvent.pointerDown(exams, { button: 0, pointerId: 7 });
+    act(() => { vi.advanceTimersByTime(450); });
+    fireEvent.pointerMove(window, { pointerId: 7, clientX: 200, clientY: 100 });
+    act(() => { vi.advanceTimersByTime(350); });
+    expect(within(dock).getByRole("button", { name: "Practice" })).toHaveClass("is-armed");
+    fireEvent.pointerCancel(window, { pointerId: 7 });
+    expect(setActivePage).not.toHaveBeenCalled();
+
+    if (originalDescriptor) Object.defineProperty(document, "elementFromPoint", originalDescriptor);
+    else Reflect.deleteProperty(document, "elementFromPoint");
+    vi.useRealTimers();
+  });
+
   it("shows the unread notification count on the Home ring", () => {
     render(<StudentNavigation {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));

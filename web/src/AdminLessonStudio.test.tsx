@@ -401,4 +401,47 @@ describe("AdminLessonStudio", () => {
   });
 
 
+
+  it("exports the selected draft as a downloadable import-compatible package", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/admin/lesson-drafts") return response({ drafts: [draft] });
+      if (url.pathname === "/admin/lesson-drafts/draft-1") return response({ draft });
+      if (url.pathname === "/admin/lesson-drafts/draft-1/export") {
+        return response({ ok: true, lessonPackage: { title: script.title, subject: "Computer Science", topic: "Stacks", script, storyboard } });
+      }
+      return response({ error: "Unexpected test request" }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalRevokeObjectURL = URL.revokeObjectURL;
+    const originalAnchorClick = HTMLAnchorElement.prototype.click;
+    const createObjectURL = vi.fn(() => "blob:lesson-package");
+    const revokeObjectURL = vi.fn();
+    const anchorClick = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: createObjectURL });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: revokeObjectURL });
+    HTMLAnchorElement.prototype.click = anchorClick;
+    try {
+      render(<AdminLessonStudio />);
+      fireEvent.click(await screen.findByRole("button", { name: "Open draft" }));
+      expect(await screen.findByRole("heading", { name: "Review lesson draft" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Export lesson package" }));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining("/admin/lesson-drafts/draft-1/export"),
+        expect.objectContaining({ credentials: "include" }),
+      ));
+      expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob));
+      expect(anchorClick).toHaveBeenCalledOnce();
+      expect(revokeObjectURL).toHaveBeenCalledWith("blob:lesson-package");
+      expect(await screen.findByText(/Lesson package exported/)).toBeInTheDocument();
+    } finally {
+      if (originalCreateObjectURL) Object.defineProperty(URL, "createObjectURL", { configurable: true, value: originalCreateObjectURL });
+      else delete (URL as unknown as { createObjectURL?: unknown }).createObjectURL;
+      if (originalRevokeObjectURL) Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: originalRevokeObjectURL });
+      else delete (URL as unknown as { revokeObjectURL?: unknown }).revokeObjectURL;
+      HTMLAnchorElement.prototype.click = originalAnchorClick;
+    }
+  });
+
 });

@@ -64,8 +64,10 @@ describe("StudentNavigation", () => {
     render(<StudentNavigation {...props} setActivePage={setActivePage} />);
     fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
     const dock = screen.getByRole("group", { name: "Semicircular navigation" });
-    fireEvent.pointerDown(within(dock).getByRole("button", { name: "Exams" }), { button: 0 });
-    const practice = await within(dock).findByRole("button", { name: "Practice" });
+    const exams = within(dock).getByRole("button", { name: "Exams" });
+    fireEvent.click(exams);
+    const practice = within(dock).getByRole("button", { name: "Practice" });
+    fireEvent.pointerDown(exams, { button: 0 });
     const original = document.elementFromPoint;
     Object.defineProperty(document, "elementFromPoint", { configurable: true, value: vi.fn(() => practice) });
     fireEvent.pointerMove(window, { clientX: 200, clientY: 100 });

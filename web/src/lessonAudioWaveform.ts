@@ -35,3 +35,10 @@ export function getCaptionWaveformSegments(captions: LessonAudioCaption[], durat
     return [{ index, leftPct: startMs / durationMs * 100, widthPct: (endMs - startMs) / durationMs * 100, text: caption.text }];
   });
 }
+
+
+/** Convert the media element's seconds clock into a bounded scene-local millisecond clock. */
+export function audioClockToTimelineMs(currentTimeSeconds: number, sceneDurationMs: number): number {
+  if (!Number.isFinite(currentTimeSeconds) || !Number.isFinite(sceneDurationMs) || sceneDurationMs <= 0) return 0;
+  return Math.max(0, Math.min(sceneDurationMs, currentTimeSeconds * 1000));
+}

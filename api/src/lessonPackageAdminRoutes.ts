@@ -4,6 +4,7 @@ import type { PrismaClient } from "@prisma/client";
 import { requireAdmin, requireAuth, type AuthedRequest } from "./auth.js";
 import { LessonStoryboardSchema } from "./lessonGeneration.js";
 import {
+  assertLessonPackageObjectKey,
   canonicalLessonPackageJson,
   lessonAssetObjectKey,
   lessonSceneObjectKey,

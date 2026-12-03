@@ -158,6 +158,8 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
 
   function beginDockDrag(event: ReactPointerEvent<HTMLButtonElement>) {
     if (event.button > 0) return;
+    // Keep the browser from converting a touch hold into a scroll/pan gesture.
+    event.preventDefault();
     clearGestureTimers();
     draggingRef.current = true;
     activePointerIdRef.current = event.pointerId;

@@ -542,6 +542,28 @@ export default function AdminLessonStudio() {
     finally { setBusy(false); }
   }
 
+  async function exportPublishedVersion(version: LessonVersionSummary) {
+    if (!selectedId || version.status !== "READY") return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await request<Record<string, unknown>>(
+        `/admin/lesson-drafts/${encodeURIComponent(selectedId)}/versions/${encodeURIComponent(version.id)}/export`,
+      );
+      const blob = new Blob([JSON.stringify(result, null, 2)], { type: "application/json;charset=utf-8" });
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      const safeTitle = (title || "lesson").normalize("NFKD").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "lesson";
+      anchor.href = objectUrl;
+      anchor.download = safeTitle + "-v" + version.version + ".arctester-package.json";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(objectUrl);
+      setNotice(`Verified immutable version ${version.version} exported with its scene and media objects.`);
+    } catch (e) { setError((e as Error).message || "Could not export this published version."); }
+    finally { setBusy(false); }
+  }
+
   async function rollbackPublishedVersion(version: LessonVersionSummary) {
     if (!selectedId || version.isActive || version.status !== "READY") return;
     if (!window.confirm(`Restore published version ${version.version}? Students will receive this version as the active lesson.`)) return;
@@ -603,7 +625,7 @@ export default function AdminLessonStudio() {
         <div className="admin-panel-head"><div><p className="eyebrow">VERSION CONTROL</p><h3>Published version history</h3><p className="muted">Restore a verified version without editing or overwriting its immutable package.</p></div><button className="ghost" type="button" disabled={busy} onClick={() => void refreshVersions(selectedId).catch(e => setError((e as Error).message))}>Refresh versions</button></div>
         <div className="stack">{versions.map(version => <article className="study-material-admin-card" key={version.id}>
           <div className="study-material-admin-main"><div><strong>Version {version.version}</strong><p className="muted">{version.status} · Created {new Date(version.createdAt).toLocaleString()}</p><small>{version.manifestSha256 ? `SHA-256 ${version.manifestSha256.slice(0, 16)}…` : "No manifest checksum recorded"}</small></div><span className={version.isActive ? "status status-used" : "status status-pending"}>{version.isActive ? "ACTIVE" : version.status}</span></div>
-          {!version.isActive && version.status === "READY" && <button className="button button-secondary" type="button" disabled={busy} onClick={() => void rollbackPublishedVersion(version)}>Restore this version</button>}
+          {version.status === "READY" && <div className="row wrap"><button className="button button-secondary" type="button" disabled={busy} onClick={() => void exportPublishedVersion(version)}>Export complete version</button>{!version.isActive && <button className="button button-secondary" type="button" disabled={busy} onClick={() => void rollbackPublishedVersion(version)}>Restore this version</button>}</div>}
         </article>)}</div>
       </section>}
       <section className="notice lesson-authoring-preflight" aria-label="Lesson publishing validation">

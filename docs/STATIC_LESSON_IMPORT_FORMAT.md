@@ -53,6 +53,12 @@ Student-account targeting is intentionally not exported: drafts targeted to sele
 
 This source-package export contains authoring JSON only. It does not bundle uploaded narration binaries or immutable published-version objects; those remain in their private storage locations.
 
+## Exporting a published immutable version
+
+In Lesson Studio's **Published version history**, choose **Export complete version** on a READY version. The admin API verifies the stored manifest against its database checksum and verifies every scene/media object against the manifest before returning a portable JSON backup. Binary object bytes are Base64-encoded in the backup, preserving each object's key, MIME type, byte length and SHA-256 checksum.
+
+The endpoint limits the combined unencoded scene/media payload to 25 MB to avoid unbounded memory use. Larger packages must be backed up through the configured storage provider. This immutable-version backup is a distinct format from the editable source JSON above; importing immutable backups into a new lesson version is a separate workflow and is not yet supported.
+
 ## Animation timeline
 
 A scene may include `timeline`; older packages without it remain valid and render all visual content immediately. The timeline is declarative data only—never JavaScript, HTML, or executable expressions.

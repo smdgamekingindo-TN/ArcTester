@@ -1,0 +1,201 @@
+{
+  "title": "Stacks and Queues",
+  "subject": "Computer Science",
+  "topic": "Data Structures",
+  "fileName": "stacks-and-queues-vertical-slice.lesson.json",
+  "script": {
+    "title": "Stacks and Queues",
+    "learningObjectives": [
+      "Differentiate LIFO stack behavior from FIFO queue behavior",
+      "Trace push, pop, enqueue, and dequeue operations"
+    ],
+    "sections": [
+      {
+        "heading": "Stack: last in, first out",
+        "explanation": "A stack is an abstract data type in which insertion and removal happen at the same end, called the top. The most recently inserted item is the first item removed. PUSH adds an item to the top, POP removes and returns the top item, and PEEK reads the top item without removing it.",
+        "example": "Start empty. PUSH A, then PUSH B. The stack is [A, B] with B at the top. POP returns B, leaving A.",
+        "teacherCue": "Ask the learner to point to the top before every operation."
+      },
+      {
+        "heading": "Queue: first in, first out",
+        "explanation": "A queue is an abstract data type that inserts at the rear and removes from the front. The item that has waited the longest is removed first. ENQUEUE adds an item at the rear, DEQUEUE removes and returns the front item, and PEEK reads the front item without removing it.",
+        "example": "Start empty. ENQUEUE A, then ENQUEUE B. The queue is [A, B], with A at the front. DEQUEUE returns A, leaving B.",
+        "teacherCue": "Track the front and rear separately; do not reverse the arrival order."
+      },
+      {
+        "heading": "Choose the rule, then trace",
+        "explanation": "Both structures store an ordered collection, but they differ in which end controls removal. A stack removes the newest item (LIFO); a queue removes the oldest item (FIFO). The names of the operations and the position of insertion/removal are useful clues when tracing an algorithm.",
+        "example": "For A then B: stack POP returns B, while queue DEQUEUE returns A.",
+        "teacherCue": "Have the learner explain why the result changes even though the inserted values are the same."
+      }
+    ],
+    "keyTakeaways": [
+      "Stack uses LIFO: PUSH and POP operate at the TOP",
+      "Queue uses FIFO: ENQUEUE at the REAR and DEQUEUE at the FRONT",
+      "PEEK observes the next item without removing it"
+    ],
+    "groundingNotes": [
+      "University of Edinburgh, Informatics 2B Algorithms and Data Structures Note 3, sections 3.1–3.2: https://www.inf.ed.ac.uk/teaching/courses/inf2b/algnotes/note03.pdf",
+      "Cornell University, CS 2110 Lecture 15, Stacks and Queues: https://www.cs.cornell.edu/courses/cs2110/2025fa/lectures/lec15/",
+      "Content drafted 2026-12-03. These sources support the ADT rules and operations; Telugu-English narration and ECET syllabus alignment still require human review."
+    ]
+  },
+  "storyboard": {
+    "scenes": [
+      {
+        "sceneType": "title_card",
+        "title": "Two ways to organize data",
+        "narration": "Today we compare stacks and queues. Rendu data structures lo data order important, kani remove chese rule different. Today we will trace both rules step by step.",
+        "onScreenText": "STACK · QUEUE\nLIFO · FIFO",
+        "durationMs": 4000,
+        "visual": {
+          "label": "Stacks and Queues"
+        }
+      },
+      {
+        "sceneType": "diagram",
+        "title": "Stack: add and remove at the top",
+        "narration": "A stack follows Last In, First Out, or LIFO. PUSH adds an item on the top. POP removes the current top item. Munduga A push chesi, tarvata B push chesthe, B top lo untundi and B first pop avutundi.",
+        "onScreenText": "LIFO · PUSH / POP · TOP",
+        "durationMs": 8000,
+        "visual": {
+          "label": "Stack · TOP",
+          "items": [
+            "A · bottom",
+            "B · top"
+          ],
+          "connections": [],
+          "steps": []
+        },
+        "timeline": [
+          {
+            "atMs": 500,
+            "action": "reveal_item",
+            "targetIndex": 0,
+            "durationMs": 500
+          },
+          {
+            "atMs": 1800,
+            "action": "reveal_item",
+            "targetIndex": 1,
+            "durationMs": 500
+          },
+          {
+            "atMs": 3200,
+            "action": "highlight_item",
+            "targetIndex": 1,
+            "durationMs": 900
+          }
+        ]
+      },
+      {
+        "sceneType": "checkpoint",
+        "title": "Trace the stack",
+        "narration": "Quick check. Stack lo A push chesam, tarvata B push chesam. Ippudu one POP operation chesthe ye item remove avutundi?",
+        "onScreenText": "PUSH A → PUSH B → POP ?",
+        "durationMs": 5000,
+        "visual": {},
+        "interaction": {
+          "type": "single_choice",
+          "prompt": "After PUSH A, PUSH B, which item does POP return?",
+          "options": [
+            "A",
+            "B",
+            "Both A and B"
+          ],
+          "correctOptionIndices": [
+            1
+          ],
+          "explanation": "B was inserted most recently and is at the top. A stack removes the most recently inserted item first.",
+          "hint": "Look at the item added last.",
+          "allowRetry": true,
+          "maxAttempts": 3
+        }
+      },
+      {
+        "sceneType": "diagram",
+        "title": "Queue: add at rear, remove at front",
+        "narration": "A queue follows First In, First Out, or FIFO. ENQUEUE adds at the REAR, and DEQUEUE removes from the FRONT. A mundu vachindi kabatti A first remove avutundi; B tarvata wait chestundi.",
+        "onScreenText": "FIFO · ENQUEUE / DEQUEUE\nFRONT → REAR",
+        "durationMs": 8000,
+        "visual": {
+          "label": "Queue",
+          "items": [
+            "A · FRONT",
+            "B · REAR"
+          ],
+          "connections": [],
+          "steps": []
+        },
+        "timeline": [
+          {
+            "atMs": 500,
+            "action": "reveal_item",
+            "targetIndex": 0,
+            "durationMs": 500
+          },
+          {
+            "atMs": 1800,
+            "action": "reveal_item",
+            "targetIndex": 1,
+            "durationMs": 500
+          },
+          {
+            "atMs": 3200,
+            "action": "highlight_item",
+            "targetIndex": 0,
+            "durationMs": 900
+          }
+        ]
+      },
+      {
+        "sceneType": "checkpoint",
+        "title": "Trace the queue",
+        "narration": "Queue lo A first enqueue ayyindi, B second enqueue ayyindi. One DEQUEUE operation chesthe front lo unna ye item bayataki vastundi?",
+        "onScreenText": "ENQUEUE A → ENQUEUE B → DEQUEUE ?",
+        "durationMs": 5000,
+        "visual": {},
+        "interaction": {
+          "type": "single_choice",
+          "prompt": "After ENQUEUE A, ENQUEUE B, which item does DEQUEUE return?",
+          "options": [
+            "A",
+            "B",
+            "Both A and B"
+          ],
+          "correctOptionIndices": [
+            0
+          ],
+          "explanation": "A arrived first and remains at the front. A queue removes the oldest waiting item first.",
+          "hint": "FIFO means the first item added leaves first.",
+          "allowRetry": true,
+          "maxAttempts": 3
+        }
+      },
+      {
+        "sceneType": "checkpoint",
+        "title": "Final comparison",
+        "narration": "Final check. Same values A and B, same insertion order. Stack lo newest item first remove avutundi. Queue lo oldest item first remove avutundi. LIFO and FIFO ni gurthupettukondi.",
+        "onScreenText": "STACK: POP → B\nQUEUE: DEQUEUE → A",
+        "durationMs": 6000,
+        "visual": {},
+        "interaction": {
+          "type": "single_choice",
+          "prompt": "Which statement correctly compares a stack and a queue?",
+          "options": [
+            "Both remove the newest item first",
+            "Stack removes newest first; queue removes oldest first",
+            "Stack removes oldest first; queue removes newest first"
+          ],
+          "correctOptionIndices": [
+            1
+          ],
+          "explanation": "A stack follows LIFO, while a queue follows FIFO. With A inserted before B, POP returns B and DEQUEUE returns A.",
+          "hint": "Expand LIFO and FIFO before choosing.",
+          "allowRetry": true,
+          "maxAttempts": 3
+        }
+      }
+    ]
+  }
+}

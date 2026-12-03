@@ -1,7 +1,7 @@
 # ArcTester Completion Tracker
 
 **Last reconciled:** 2026-12-03  
-**Main baseline:** PR #339 merged; L-09 and L-10 implementation slices are merged; L-11 content draft is under review
+**Main baseline:** PRs #340 and #341 merged; L-05 animation work and L-09/L-10 studio work are merged; L-11 content draft remains under review
 
 ## What the percentages mean
 
@@ -40,7 +40,7 @@ These capabilities are already implemented and are included only in the full-roa
 
 | ID | Work item / completion evidence | Points | Status | Notes |
 |---|---|---:|---|---|
-| L-05 | Additional declarative primitives, transitions and deterministic cross-scene seeking | 5 | In progress | Shape morph and camera pan/zoom are implemented; path drawing and richer transitions remain |
+| L-05 | Additional declarative primitives, transitions and deterministic cross-scene seeking | 5 | Done | PRs #276, #282, #289, #304, #326 and #327 merged shape morphing, web lesson-wide seek, camera pan/zoom authoring, connection path drawing and entrance transitions. Mobile lesson-wide seek and checkpoint-aware forward-seek blocking are covered in `mobile/src/components/StudentLessonLibrary.tsx` and `mobile/src/lessonPlayer.test.ts`; exact-head CI passed for all six feature PRs (Android CI also passed for #276 and #289) |
 | L-06 | Waveform editing and robust audio-clock/timeline synchronization | 5 | In progress | Timed captions, waveform preview and per-scene narration upload are implemented; verify clock drift on real devices |
 | L-07 | Searchable asset registry with source, license, version, hash and accessibility metadata | 5 | Done | Metadata persistence, advisory quality audit, admin search API and Lesson Studio browser merged in PRs #306–#311 |
 | L-08 | Reusable prediction, trace, matching/order, parameter-change and feedback interactions | 8 | In progress | Existing runtime supports choice/order/prediction/trace and matching-pair checkpoints; bounded numeric parameter schema/grading and web/mobile numeric controls are implemented; richer trace-state controls and server-owned progress/mastery remain |
@@ -66,7 +66,7 @@ The full-roadmap percentage is intentionally separate from the 62% first-release
 
 1. Close P-02 by completing the release audit against the exact candidate commit: production/preview smoke, real-account flows, and supported physical-device checks. Record evidence and blockers per environment.
 2. Resolve any release-blocking defects in separately tracked fix PRs; do not hide them inside feature completion percentages.
-3. Once the release gate passes, sequence post-launch work by dependency: L-05/L-06/L-07 underpin richer authoring; L-08/L-09/L-10 build the interaction and production studio workflow; L-11 precedes scaling L-12; L-13 validates supported delivery; L-14 follows measured learning outcomes.
+3. Continue post-launch work by dependency: L-06 audio synchronization and L-07 asset metadata underpin richer authoring; L-08/L-09/L-10 build the interaction and production studio workflow; L-11 precedes scaling L-12; L-13 validates supported delivery; L-14 follows measured learning outcomes.
 4. Update affected rows and evidence after each merged PR. Do not mark a task Done before exact-head CI and required acceptance evidence.
 5. If a task is split, child estimates must not exceed the parent estimate unless scope is explicitly expanded.
 6. Keep blocked/manual tasks visible. Do not silently mark deferred or optional work as required.
@@ -87,4 +87,4 @@ Scope changes must be added with an estimate, status, milestone classification (
 - Visual-admin draft publishing validation and Admin MCP `validate_lesson_draft` now call the same service. MCP can validate either a saved `lessonId` or a supplied script/storyboard pair without modifying or publishing content.
 - Added parity and invalid-content tests. Broader shared review/publish orchestration and visual-admin/MCP parity remain in progress.
 
-- Current branch `chatgpt/phase-l10-shared-lesson-publishing` moves the publish state transition into the shared service, adds exact-updatedAt review freshness checks, and exposes a `lessons:publish`-scoped MCP tool requiring `confirm=true`. Human factual/syllabus/source/accessibility/license review remains mandatory; CI and merge are pending.
+- PRs #336–#339 completed the shared publishing transition, exact-updatedAt review freshness checks, explicit MCP confirmation and `lessons:publish` scope, plus audit outcome tests. Human factual/syllabus/source/accessibility/license review remains mandatory for lesson publication.

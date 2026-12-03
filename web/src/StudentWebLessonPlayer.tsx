@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { request, API } from "./apiClient";
 import { getLessonPositionRespectingCheckpoints, getSceneAnimationState } from "./lessonAnimation";
+import { audioClockToTimelineMs } from "./lessonAudioWaveform";
 
 type TimelineAction = {
   atMs: number;
@@ -263,13 +264,32 @@ export default function StudentWebLessonPlayer() {
       audioUrlRef.current = objectUrl;
       player = new Audio(objectUrl);
 
+      let visualFrame = 0;
       const syncTimeline = () => {
         if (!isCurrent() || audioUrlRef.current !== objectUrl || !player) return;
-        const current = Math.min(sceneDuration, Math.max(0, player.currentTime * 1000));
+        const current = audioClockToTimelineMs(player.currentTime, sceneDuration);
         setTimelineMs(current);
         animationBaseRef.current = current;
       };
+      const stopVisualClock = () => {
+        if (visualFrame) window.cancelAnimationFrame(visualFrame);
+        visualFrame = 0;
+      };
+      const tickVisualClock = () => {
+        syncTimeline();
+        if (!player || player.paused || player.ended || !isCurrent()) {
+          stopVisualClock();
+          return;
+        }
+        visualFrame = window.requestAnimationFrame(tickVisualClock);
+      };
+      const startVisualClock = () => {
+        stopVisualClock();
+        syncTimeline();
+        visualFrame = window.requestAnimationFrame(tickVisualClock);
+      };
       const pauseVisualClock = () => {
+        stopVisualClock();
         syncTimeline();
         if (isCurrent()) setAnimationPlaying(false);
       };
@@ -283,16 +303,18 @@ export default function StudentWebLessonPlayer() {
       player.onstalled = pauseVisualClock;
       player.onpause = pauseVisualClock;
       player.onplaying = () => {
-        syncTimeline();
+        startVisualClock();
         if (isCurrent()) setAnimationPlaying(false);
       };
       player.onended = () => {
+        stopVisualClock();
         if (!isCurrent() || audioUrlRef.current !== objectUrl) return;
         setTimelineMs(sceneDuration);
         animationBaseRef.current = sceneDuration;
         setAnimationPlaying(false);
       };
       player.onerror = () => {
+        stopVisualClock();
         if (!isCurrent() || audioUrlRef.current !== objectUrl) return;
         setAudioError("Narration playback failed. Try playing it again.");
         pauseVisualClock();

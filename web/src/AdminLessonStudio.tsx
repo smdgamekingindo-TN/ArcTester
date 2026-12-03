@@ -536,6 +536,7 @@ export default function AdminLessonStudio() {
       const result = await request<{version:{version:number;versionId:string;sceneCount:number;uploadedObjectCount:number;reusedObjectCount:number}}>("/admin/lesson-drafts/" + encodeURIComponent(selectedId) + "/package/publish", { method: "POST", body: "{}" });
       setSelectedStatus("PUBLISHED");
       await refreshDrafts();
+      await refreshVersions(selectedId);
       setNotice("Published immutable lesson version " + result.version.version + " (" + result.version.sceneCount + " scenes). " + result.version.uploadedObjectCount + " objects uploaded, " + result.version.reusedObjectCount + " reused. Students can now load this verified version.");
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }

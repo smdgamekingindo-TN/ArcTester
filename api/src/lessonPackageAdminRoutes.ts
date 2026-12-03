@@ -7,7 +7,6 @@ import {
   assertLessonPackageObjectKey,
   canonicalLessonPackageJson,
   lessonAssetObjectKey,
-  lessonPackageManifestHash,
   lessonSceneObjectKey,
   LessonPackageManifestSchema,
   getLessonAssetMetadataWarnings,
@@ -486,6 +485,11 @@ export function lessonPackageAdminRouter(db: PrismaClient): Router {
         ...manifest.scenes.map((item) => ({ key: item.objectKey, sha256: item.sha256, sizeBytes: item.sizeBytes, contentType: "application/json" })),
         ...manifest.assets.map((item) => ({ key: item.objectKey, sha256: item.sha256, sizeBytes: item.sizeBytes, contentType: item.mimeType })),
       ];
+      const checkpointKeys = await db.lessonCheckpointKey.findMany({
+        where: { lessonVersionId: version.id },
+        select: { sceneId: true, answerKeyJson: true },
+        orderBy: { sceneId: "asc" },
+      });
       const MAX_EXPORT_BYTES = 25 * 1024 * 1024;
       const totalBytes = descriptors.reduce((sum, item) => sum + item.sizeBytes, 0);
       if (totalBytes > MAX_EXPORT_BYTES) return res.status(413).json({ error: "This lesson package exceeds the 25 MB export limit. Use the storage backup workflow for larger packages." });
@@ -505,10 +509,37 @@ export function lessonPackageAdminRouter(db: PrismaClient): Router {
         version: { id: version.id, number: version.version },
         manifest,
         objects,
+        checkpointKeys,
       });
     } catch (error) {
       if (error instanceof GoogleDriveStorageError) return res.status(error.statusCode === 401 ? 503 : error.statusCode).json({ error: error.statusCode === 401 ? "Google Drive authorization expired. Reconnect the account in Server monitor." : "Google Drive could not export this lesson package." });
       if (error instanceof z.ZodError || error instanceof SyntaxError) return res.status(409).json({ error: "The stored lesson package manifest is invalid and cannot be exported." });
+      return next(error);
+    }
+  });
+  router.post("/admin/lesson-drafts/:id/package/import", requireAuth, requireAdmin(db), async (req: AuthedRequest, res, next) => {
+    try {
+      const lessonId = req.params.id;
+      if (!lessonId || !/^[A-Za-z0-9_-]{1,64}$/.test(lessonId)) return res.status(400).json({ error: "Lesson ID is invalid." });
+      if (!(await getDriveConnection(db))) return res.status(503).json({ error: "Google Drive is not connected. Connect it in Admin → Server monitor." });
+      let storage: GoogleDriveObjectStorage;
+      try { storage = new GoogleDriveObjectStorage(db); }
+      catch { return res.status(503).json({ error: "Google Drive lesson storage is not connected." }); }
+      const result = await importImmutableLessonBackup(db, lessonId, req.user!.id, storage, req.body);
+      return res.status(201).json({ ok: true, importedVersion: result });
+    } catch (error) {
+      if (error instanceof z.ZodError) return res.status(400).json({ error: "The backup file does not match the ArcTester immutable lesson package format." });
+      if (error instanceof SyntaxError) return res.status(400).json({ error: "A checkpoint answer key in the backup is invalid JSON." });
+      if (error instanceof Error && error.message === "LESSON_DRAFT_NOT_FOUND") return res.status(404).json({ error: "Lesson draft was not found." });
+      if (error instanceof Error && error.message === "LESSON_DRAFT_NOT_IMPORTABLE") return res.status(409).json({ error: "This lesson cannot receive an imported version in its current state." });
+      if (error instanceof Error && error.message === "LESSON_BACKUP_WRONG_LESSON") return res.status(400).json({ error: "This backup belongs to a different lesson." });
+      if (error instanceof Error && error.message === "LESSON_BACKUP_OBJECT_SET_INVALID") return res.status(400).json({ error: "The backup contains missing, duplicate or unreferenced objects." });
+      if (error instanceof Error && error.message === "LESSON_BACKUP_OBJECT_INTEGRITY_FAILED") return res.status(400).json({ error: "A backup object failed its size, MIME type or SHA-256 integrity check." });
+      if (error instanceof Error && error.message === "LESSON_BACKUP_CHECKPOINT_KEYS_INVALID") return res.status(400).json({ error: "The backup contains invalid or duplicate checkpoint answer keys." });
+      if (error instanceof Error && error.message === "LESSON_BACKUP_MIME_UNSUPPORTED") return res.status(400).json({ error: "The backup contains an unsupported media type." });
+      if (error instanceof Error && error.message === "LESSON_BACKUP_TOO_LARGE") return res.status(413).json({ error: "The decoded backup exceeds the 25 MB import limit." });
+      if (error instanceof Error && error.message === "LESSON_DRAFT_CHANGED_DURING_IMPORT") return res.status(409).json({ error: "The lesson changed during import. Refresh and retry with the backup." });
+      if (error instanceof GoogleDriveStorageError) return res.status(error.statusCode === 401 ? 503 : error.statusCode).json({ error: error.statusCode === 401 ? "Google Drive authorization expired. Reconnect the account in Server monitor." : "Google Drive could not import this lesson package." });
       return next(error);
     }
   });

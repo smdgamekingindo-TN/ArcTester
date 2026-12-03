@@ -299,6 +299,63 @@ export function lessonPackageAdminRouter(db: PrismaClient): Router {
       return res.json({ versions: versions.map((version) => ({ ...version, isActive: version.id === draft.activeVersionId })) });
     } catch (error) { return next(error); }
   });
+  router.get("/admin/lesson-drafts/:id/versions/:versionId/export", requireAuth, requireAdmin(db), async (req, res, next) => {
+    try {
+      const lessonId = req.params.id;
+      const versionId = req.params.versionId;
+      if (!lessonId || !/^[A-Za-z0-9_-]{1,64}$/.test(lessonId) || !versionId || !/^[A-Za-z0-9_-]{1,64}$/.test(versionId)) {
+        return res.status(400).json({ error: "Lesson or version ID is invalid." });
+      }
+      const version = await db.lessonVersion.findFirst({
+        where: { id: versionId, lessonDraftId: lessonId, status: "READY" },
+        select: {
+          id: true, version: true, manifestKey: true, manifestSha256: true, manifestSizeBytes: true,
+          lessonDraft: { select: { title: true, subject: true, topic: true } },
+        },
+      });
+      if (!version || !version.manifestKey || !version.manifestSha256) return res.status(404).json({ error: "A verified published version was not found." });
+      if (!(await getDriveConnection(db))) return res.status(503).json({ error: "Google Drive is not connected. Connect it in Admin → Server monitor." });
+      let storage: GoogleDriveObjectStorage;
+      try { storage = new GoogleDriveObjectStorage(db); }
+      catch { return res.status(503).json({ error: "Google Drive lesson storage is not connected." }); }
+      const manifestObject = await storage.getObject(version.manifestKey);
+      if (manifestObject.bytes.byteLength !== version.manifestSizeBytes || manifestObject.metadata.sha256 !== version.manifestSha256) {
+        return res.status(409).json({ error: "The stored lesson manifest failed its database integrity check." });
+      }
+      const manifest = LessonPackageManifestSchema.parse(JSON.parse(new TextDecoder().decode(manifestObject.bytes)));
+      if (manifest.lessonId !== lessonId || manifest.versionId !== versionId || manifest.versionId !== version.id) {
+        return res.status(409).json({ error: "The stored lesson manifest does not match the requested version." });
+      }
+      const descriptors = [
+        ...manifest.scenes.map((item) => ({ key: item.objectKey, sha256: item.sha256, sizeBytes: item.sizeBytes, contentType: "application/json" })),
+        ...manifest.assets.map((item) => ({ key: item.objectKey, sha256: item.sha256, sizeBytes: item.sizeBytes, contentType: item.mimeType })),
+      ];
+      const MAX_EXPORT_BYTES = 25 * 1024 * 1024;
+      const totalBytes = descriptors.reduce((sum, item) => sum + item.sizeBytes, 0);
+      if (totalBytes > MAX_EXPORT_BYTES) return res.status(413).json({ error: "This lesson package exceeds the 25 MB export limit. Use the storage backup workflow for larger packages." });
+      const objects = [];
+      for (const descriptor of descriptors) {
+        assertLessonPackageObjectKey(lessonId, versionId, descriptor.key);
+        const stored = await storage.getObject(descriptor.key);
+        if (stored.bytes.byteLength !== descriptor.sizeBytes || stored.metadata.sha256 !== descriptor.sha256 || stored.metadata.contentType !== descriptor.contentType) {
+          return res.status(409).json({ error: "A lesson package asset failed its manifest integrity check." });
+        }
+        objects.push({ key: descriptor.key, contentType: descriptor.contentType, sizeBytes: descriptor.sizeBytes, sha256: descriptor.sha256, dataBase64: Buffer.from(stored.bytes).toString("base64") });
+      }
+      return res.json({
+        packageFormat: "arctester-immutable-lesson-v1",
+        exportedAt: new Date().toISOString(),
+        lesson: version.lessonDraft,
+        version: { id: version.id, number: version.version },
+        manifest,
+        objects,
+      });
+    } catch (error) {
+      if (error instanceof GoogleDriveStorageError) return res.status(error.statusCode === 401 ? 503 : error.statusCode).json({ error: error.statusCode === 401 ? "Google Drive authorization expired. Reconnect the account in Server monitor." : "Google Drive could not export this lesson package." });
+      if (error instanceof z.ZodError || error instanceof SyntaxError) return res.status(409).json({ error: "The stored lesson package manifest is invalid and cannot be exported." });
+      return next(error);
+    }
+  });
   router.post("/admin/lesson-drafts/:id/package/rollback", requireAuth, requireAdmin(db), async (req, res, next) => {
     try {
       const lessonId = req.params.id;

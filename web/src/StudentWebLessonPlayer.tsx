@@ -84,6 +84,7 @@ export default function StudentWebLessonPlayer() {
   const audioUrlRef = useRef<string | null>(null);
   const narrationRequestRef = useRef(0);
   const progressSyncQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const progressSyncLessonRef = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -158,7 +159,15 @@ export default function StudentWebLessonPlayer() {
 
   useEffect(() => {
     const versionId = activePackage?.versionId;
-    if (!active || !versionId) return;
+    if (!active || !versionId) {
+      progressSyncLessonRef.current = null;
+      return;
+    }
+    const lessonKey = `${active.id}:${versionId}`;
+    if (progressSyncLessonRef.current !== lessonKey) {
+      progressSyncLessonRef.current = lessonKey;
+      return;
+    }
     const url = `/lessons/${encodeURIComponent(active.id)}/versions/${encodeURIComponent(versionId)}/progress`;
     const payload = JSON.stringify({ sceneIndex });
     progressSyncQueueRef.current = progressSyncQueueRef.current

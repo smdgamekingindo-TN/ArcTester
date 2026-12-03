@@ -226,6 +226,163 @@ export async function publishLessonDraftVersion(
 }
 
 
+type ImmutableLessonBackup = {
+  packageFormat: "arctester-immutable-lesson-v1";
+  manifest: unknown;
+  objects: { key: string; contentType: string; sizeBytes: number; sha256: string; dataBase64: string }[];
+  checkpointKeys: { sceneId: string; answerKeyJson: string }[];
+};
+
+const ImmutableLessonBackupSchema = z.object({
+  packageFormat: z.literal("arctester-immutable-lesson-v1"),
+  exportedAt: z.string().datetime().optional(),
+  lesson: z.object({ title: z.string().max(180), subject: z.string().max(100), topic: z.string().max(160) }).strict().optional(),
+  version: z.object({ id: z.string().max(64), number: z.number().int().positive() }).strict().optional(),
+  manifest: z.unknown(),
+  objects: z.array(z.object({
+    key: z.string().min(1).max(512),
+    contentType: z.string().min(1).max(120),
+    sizeBytes: z.number().int().positive().max(25 * 1024 * 1024),
+    sha256: z.string().regex(/^[a-f0-9]{64}$/),
+    dataBase64: z.string().min(1).max(36 * 1024 * 1024),
+  }).strict()).max(2500),
+  checkpointKeys: z.array(z.object({
+    sceneId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+    answerKeyJson: z.string().min(2).max(100_000),
+  }).strict()).max(500),
+}).strict();
+
+function importedAssetExtension(mimeType: string): string {
+  const extensions: Record<string, string> = {
+    "audio/mpeg": "mp3", "audio/ogg": "ogg", "audio/wav": "wav",
+    "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp",
+    "image/svg+xml": "svg", "text/vtt": "vtt",
+  };
+  const extension = extensions[mimeType];
+  if (!extension) throw new Error("LESSON_BACKUP_MIME_UNSUPPORTED");
+  return extension;
+}
+
+/** Re-publishes a verified portable backup under a fresh immutable version namespace. */
+export async function importImmutableLessonBackup(
+  db: PrismaClient,
+  lessonId: string,
+  adminId: number,
+  store: LessonPackageObjectStore,
+  rawBackup: unknown,
+) {
+  const backup = ImmutableLessonBackupSchema.parse(rawBackup) as ImmutableLessonBackup;
+  const sourceManifest = LessonPackageManifestSchema.parse(backup.manifest);
+  if (sourceManifest.lessonId !== lessonId) throw new Error("LESSON_BACKUP_WRONG_LESSON");
+  const draft = await db.lessonDraft.findUnique({
+    where: { id: lessonId },
+    select: { id: true, status: true, activeVersionId: true },
+  });
+  if (!draft) throw new Error("LESSON_DRAFT_NOT_FOUND");
+  if (draft.status !== "DRAFT" && draft.status !== "PUBLISHED") throw new Error("LESSON_DRAFT_NOT_IMPORTABLE");
+
+  const expected = new Map<string, { sha256: string; sizeBytes: number; contentType: string }>();
+  for (const scene of sourceManifest.scenes) expected.set(scene.objectKey, { sha256: scene.sha256, sizeBytes: scene.sizeBytes, contentType: "application/json" });
+  for (const asset of sourceManifest.assets) expected.set(asset.objectKey, { sha256: asset.sha256, sizeBytes: asset.sizeBytes, contentType: asset.mimeType });
+  if (backup.objects.length !== expected.size) throw new Error("LESSON_BACKUP_OBJECT_SET_INVALID");
+  const sourceObjects = new Map<string, Uint8Array>();
+  let totalBytes = 0;
+  for (const object of backup.objects) {
+    if (sourceObjects.has(object.key) || !expected.has(object.key)) throw new Error("LESSON_BACKUP_OBJECT_SET_INVALID");
+    const descriptor = expected.get(object.key)!;
+    const bytes = Buffer.from(object.dataBase64, "base64");
+    if (bytes.toString("base64") !== object.dataBase64 || bytes.byteLength !== object.sizeBytes ||
+        object.sizeBytes !== descriptor.sizeBytes || object.sha256 !== descriptor.sha256 ||
+        object.contentType !== descriptor.contentType || sha256Hex(bytes) !== descriptor.sha256) {
+      throw new Error("LESSON_BACKUP_OBJECT_INTEGRITY_FAILED");
+    }
+    totalBytes += bytes.byteLength;
+    if (totalBytes > 25 * 1024 * 1024) throw new Error("LESSON_BACKUP_TOO_LARGE");
+    sourceObjects.set(object.key, bytes);
+  }
+  const sceneIds = new Set(sourceManifest.scenes.map((scene) => scene.sceneId));
+  const checkpointSceneIds = new Set<string>();
+  for (const item of backup.checkpointKeys) {
+    if (!sceneIds.has(item.sceneId) || checkpointSceneIds.has(item.sceneId)) throw new Error("LESSON_BACKUP_CHECKPOINT_KEYS_INVALID");
+    JSON.parse(item.answerKeyJson);
+    checkpointSceneIds.add(item.sceneId);
+  }
+
+  const latest = await db.lessonVersion.findFirst({ where: { lessonDraftId: lessonId }, orderBy: { version: "desc" }, select: { version: true } });
+  const versionNumber = (latest?.version ?? 0) + 1;
+  const version = await db.lessonVersion.create({
+    data: { lessonDraftId: lessonId, version: versionNumber, packageSchemaVersion: 1, status: "UPLOADING", createdById: adminId },
+    select: { id: true },
+  });
+  const keyMap = new Map<string, string>();
+  const scenes = sourceManifest.scenes.map((scene) => {
+    const bytes = sourceObjects.get(scene.objectKey)!;
+    const objectKey = lessonSceneObjectKey(lessonId, version.id, scene.sceneId, scene.sha256);
+    keyMap.set(scene.objectKey, objectKey);
+    return { ...scene, objectKey, sizeBytes: bytes.byteLength };
+  });
+  const assets = sourceManifest.assets.map((asset) => {
+    const bytes = sourceObjects.get(asset.objectKey)!;
+    const objectKey = lessonAssetObjectKey(lessonId, version.id, asset.assetId, asset.sha256, importedAssetExtension(asset.mimeType));
+    keyMap.set(asset.objectKey, objectKey);
+    return { ...asset, objectKey, sizeBytes: bytes.byteLength };
+  });
+  const manifest = LessonPackageManifestSchema.parse({
+    ...sourceManifest, versionId: version.id, createdAt: new Date().toISOString(), scenes, assets,
+  });
+  const objects = [
+    ...sourceManifest.scenes.map((scene) => ({ key: keyMap.get(scene.objectKey)!, bytes: sourceObjects.get(scene.objectKey)!, contentType: "application/json" })),
+    ...sourceManifest.assets.map((asset) => ({ key: keyMap.get(asset.objectKey)!, bytes: sourceObjects.get(asset.objectKey)!, contentType: asset.mimeType })),
+  ];
+  try {
+    const published = await publishImmutableLessonPackage(store, manifest, objects);
+    const verifiedAt = new Date();
+    await db.$transaction(async (tx) => {
+      await tx.lessonVersion.update({
+        where: { id: version.id },
+        data: {
+          status: "READY", manifestKey: published.manifestKey, manifestSha256: published.manifestSha256,
+          manifestSizeBytes: published.manifestSizeBytes, verifiedAt, publishedAt: verifiedAt,
+          validationJson: JSON.stringify({ importedFromVersion: sourceManifest.versionId, sceneCount: scenes.length, assetCount: assets.length, uploadedObjectCount: published.uploadedObjectCount, reusedObjectCount: published.reusedObjectCount }),
+        },
+      });
+      if (backup.checkpointKeys.length) {
+        await tx.lessonCheckpointKey.createMany({ data: backup.checkpointKeys.map((item) => ({ lessonVersionId: version.id, ...item })) });
+      }
+      await tx.lessonVersionAsset.createMany({
+        data: [
+          ...scenes.map((scene) => ({
+            lessonVersionId: version.id, assetId: scene.sceneId, sceneId: scene.sceneId, role: "SCENE",
+            objectKey: scene.objectKey, mimeType: "application/json", sizeBytes: scene.sizeBytes,
+            sha256: scene.sha256, durationMs: scene.durationMs,
+          })),
+          ...assets.map((asset) => ({
+            lessonVersionId: version.id, assetId: asset.assetId, sceneId: asset.sceneId ?? null,
+            role: asset.role, objectKey: asset.objectKey, mimeType: asset.mimeType, sizeBytes: asset.sizeBytes,
+            sha256: asset.sha256, durationMs: asset.durationMs ?? null, locale: asset.locale ?? null,
+            narrationHash: asset.narrationHash ?? null, name: asset.name ?? null, description: asset.description ?? null,
+            tags: asset.tags ?? [], creator: asset.creator ?? null, source: asset.source ?? null,
+            license: asset.license ?? null, licenseUrl: asset.licenseUrl ?? null,
+            acquiredAt: asset.acquiredAt ? new Date(asset.acquiredAt) : null, versionLabel: asset.version ?? null,
+            renderer: asset.renderer ?? null, supportedActions: asset.supportedActions ?? [],
+            altText: asset.altText ?? null, voice: asset.voice ?? null, model: asset.model ?? null,
+          })),
+        ],
+      });
+      const updated = await tx.lessonDraft.updateMany({
+        where: { id: lessonId, status: draft.status, activeVersionId: draft.activeVersionId },
+        data: { status: "PUBLISHED", activeVersionId: version.id },
+      });
+      if (updated.count !== 1) throw new Error("LESSON_DRAFT_CHANGED_DURING_IMPORT");
+    });
+    return { versionId: version.id, version: versionNumber, sceneCount: scenes.length, assetCount: assets.length, uploadedObjectCount: published.uploadedObjectCount, reusedObjectCount: published.reusedObjectCount, manifestSha256: published.manifestSha256 };
+  } catch (error) {
+    await db.lessonVersion.updateMany({ where: { id: version.id, status: "UPLOADING" }, data: { status: "FAILED" } }).catch(() => undefined);
+    throw error;
+  }
+}
+
+
 export async function rollbackLessonDraftVersion(db: PrismaClient, lessonId: string, targetVersionId: string) {
   const draft = await db.lessonDraft.findUnique({ where: { id: lessonId }, select: { id: true, status: true, activeVersionId: true } });
   if (!draft) throw new Error("LESSON_DRAFT_NOT_FOUND");
@@ -331,6 +488,11 @@ export function lessonPackageAdminRouter(db: PrismaClient): Router {
         ...manifest.scenes.map((item) => ({ key: item.objectKey, sha256: item.sha256, sizeBytes: item.sizeBytes, contentType: "application/json" })),
         ...manifest.assets.map((item) => ({ key: item.objectKey, sha256: item.sha256, sizeBytes: item.sizeBytes, contentType: item.mimeType })),
       ];
+      const checkpointKeys = await db.lessonCheckpointKey.findMany({
+        where: { lessonVersionId: version.id },
+        select: { sceneId: true, answerKeyJson: true },
+        orderBy: { sceneId: "asc" },
+      });
       const MAX_EXPORT_BYTES = 25 * 1024 * 1024;
       const totalBytes = descriptors.reduce((sum, item) => sum + item.sizeBytes, 0);
       if (totalBytes > MAX_EXPORT_BYTES) return res.status(413).json({ error: "This lesson package exceeds the 25 MB export limit. Use the storage backup workflow for larger packages." });
@@ -350,10 +512,37 @@ export function lessonPackageAdminRouter(db: PrismaClient): Router {
         version: { id: version.id, number: version.version },
         manifest,
         objects,
+        checkpointKeys,
       });
     } catch (error) {
       if (error instanceof GoogleDriveStorageError) return res.status(error.statusCode === 401 ? 503 : error.statusCode).json({ error: error.statusCode === 401 ? "Google Drive authorization expired. Reconnect the account in Server monitor." : "Google Drive could not export this lesson package." });
       if (error instanceof z.ZodError || error instanceof SyntaxError) return res.status(409).json({ error: "The stored lesson package manifest is invalid and cannot be exported." });
+      return next(error);
+    }
+  });
+  router.post("/admin/lesson-drafts/:id/package/import", requireAuth, requireAdmin(db), async (req: AuthedRequest, res, next) => {
+    try {
+      const lessonId = req.params.id;
+      if (!lessonId || !/^[A-Za-z0-9_-]{1,64}$/.test(lessonId)) return res.status(400).json({ error: "Lesson ID is invalid." });
+      if (!(await getDriveConnection(db))) return res.status(503).json({ error: "Google Drive is not connected. Connect it in Admin → Server monitor." });
+      let storage: GoogleDriveObjectStorage;
+      try { storage = new GoogleDriveObjectStorage(db); }
+      catch { return res.status(503).json({ error: "Google Drive lesson storage is not connected." }); }
+      const result = await importImmutableLessonBackup(db, lessonId, req.user!.id, storage, req.body);
+      return res.status(201).json({ ok: true, importedVersion: result });
+    } catch (error) {
+      if (error instanceof z.ZodError) return res.status(400).json({ error: "The backup file does not match the ArcTester immutable lesson package format." });
+      if (error instanceof SyntaxError) return res.status(400).json({ error: "A checkpoint answer key in the backup is invalid JSON." });
+      if (error instanceof Error && error.message === "LESSON_DRAFT_NOT_FOUND") return res.status(404).json({ error: "Lesson draft was not found." });
+      if (error instanceof Error && error.message === "LESSON_DRAFT_NOT_IMPORTABLE") return res.status(409).json({ error: "This lesson cannot receive an imported version in its current state." });
+      if (error instanceof Error && error.message === "LESSON_BACKUP_WRONG_LESSON") return res.status(400).json({ error: "This backup belongs to a different lesson." });
+      if (error instanceof Error && error.message === "LESSON_BACKUP_OBJECT_SET_INVALID") return res.status(400).json({ error: "The backup contains missing, duplicate or unreferenced objects." });
+      if (error instanceof Error && error.message === "LESSON_BACKUP_OBJECT_INTEGRITY_FAILED") return res.status(400).json({ error: "A backup object failed its size, MIME type or SHA-256 integrity check." });
+      if (error instanceof Error && error.message === "LESSON_BACKUP_CHECKPOINT_KEYS_INVALID") return res.status(400).json({ error: "The backup contains invalid or duplicate checkpoint answer keys." });
+      if (error instanceof Error && error.message === "LESSON_BACKUP_MIME_UNSUPPORTED") return res.status(400).json({ error: "The backup contains an unsupported media type." });
+      if (error instanceof Error && error.message === "LESSON_BACKUP_TOO_LARGE") return res.status(413).json({ error: "The decoded backup exceeds the 25 MB import limit." });
+      if (error instanceof Error && error.message === "LESSON_DRAFT_CHANGED_DURING_IMPORT") return res.status(409).json({ error: "The lesson changed during import. Refresh and retry with the backup." });
+      if (error instanceof GoogleDriveStorageError) return res.status(error.statusCode === 401 ? 503 : error.statusCode).json({ error: error.statusCode === 401 ? "Google Drive authorization expired. Reconnect the account in Server monitor." : "Google Drive could not import this lesson package." });
       return next(error);
     }
   });

@@ -44,6 +44,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export default function AdminLessonStudio() {
   const importFileRef = useRef<HTMLInputElement>(null);
+  const immutableBackupRef = useRef<HTMLInputElement>(null);
   const [drafts, setDrafts] = useState<DraftSummary[]>([]);
   const [versions, setVersions] = useState<LessonVersionSummary[]>([]);
   const [showAssetBrowser, setShowAssetBrowser] = useState(false);
@@ -564,6 +565,28 @@ export default function AdminLessonStudio() {
     finally { setBusy(false); }
   }
 
+  async function importImmutableBackup(file: File) {
+    if (!selectedId) return;
+    if (file.size > 36 * 1024 * 1024) {
+      setError("The immutable backup file exceeds the 36 MB upload limit.");
+      if (immutableBackupRef.current) immutableBackupRef.current.value = "";
+      return;
+    }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const backup = JSON.parse(await file.text()) as unknown;
+      const result = await request<{ importedVersion: { version: number; sceneCount: number; assetCount: number } }>(
+        `/admin/lesson-drafts/${encodeURIComponent(selectedId)}/package/import`,
+        { method: "POST", body: JSON.stringify(backup) },
+      );
+      setSelectedStatus("PUBLISHED");
+      await refreshDrafts();
+      await refreshVersions(selectedId);
+      setNotice(`Imported as new immutable version ${result.importedVersion.version} (${result.importedVersion.sceneCount} scenes, ${result.importedVersion.assetCount} media assets). It is now active; previous versions remain unchanged.`);
+    } catch (e) { setError((e as Error).message || "Could not import the immutable lesson backup."); }
+    finally { setBusy(false); if (immutableBackupRef.current) immutableBackupRef.current.value = ""; }
+  }
+
   async function rollbackPublishedVersion(version: LessonVersionSummary) {
     if (!selectedId || version.isActive || version.status !== "READY") return;
     if (!window.confirm(`Restore published version ${version.version}? Students will receive this version as the active lesson.`)) return;
@@ -622,7 +645,7 @@ export default function AdminLessonStudio() {
     {selectedId && <section className="admin-panel lesson-editor-panel">
       <div className="admin-panel-head"><div><p className="eyebrow">STEP 2 · REVIEW & PUBLISH</p><h2>Review lesson draft</h2><p>Edits are schema-validated by the API. Scene JSON is data only—not code.</p><span className="status status-pending">{selectedStatus}</span></div><div className="row wrap"><button className="button button-secondary" type="button" disabled={busy} onClick={() => void exportLessonPackage()}>Export lesson package</button>{selectedStatus === "DRAFT" ? <><button className="primary" disabled={busy || !title.trim()} onClick={() => void saveDraft()}>Save draft</button><button className="button button-secondary" disabled={busy || !!parsedStoryboard.error || authoringErrors.length > 0 || !parsedStoryboard.scenes.length} onClick={() => void publishDraft()}>Publish lesson</button><button className="button button-danger" disabled={busy} onClick={() => void deleteDraft()}>Delete draft</button></> : <strong className="status status-used">Published · Student visible</strong>}</div></div>
       {versions.length > 0 && <section className="admin-panel" aria-label="Published lesson version history">
-        <div className="admin-panel-head"><div><p className="eyebrow">VERSION CONTROL</p><h3>Published version history</h3><p className="muted">Restore a verified version without editing or overwriting its immutable package.</p></div><button className="ghost" type="button" disabled={busy} onClick={() => void refreshVersions(selectedId).catch(e => setError((e as Error).message))}>Refresh versions</button></div>
+        <div className="admin-panel-head"><div><p className="eyebrow">VERSION CONTROL</p><h3>Published version history</h3><p className="muted">Restore a verified version or import a portable backup as a new immutable version.</p></div><div className="row wrap"><input ref={immutableBackupRef} aria-label="Import immutable lesson backup" type="file" accept=".arctester-package.json,.json,application/json" hidden disabled={busy} onChange={event => { const file = event.target.files?.[0]; if (file) void importImmutableBackup(file); }}/><button className="button button-secondary" type="button" disabled={busy} onClick={() => immutableBackupRef.current?.click()}>Import complete version</button><button className="ghost" type="button" disabled={busy} onClick={() => void refreshVersions(selectedId).catch(e => setError((e as Error).message))}>Refresh versions</button></div></div>
         <div className="stack">{versions.map(version => <article className="study-material-admin-card" key={version.id}>
           <div className="study-material-admin-main"><div><strong>Version {version.version}</strong><p className="muted">{version.status} · Created {new Date(version.createdAt).toLocaleString()}</p><small>{version.manifestSha256 ? `SHA-256 ${version.manifestSha256.slice(0, 16)}…` : "No manifest checksum recorded"}</small></div><span className={version.isActive ? "status status-used" : "status status-pending"}>{version.isActive ? "ACTIVE" : version.status}</span></div>
           {version.status === "READY" && <div className="row wrap"><button className="button button-secondary" type="button" disabled={busy} onClick={() => void exportPublishedVersion(version)}>Export complete version</button>{!version.isActive && <button className="button button-secondary" type="button" disabled={busy} onClick={() => void rollbackPublishedVersion(version)}>Restore this version</button>}</div>}

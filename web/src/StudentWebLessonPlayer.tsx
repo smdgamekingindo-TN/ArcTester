@@ -222,8 +222,8 @@ export default function StudentWebLessonPlayer() {
       }
       setActive(lesson);
       setCompletedCheckpointIndices(new Set(restoredCheckpointSceneIds.flatMap((sceneId) => {
-        const match = /^scene_(\\d+)$/.exec(sceneId);
-        return match ? [Number(match[1]) - 1] : [];
+        const sceneNumber = Number(sceneId.slice("scene_".length));
+        return sceneId.startsWith("scene_") && Number.isInteger(sceneNumber) ? [sceneNumber - 1] : [];
       }).filter((index) => Number.isInteger(index) && index >= 0 && index < lesson.storyboard.scenes.length)));
       setActivePackage(packagePlayback);
       setSceneIndex(restoredSceneIndex);

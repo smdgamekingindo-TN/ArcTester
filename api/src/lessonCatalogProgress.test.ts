@@ -32,7 +32,7 @@ describe("animated lesson progress", () => {
 
 
 describe("server-owned lesson checkpoint completion", () => {
-  it("returns only distinct scene IDs with a correct persisted attempt", () => {
+  it("returns only distinct scene IDs for resolved attempts, including exhausted retries", () => {
     expect(completedLessonCheckpointSceneIds([
       { sceneId: "scene_2", resolved: true },
       { sceneId: "scene_2", resolved: true },

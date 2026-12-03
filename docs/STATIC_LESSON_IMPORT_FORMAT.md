@@ -121,3 +121,7 @@ The admin **Export complete version** action creates an `arctester-immutable-les
 Use **Import complete version** in the same lesson's version history to restore it. Import verifies the manifest, exact object set, canonical base64, byte lengths, MIME types and SHA-256 digests before uploading anything. It writes objects under a newly generated immutable version ID, recreates version assets and private checkpoint keys, then atomically switches the active version. It never overwrites an existing version or carries student progress/attempt history into the imported version.
 
 Imports are limited to 25 MB of decoded scene/media bytes and must target the lesson that originally produced the backup. The imported backup creates the next version number; it does not restore the old version ID or version number.
+
+
+## Shared authoring validation
+The Lesson Studio API and Admin MCP `validate_lesson_draft` tool use the same server-side authoring validation service. MCP can validate a saved draft by `lessonId` or validate a supplied script/storyboard pair. Validation is read-only; it does not approve, save or publish the lesson.

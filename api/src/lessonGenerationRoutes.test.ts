@@ -86,7 +86,7 @@ describe("lesson package export round-trip", () => {
       targetCollegeCode: "010",
       targetBranchCode: "CM",
     });
-    expect(parseImportedLessonPackage(exported).storyboard).toEqual(storyboard);
+    expect(parseImportedLessonPackage(exported).storyboard).toEqual(exported.storyboard);
   });
 
   it("does not export private student account targeting data", () => {

@@ -93,6 +93,8 @@ describe("StudentWebLessonPlayer", () => {
       .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
       .mockResolvedValueOnce(interactivePayload as never)
       .mockResolvedValueOnce({ progress: null, completedCheckpointSceneIds: [] } as never)
+      .mockResolvedValueOnce({ ok: true } as never)
+      .mockResolvedValueOnce({ ok: true } as never)
       .mockResolvedValueOnce({ correct: false, canRetry: true, attemptsRemaining: 1, attemptNumber: 1 } as never)
       .mockResolvedValueOnce({ correct: true, canRetry: false, attemptsRemaining: 0, attemptNumber: 2, explanation: "Array indexes start at zero." } as never);
     render(<StudentWebLessonPlayer />);
@@ -145,6 +147,8 @@ describe("StudentWebLessonPlayer", () => {
       .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
       .mockResolvedValueOnce(tracePayload as never)
       .mockResolvedValueOnce({ progress: null, completedCheckpointSceneIds: [] } as never)
+      .mockResolvedValueOnce({ ok: true } as never)
+      .mockResolvedValueOnce({ ok: true } as never)
       .mockResolvedValueOnce({ correct: true, canRetry: false, attemptsRemaining: 0, attemptNumber: 1, explanation: "The final stack has B at the top and size 2." } as never);
     render(<StudentWebLessonPlayer />);
     fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));
@@ -388,6 +392,8 @@ describe("StudentWebLessonPlayer", () => {
       .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
       .mockResolvedValueOnce(noRetryPayload as never)
       .mockResolvedValueOnce({ progress: null, completedCheckpointSceneIds: [] } as never)
+      .mockResolvedValueOnce({ ok: true } as never)
+      .mockResolvedValueOnce({ ok: true } as never)
       .mockResolvedValueOnce({ correct: false, canRetry: false, attemptsRemaining: 0, attemptNumber: 1 } as never);
     render(<StudentWebLessonPlayer />);
     fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));

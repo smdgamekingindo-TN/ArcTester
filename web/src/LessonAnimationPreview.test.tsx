@@ -128,3 +128,15 @@ it("adds a path-draw cue for the selected connection at the current playhead", (
     expect.objectContaining({ action: "draw_connection", targetIndex: 1, atMs: 800, durationMs: 1000, easing: "ease_in_out" }),
   ]);
 });
+
+
+it("authors a deterministic scene entrance transition at the preview playhead", () => {
+  const onTimelineChange = vi.fn<(timeline: TimelineAction[]) => void>();
+  render(<LessonAnimationPreview scene={{ durationMs: 3000, visual: { items: ["A"] }, timeline: [] }} sceneNumber={5} onTimelineChange={onTimelineChange} />);
+  fireEvent.change(screen.getByLabelText("Scene 5 preview timeline"), { target: { value: "400" } });
+  fireEvent.change(screen.getByLabelText("Scene 5 entrance transition"), { target: { value: "zoom_in" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add entrance transition at playhead" }));
+  expect(onTimelineChange).toHaveBeenCalledWith([
+    expect.objectContaining({ action: "scene_transition", transition: "zoom_in", atMs: 400, durationMs: 700, easing: "ease_in_out" }),
+  ]);
+});

@@ -218,3 +218,31 @@ describe("declarative connection path drawing", () => {
     expect(state.connectionDrawProgress[0]).toBe(1);
   });
 });
+
+
+describe("deterministic scene entrance transitions", () => {
+  const transitionScene: AnimatedScene = {
+    durationMs: 3000,
+    visual: { items: ["A"], steps: [] },
+    timeline: [{ atMs: 500, action: "scene_transition", transition: "slide_left", durationMs: 1000, easing: "linear" }],
+  };
+
+  it("applies slide offsets at the cue start, interpolates, and settles at the end", () => {
+    expect(getSceneAnimationState(transitionScene, 499).sceneTransition).toEqual({ opacity: 1, x: 0, y: 0, scale: 1 });
+    expect(getSceneAnimationState(transitionScene, 500).sceneTransition).toEqual({ opacity: 1, x: 48, y: 0, scale: 1 });
+    expect(getSceneAnimationState(transitionScene, 1000).sceneTransition).toEqual({ opacity: 1, x: 24, y: 0, scale: 1 });
+    expect(getSceneAnimationState(transitionScene, 1500).sceneTransition).toEqual({ opacity: 1, x: 0, y: 0, scale: 1 });
+  });
+
+  it("supports fade and zoom transitions", () => {
+    const fade = { ...transitionScene, timeline: [{ atMs: 0, action: "scene_transition" as const, transition: "fade" as const, durationMs: 1000 }] };
+    const zoom = { ...transitionScene, timeline: [{ atMs: 0, action: "scene_transition" as const, transition: "zoom_in" as const, durationMs: 1000 }] };
+    expect(getSceneAnimationState(fade, 500).sceneTransition.opacity).toBe(0.5);
+    expect(getSceneAnimationState(zoom, 500).sceneTransition.scale).toBeCloseTo(0.9);
+    expect(getSceneAnimationState(zoom, 1000).sceneTransition.scale).toBe(1);
+  });
+
+  it("settles immediately when reduced motion is enabled", () => {
+    expect(getSceneAnimationState(transitionScene, 500, true).sceneTransition).toEqual({ opacity: 1, x: 0, y: 0, scale: 1 });
+  });
+});

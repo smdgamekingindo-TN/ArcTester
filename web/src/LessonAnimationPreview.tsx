@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getSceneAnimationState, type TimelineAction } from "./lessonAnimation";
+import { getSceneAnimationState, type SceneTransition, type TimelineAction } from "./lessonAnimation";
 import { duplicateTimelineCue, moveTimelineCue, removeTimelineCue, sortTimelineCues, updateTimelineCue } from "./lessonTimelineEditor";
 import "./LessonAnimationPreview.css";
 
@@ -30,6 +30,7 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
   const [playing, setPlaying] = useState(false);
   const [selectedItem, setSelectedItem] = useState(0);
   const [selectedConnection, setSelectedConnection] = useState(0);
+  const [selectedTransition, setSelectedTransition] = useState<SceneTransition>("fade");
   const [trackProperty, setTrackProperty] = useState<TrackProperty>("move_item");
   const [moveAxis, setMoveAxis] = useState<"x" | "y">("x");
   const [cameraAxis, setCameraAxis] = useState<"x" | "y" | "scale">("scale");
@@ -115,6 +116,17 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
     onTimelineChange(sortTimelineCues([...(scene.timeline ?? []), action]));
   }
 
+  function addSceneTransitionCue() {
+    const action: TimelineAction = {
+      atMs: Math.max(0, Math.min(duration - 1, Math.round(timeMs))),
+      durationMs: 700,
+      easing: "ease_in_out",
+      action: "scene_transition",
+      transition: selectedTransition,
+    };
+    onTimelineChange(sortTimelineCues([...(scene.timeline ?? []), action]));
+  }
+
   function addPathDrawCue() {
     if (!connections.length || selectedConnection < 0 || selectedConnection >= connections.length) return;
     const action: TimelineAction = {
@@ -154,16 +166,22 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
       </div>
     </div>
     <input className="lesson-animation-preview-scrubber" aria-label={`Scene ${sceneNumber} preview timeline`} type="range" min={0} max={duration} step={10} value={Math.min(timeMs, duration)} onChange={event => { const next = Number(event.target.value); currentTimeRef.current = next; setTimeMs(next); setPlaying(false); }}/>
-    <div className="lesson-animation-preview-stage">
+    <div className="lesson-animation-preview-stage" style={{ opacity: animation.sceneTransition.opacity, transform: `translate(${animation.camera.x + animation.sceneTransition.x}px, ${animation.camera.y + animation.sceneTransition.y}px) scale(${animation.camera.scale * animation.sceneTransition.scale})`, transformOrigin: "center center" }}>
       {scene.onScreenText && <strong className={animation.emphasizeText ? "is-emphasized" : ""}>{scene.onScreenText}</strong>}
       {scene.visual?.equation && <div className="lesson-animation-preview-equation">{scene.visual.equation}</div>}
-      {(items.length > 0 || connections.length > 0) && <div className="lesson-animation-preview-diagram" style={{ transform: `translate(${animation.camera.x}px, ${animation.camera.y}px) scale(${animation.camera.scale})`, transformOrigin: "center center" }}>{items.length > 0 && <div className="lesson-animation-preview-items">{items.map((item, index) => {
+      {(items.length > 0 || connections.length > 0) && <div className="lesson-animation-preview-diagram" >{items.length > 0 && <div className="lesson-animation-preview-items">{items.map((item, index) => {
         const motion = animation.itemMotion[index];
         return <button type="button" key={index} aria-pressed={selectedItem === index} aria-label={`Select object ${index + 1}: ${item}`} className={`lesson-animation-preview-item${animation.highlightedItems.has(index) ? " is-highlighted" : ""}${selectedItem === index ? " is-selected" : ""}`} style={{ opacity: animation.visibleItems.has(index) ? motion.opacity : 0, borderRadius: `${motion.borderRadius}px`, transform: `translate(${motion.x}px, ${motion.y}px) scale(${motion.scale * motion.pulseScale}) rotate(${motion.rotationDeg}deg)` }} onClick={() => setSelectedItem(index)}>{item}</button>;
       })}</div>}
       {connections.length > 0 && <ul className="lesson-animation-preview-connections">{connections.map((connection, index) => animation.visibleConnections.has(index) ? <li key={index} className={animation.highlightedConnections.has(index) ? "is-highlighted" : ""}><span>{connection.from} → {connection.to}{connection.label ? ` · ${connection.label}` : ""}</span><span className="lesson-animation-path-track" aria-label={`Path draw progress ${Math.round(animation.connectionDrawProgress[index] * 100)} percent`}><span style={{ width: `${animation.connectionDrawProgress[index] * 100}%` }} /></span></li> : null)}</ul>}</div>}
       {steps.length > 0 && <ol className="lesson-animation-preview-steps">{steps.map((step, index) => <li key={index} className={`${animation.visibleSteps.has(index) ? "is-visible" : ""}${animation.highlightedSteps.has(index) ? " is-highlighted" : ""}`}>{step}</li>)}</ol>}
       {!scene.onScreenText && !scene.visual?.equation && !items.length && !steps.length && !connections.length && <p className="muted">Add on-screen text, diagram items, connections, an equation, or steps to preview this scene.</p>}
+    </div>
+    <div className="lesson-animation-transition-controls">
+      <label>Scene entrance transition<select aria-label={`Scene ${sceneNumber} entrance transition`} value={selectedTransition} onChange={event => setSelectedTransition(event.target.value as SceneTransition)}>
+        <option value="fade">Fade</option><option value="slide_left">Slide from left</option><option value="slide_right">Slide from right</option><option value="slide_up">Slide from top</option><option value="slide_down">Slide from bottom</option><option value="zoom_in">Zoom in</option><option value="zoom_out">Zoom out</option>
+      </select></label>
+      <button type="button" className="button button-secondary" onClick={addSceneTransitionCue}>Add entrance transition at playhead</button>
     </div>
     {connections.length > 0 && <div className="lesson-animation-path-controls">
       <label>Connection<select aria-label={`Scene ${sceneNumber} selected connection`} value={selectedConnection} onChange={event => setSelectedConnection(Number(event.target.value))}>{connections.map((connection, index) => <option key={index} value={index}>{index + 1}. {connection.from} → {connection.to}</option>)}</select></label>

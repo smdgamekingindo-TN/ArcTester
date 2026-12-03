@@ -89,3 +89,25 @@
   min-height: 36px;
   max-width: 100%;
 }
+
+
+.lesson-animation-transition-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.lesson-animation-transition-controls label {
+  display: grid;
+  gap: 4px;
+  min-width: min(100%, 220px);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.lesson-animation-transition-controls select {
+  min-height: 36px;
+  max-width: 100%;
+}

@@ -68,7 +68,7 @@ export function createExportableLessonPackage(draft: {
   topic: string;
   scriptJson: string;
   storyboardJson: string;
-  audienceScope?: "ALL" | "COLLEGE" | "BRANCH" | "STUDENTS" | null;
+  audienceScope?: string | null;
   targetStudentIdsJson?: string | null;
   targetCollegeCode?: string | null;
   targetCollegeName?: string | null;
@@ -79,7 +79,9 @@ export function createExportableLessonPackage(draft: {
   const storyboard = LessonStoryboardSchema.parse(JSON.parse(draft.storyboardJson) as unknown);
   // Student account IDs are private targeting data and must never be embedded in
   // a portable lesson file. Export those drafts as general-audience content.
-  const audienceScope = draft.audienceScope === "STUDENTS" ? "ALL" : draft.audienceScope ?? "ALL";
+  const audienceScope = z.enum(["ALL", "COLLEGE", "BRANCH", "STUDENTS"]).catch("ALL").parse(
+    draft.audienceScope === "STUDENTS" ? "ALL" : draft.audienceScope ?? "ALL",
+  );
   return ImportLessonPackageSchema.parse({
     title: draft.title,
     subject: draft.subject,

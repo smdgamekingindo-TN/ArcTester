@@ -37,6 +37,35 @@ describe("StudentNavigation", () => {
     expect(setActivePage).toHaveBeenCalledWith("materials");
   });
 
+  it("opens with a tap and also supports hold-drag starting from the closed launcher", () => {
+    vi.useFakeTimers();
+    const setActivePage = vi.fn();
+    render(<StudentNavigation {...props} setActivePage={setActivePage} />);
+    const toggle = screen.getByRole("button", { name: "Open ArcDock" });
+    const originalDescriptor = Object.getOwnPropertyDescriptor(document, "elementFromPoint");
+    let target: Element | null = null;
+    Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => target });
+
+    fireEvent.pointerDown(toggle, { button: 0, pointerId: 9 });
+    act(() => { vi.advanceTimersByTime(450); });
+    expect(screen.getByRole("button", { name: "Close ArcDock" })).toBeInTheDocument();
+
+    const dock = screen.getByRole("group", { name: "Semicircular navigation" });
+    target = within(dock).getByRole("button", { name: "Exams" });
+    fireEvent.pointerMove(window, { pointerId: 9, clientX: 200, clientY: 100 });
+    act(() => { vi.advanceTimersByTime(450); });
+    target = within(dock).getByRole("button", { name: "Practice" });
+    fireEvent.pointerMove(window, { pointerId: 9, clientX: 220, clientY: 80 });
+    act(() => { vi.advanceTimersByTime(350); });
+    expect(target).toHaveClass("is-armed");
+    fireEvent.pointerUp(window, { pointerId: 9 });
+    expect(setActivePage).toHaveBeenCalledWith("practice");
+
+    if (originalDescriptor) Object.defineProperty(document, "elementFromPoint", originalDescriptor);
+    else Reflect.deleteProperty(document, "elementFromPoint");
+    vi.useRealTimers();
+  });
+
   it("opens the curved Exams ring and navigates to Practice", () => {
     const setActivePage = vi.fn();
     render(<StudentNavigation {...props} setActivePage={setActivePage} />);

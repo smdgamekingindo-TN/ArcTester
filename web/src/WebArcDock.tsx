@@ -88,8 +88,25 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
   useEffect(() => {
     const onPointerMove = (event: PointerEvent) => {
       if (!draggingRef.current || event.pointerId !== activePointerIdRef.current) return;
-      if (!submenuRef.current) return;
       const element = document.elementFromPoint(event.clientX, event.clientY);
+      if (!submenuRef.current) {
+        const groupElement = element?.closest<SVGGElement>("[data-dock-group]");
+        const group = groupElement?.dataset.dockGroup as GroupId | undefined;
+        if (group !== pendingGroupRef.current) {
+          if (holdOpenTimerRef.current !== null) window.clearTimeout(holdOpenTimerRef.current);
+          holdOpenTimerRef.current = null;
+          pendingGroupRef.current = group ?? null;
+          if (group) {
+            holdOpenTimerRef.current = window.setTimeout(() => {
+              if (draggingRef.current && pendingGroupRef.current === group) {
+                submenuRef.current = group;
+                setSubmenu(group);
+              }
+            }, HOLD_TO_OPEN_MS);
+          }
+        }
+        return;
+      }
       const destination = element?.closest<SVGGElement>("[data-dock-page]");
       const page = destination?.dataset.dockPage as StudentPage | undefined;
       if (page === dragTargetRef.current) return;
@@ -138,6 +155,23 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
       window.removeEventListener("pointercancel", onPointerCancel);
     };
   }, [setActivePage]);
+
+  function beginDockDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (event.button > 0) return;
+    clearGestureTimers();
+    draggingRef.current = true;
+    activePointerIdRef.current = event.pointerId;
+    pendingGroupRef.current = null;
+    submenuRef.current = null;
+    dragTargetRef.current = null;
+    armedTargetRef.current = null;
+    holdOpenTimerRef.current = window.setTimeout(() => {
+      if (draggingRef.current && activePointerIdRef.current === event.pointerId) {
+        suppressClickRef.current = true;
+        setOpen(true);
+      }
+    }, HOLD_TO_OPEN_MS);
+  }
 
   function beginDrag(group: GroupId, event: ReactPointerEvent<SVGGElement>) {
     if (event.button > 0) return;
@@ -193,7 +227,7 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
             const [x, y] = polar(101, (start + end) / 2);
             const currentGroup = GROUPS.find(candidate => candidate.items.some(item => item.page === activePage))?.id ?? "home";
             const selected = submenu === group.id || (!submenu && currentGroup === group.id);
-            return <g key={group.id} className={"web-arc-dock__segment is-mainsegment" + (selected ? " selected" : "")} role="button" tabIndex={open && !submenu ? 0 : -1} aria-label={group.label} aria-pressed={selected} onPointerDown={event => beginDrag(group.id, event)} onClick={() => { if (suppressClickRef.current) { suppressClickRef.current = false; return; } (() => { const next = submenuRef.current === group.id ? null : group.id; submenuRef.current = next; setSubmenu(next); })(); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); (() => { const next = submenuRef.current === group.id ? null : group.id; submenuRef.current = next; setSubmenu(next); })(); } }}>
+            return <g key={group.id} className={"web-arc-dock__segment is-mainsegment" + (selected ? " selected" : "")} data-dock-group={group.id} role="button" tabIndex={open && !submenu ? 0 : -1} aria-label={group.label} aria-pressed={selected} onPointerDown={event => beginDrag(group.id, event)} onClick={() => { if (suppressClickRef.current) { suppressClickRef.current = false; return; } (() => { const next = submenuRef.current === group.id ? null : group.id; submenuRef.current = next; setSubmenu(next); })(); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); (() => { const next = submenuRef.current === group.id ? null : group.id; submenuRef.current = next; setSubmenu(next); })(); } }}>
               <path className="web-arc-dock__segment-shape" d={sector(120, 82, start, end)} />
               <text className="web-arc-dock__glyph" x={x} y={y - 2}>{group.icon}</text>
               <text className="web-arc-dock__caption" x={x} y={y + 11}>{group.label}</text>
@@ -216,7 +250,7 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
           <text className="web-arc-dock__brand" x="190" y="194">ARC DOCK</text>
         </svg>
         {open ? <p className="web-arc-dock__hint">{submenu ? GROUPS.find(group => group.id === submenu)!.label.toUpperCase() + " · SELECT A DESTINATION" : "MAIN MENU · SELECT A SECTION"}</p> : null}
-        <button type="button" className="web-arc-dock__toggle" onClick={() => {
+        <button type="button" className="web-arc-dock__toggle" onPointerDown={beginDockDrag} onClick={() => { if (suppressClickRef.current) { suppressClickRef.current = false; return; }
           if (open) close();
           else { setOpen(true); submenuRef.current = null; setSubmenu(null); }
         }} aria-label={open ? "Close ArcDock" : "Open ArcDock"} aria-expanded={open}>

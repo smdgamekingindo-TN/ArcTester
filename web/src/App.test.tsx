@@ -703,4 +703,25 @@ describe("live Vite application", () => {
   });
 
 
+
+  it("renders the real Settings workspace instead of the dashboard question-bank summary", async () => {
+    fetchMock.mockImplementation((input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path.endsWith("/auth/me")) return Promise.resolve(response(200, {
+        user: { id: 12, email: "settings-student@example.com", role: "STUDENT" },
+      }));
+      if (path.endsWith("/bank")) return Promise.resolve(response(200, { total: 17600, subjects: [{ subject: "CSE", count: 17600 }] }));
+      return Promise.resolve(response(200, { sessions: [], events: [], passkeys: [], authenticatorEnabled: false, recoveryCodesRemaining: 0, passkeyCount: 0 }));
+    });
+
+    render(<App />);
+    await screen.findByText("settings-student@example.com");
+    await navigateArcDock("Account", "Settings");
+
+    expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Academic profile" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sign-in security" })).toBeInTheDocument();
+    expect(screen.queryByText("Available questions")).not.toBeInTheDocument();
+  });
+
 });

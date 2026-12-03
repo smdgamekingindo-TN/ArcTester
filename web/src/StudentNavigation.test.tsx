@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import StudentNavigation from "./StudentNavigation";
 
@@ -59,23 +59,49 @@ describe("StudentNavigation", () => {
     expect(within(dock).getByRole("button", { name: "Coming soon" })).toBeInTheDocument();
   });
 
-  it("opens a destination by holding a section and dragging to an option", async () => {
+  it("opens a destination after holding a section, dragging to an option, and holding before release", () => {
+    vi.useFakeTimers();
     const setActivePage = vi.fn();
     render(<StudentNavigation {...props} setActivePage={setActivePage} />);
     fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
     const dock = screen.getByRole("group", { name: "Semicircular navigation" });
     const exams = within(dock).getByRole("button", { name: "Exams" });
-    fireEvent.click(exams);
-    const practice = within(dock).getByRole("button", { name: "Practice" });
-    fireEvent.pointerDown(exams, { button: 0 });
     const originalDescriptor = Object.getOwnPropertyDescriptor(document, "elementFromPoint");
-    Object.defineProperty(document, "elementFromPoint", { configurable: true, value: vi.fn(() => practice) });
+    Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => within(dock).queryByRole("button", { name: "Practice" }) });
+
+    fireEvent.pointerDown(exams, { button: 0 });
+    act(() => { vi.advanceTimersByTime(450); });
+    const practice = within(dock).getByRole("button", { name: "Practice" });
     fireEvent.pointerMove(window, { clientX: 200, clientY: 100 });
+    act(() => { vi.advanceTimersByTime(350); });
+    expect(practice).toHaveClass("is-armed");
     fireEvent.pointerUp(window);
     expect(setActivePage).toHaveBeenCalledWith("practice");
-    expect(screen.getByRole("button", { name: "Open ArcDock" })).toBeInTheDocument();
+
     if (originalDescriptor) Object.defineProperty(document, "elementFromPoint", originalDescriptor);
-    else Object.defineProperty(document, "elementFromPoint", { configurable: true, writable: true, value: undefined });
+    else Reflect.deleteProperty(document, "elementFromPoint");
+    vi.useRealTimers();
+  });
+
+  it("does not navigate if the destination is released before its hold completes", () => {
+    vi.useFakeTimers();
+    const setActivePage = vi.fn();
+    render(<StudentNavigation {...props} setActivePage={setActivePage} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
+    const dock = screen.getByRole("group", { name: "Semicircular navigation" });
+    const exams = within(dock).getByRole("button", { name: "Exams" });
+    const originalDescriptor = Object.getOwnPropertyDescriptor(document, "elementFromPoint");
+    Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => within(dock).queryByRole("button", { name: "Practice" }) });
+
+    fireEvent.pointerDown(exams, { button: 0 });
+    act(() => { vi.advanceTimersByTime(450); });
+    fireEvent.pointerMove(window, { clientX: 200, clientY: 100 });
+    fireEvent.pointerUp(window);
+    expect(setActivePage).not.toHaveBeenCalled();
+
+    if (originalDescriptor) Object.defineProperty(document, "elementFromPoint", originalDescriptor);
+    else Reflect.deleteProperty(document, "elementFromPoint");
+    vi.useRealTimers();
   });
 
   it("shows the unread notification count on the Home ring", () => {

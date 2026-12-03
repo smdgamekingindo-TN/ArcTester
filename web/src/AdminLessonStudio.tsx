@@ -470,6 +470,31 @@ export default function AdminLessonStudio() {
     }
   }
 
+  async function exportLessonPackage() {
+    if (!selectedId) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await request<{ lessonPackage: Record<string, unknown> }>(
+        `/admin/lesson-drafts/${encodeURIComponent(selectedId)}/export`,
+      );
+      const blob = new Blob([JSON.stringify(result.lessonPackage, null, 2)], { type: "application/json;charset=utf-8" });
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      const safeTitle = (title || "lesson").normalize("NFKD").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "lesson";
+      anchor.href = objectUrl;
+      anchor.download = safeTitle + ".lesson.json";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(objectUrl);
+      setNotice("Lesson package exported. The JSON file can be imported as a new unpublished draft.");
+    } catch (e) {
+      setError((e as Error).message || "Could not export the lesson package.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveDraft() {
     if (!selectedId || selectedStatus !== "DRAFT") return;
     setError(""); setNotice("");
@@ -548,7 +573,7 @@ export default function AdminLessonStudio() {
       </section>
     </div>
     {selectedId && <section className="admin-panel lesson-editor-panel">
-      <div className="admin-panel-head"><div><p className="eyebrow">STEP 2 · REVIEW & PUBLISH</p><h2>Review lesson draft</h2><p>Edits are schema-validated by the API. Scene JSON is data only—not code.</p><span className="status status-pending">{selectedStatus}</span></div><div className="row wrap">{selectedStatus === "DRAFT" ? <><button className="primary" disabled={busy || !title.trim()} onClick={() => void saveDraft()}>Save draft</button><button className="button button-secondary" disabled={busy || !!parsedStoryboard.error || authoringErrors.length > 0 || !parsedStoryboard.scenes.length} onClick={() => void publishDraft()}>Publish lesson</button><button className="button button-danger" disabled={busy} onClick={() => void deleteDraft()}>Delete draft</button></> : <strong className="status status-used">Published · Student visible</strong>}</div></div>
+      <div className="admin-panel-head"><div><p className="eyebrow">STEP 2 · REVIEW & PUBLISH</p><h2>Review lesson draft</h2><p>Edits are schema-validated by the API. Scene JSON is data only—not code.</p><span className="status status-pending">{selectedStatus}</span></div><div className="row wrap"><button className="button button-secondary" type="button" disabled={busy} onClick={() => void exportLessonPackage()}>Export lesson package</button>{selectedStatus === "DRAFT" ? <><button className="primary" disabled={busy || !title.trim()} onClick={() => void saveDraft()}>Save draft</button><button className="button button-secondary" disabled={busy || !!parsedStoryboard.error || authoringErrors.length > 0 || !parsedStoryboard.scenes.length} onClick={() => void publishDraft()}>Publish lesson</button><button className="button button-danger" disabled={busy} onClick={() => void deleteDraft()}>Delete draft</button></> : <strong className="status status-used">Published · Student visible</strong>}</div></div>
       <section className="notice lesson-authoring-preflight" aria-label="Lesson publishing validation">
         <div className="row wrap" style={{ justifyContent: "space-between", alignItems: "center" }}>
           <strong>Publishing preflight</strong>

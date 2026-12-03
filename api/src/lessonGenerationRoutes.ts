@@ -61,6 +61,43 @@ export function parseImportedLessonPackage(value: unknown) {
   return ImportLessonPackageSchema.parse(value);
 }
 
+export function createExportableLessonPackage(draft: {
+  id: string;
+  title: string;
+  subject: string;
+  topic: string;
+  scriptJson: string;
+  storyboardJson: string;
+  audienceScope?: string | null;
+  targetStudentIdsJson?: string | null;
+  targetCollegeCode?: string | null;
+  targetCollegeName?: string | null;
+  targetBranchCode?: string | null;
+  targetBranchName?: string | null;
+}) {
+  const script = LessonScriptSchema.parse(JSON.parse(draft.scriptJson) as unknown);
+  const storyboard = LessonStoryboardSchema.parse(JSON.parse(draft.storyboardJson) as unknown);
+  // Student account IDs are private targeting data and must never be embedded in
+  // a portable lesson file. Export those drafts as general-audience content.
+  const audienceScope = z.enum(["ALL", "COLLEGE", "BRANCH", "STUDENTS"]).catch("ALL").parse(
+    draft.audienceScope === "STUDENTS" ? "ALL" : draft.audienceScope ?? "ALL",
+  );
+  return ImportLessonPackageSchema.parse({
+    title: draft.title,
+    subject: draft.subject,
+    topic: draft.topic,
+    fileName: draft.id + ".lesson.json",
+    script,
+    storyboard,
+    audienceScope,
+    targetStudentIds: [],
+    targetCollegeCode: draft.targetCollegeCode ?? "",
+    targetCollegeName: draft.targetCollegeName ?? "",
+    targetBranchCode: draft.targetBranchCode ?? "",
+    targetBranchName: draft.targetBranchName ?? "",
+  });
+}
+
 export function parsePublishedLessonScript(scriptJson: string) {
   return LessonScriptSchema.parse(JSON.parse(scriptJson) as unknown);
 }
@@ -246,6 +283,28 @@ export function lessonGenerationRouter(db: PrismaClient): Router {
       });
       res.json({ ok: true, drafts });
     } catch (error) { next(error); }
+  });
+
+  router.get("/admin/lesson-drafts/:id/export", requireAuth, requireAdmin(db), async (req, res, next) => {
+    try {
+      const id = z.string().trim().min(1).max(64).parse(req.params.id);
+      const draft = await db.lessonDraft.findUnique({
+        where: { id },
+        select: {
+          id: true, title: true, subject: true, topic: true, scriptJson: true, storyboardJson: true,
+          audienceScope: true, targetStudentIdsJson: true, targetCollegeCode: true, targetCollegeName: true,
+          targetBranchCode: true, targetBranchName: true,
+        },
+      });
+      if (!draft) return next(notFound("Lesson draft was not found."));
+      const lessonPackage = createExportableLessonPackage(draft);
+      return res.json({ ok: true, lessonPackage });
+    } catch (error) {
+      if (error instanceof z.ZodError || error instanceof SyntaxError) {
+        return next(badRequest("This saved lesson cannot be exported because its content is invalid. Open the draft, correct it and save before exporting."));
+      }
+      return next(error);
+    }
   });
 
   router.get("/admin/lesson-drafts/:id", requireAuth, requireAdmin(db), async (req, res, next) => {

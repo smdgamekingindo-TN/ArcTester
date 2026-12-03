@@ -213,8 +213,8 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
         } catch { /* Keep local progress when the server is unavailable or the device is offline. */ }
       }
       setCompletedCheckpointIndices(new Set(restoredCheckpointSceneIds.flatMap((sceneId) => {
-        const match = /^scene_(\\d+)$/.exec(sceneId);
-        return match ? [Number(match[1]) - 1] : [];
+        const sceneNumber = Number(sceneId.slice("scene_".length));
+        return sceneId.startsWith("scene_") && Number.isInteger(sceneNumber) ? [sceneNumber - 1] : [];
       }).filter((index) => Number.isInteger(index) && index >= 0 && index < lesson.storyboard.scenes.length)));
       pendingSeekRef.current = null;
       setActiveLesson(lesson);

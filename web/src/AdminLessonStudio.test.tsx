@@ -15,7 +15,7 @@ const script = {
 const storyboard = { scenes: [
   { sceneType: "title_card", title: "Stack", narration: "Introduce the stack data structure.", onScreenText: "Stack", durationMs: 3000, visual: {} },
   { sceneType: "step_sequence", title: "Push", narration: "Show how values are added to the top.", onScreenText: "Push", durationMs: 5000, visual: { steps: ["Push A", "Push B"] } },
-  { sceneType: "checkpoint", title: "Recall", narration: "Recall which item is removed first.", onScreenText: "Which pops first?", durationMs: 4000, visual: {} },
+  { sceneType: "checkpoint", title: "Recall", narration: "Recall which item is removed first.", onScreenText: "Which pops first?", durationMs: 4000, visual: {}, interaction: { type: "single_choice", prompt: "Which item is removed first?", options: ["A", "B"], correctOptionIndices: [1], explanation: "A stack uses last in, first out order." } },
 ] };
 const draft = {
   id: "draft-1", title: script.title, subject: "Computer Science", topic: "Stacks",

@@ -1,7 +1,7 @@
 export type MorphShape = "square" | "rounded" | "pill";
 export type TimelineAction = {
   atMs: number;
-  action: "reveal_item" | "highlight_item" | "reveal_step" | "highlight_step" | "reveal_connection" | "highlight_connection" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item" | "morph_item" | "pulse_item" | "camera_transform";
+  action: "reveal_item" | "highlight_item" | "reveal_step" | "highlight_step" | "reveal_connection" | "highlight_connection" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item" | "morph_item" | "pulse_item" | "camera_transform" | "draw_connection";
   targetIndex?: number;
   durationMs?: number;
   easing?: "linear" | "ease_in" | "ease_out" | "ease_in_out";
@@ -67,6 +67,7 @@ export type SceneAnimationState = {
   highlightedSteps: Set<number>;
   visibleConnections: Set<number>;
   highlightedConnections: Set<number>;
+  connectionDrawProgress: number[];
   emphasizeText: boolean;
   itemMotion: ItemMotion[];
   camera: { x: number; y: number; scale: number };
@@ -123,6 +124,13 @@ export function getSceneAnimationState(scene: AnimatedScene, timeMs: number, red
   const visibleConnections = new Set(Array.from({ length: connectionCount }, (_, index) => index));
   const highlightedConnections = new Set<number>();
   const timeline = scene.timeline ?? [];
+  const connectionDrawProgress = Array.from({ length: connectionCount }, (_, index) => {
+    if (reducedMotion) return 1;
+    const cue = timeline.filter((action) => action.action === "draw_connection" && action.targetIndex === index).sort((a, b) => a.atMs - b.atMs).at(-1);
+    if (!cue) return 1;
+    if (now < cue.atMs) return 0;
+    return easeProgress((now - cue.atMs) / Math.max(1, cue.durationMs ?? 1000), cue.easing);
+  });
   const now = reducedMotion ? scene.durationMs : Math.max(0, Math.min(scene.durationMs, Number.isFinite(timeMs) ? timeMs : 0));
   const camera = reducedMotion ? { x: 0, y: 0, scale: 1 } : {
     x: keyframedValue(timeline, now, "camera_transform", "x", 0),
@@ -142,12 +150,12 @@ export function getSceneAnimationState(scene: AnimatedScene, timeMs: number, red
     };
   });
   if (reducedMotion || timeline.length === 0) {
-    return { visibleItems, highlightedItems, visibleSteps, highlightedSteps, visibleConnections, highlightedConnections, emphasizeText: false, itemMotion, camera };
+    return { visibleItems, highlightedItems, visibleSteps, highlightedSteps, visibleConnections, highlightedConnections, connectionDrawProgress, emphasizeText: false, itemMotion, camera };
   }
 
   const revealItems = new Set(timeline.filter((action) => action.action === "reveal_item").map((action) => action.targetIndex));
   const revealSteps = new Set(timeline.filter((action) => action.action === "reveal_step").map((action) => action.targetIndex));
-  const revealConnections = new Set(timeline.filter((action) => action.action === "reveal_connection").map((action) => action.targetIndex));
+  const revealConnections = new Set(timeline.filter((action) => action.action === "reveal_connection" || action.action === "draw_connection").map((action) => action.targetIndex));
   for (const index of revealConnections) if (index !== undefined) visibleConnections.delete(index);
   for (const index of revealItems) if (index !== undefined) visibleItems.delete(index);
   for (const index of revealSteps) if (index !== undefined) visibleSteps.delete(index);
@@ -164,5 +172,5 @@ export function getSceneAnimationState(scene: AnimatedScene, timeMs: number, red
     if (action.action === "highlight_item" && active && action.targetIndex !== undefined) highlightedItems.add(action.targetIndex);
     if (action.action === "emphasize_text" && active) emphasizeText = true;
   }
-  return { visibleItems, highlightedItems, visibleSteps, highlightedSteps, visibleConnections, highlightedConnections, emphasizeText, itemMotion, camera };
+  return { visibleItems, highlightedItems, visibleSteps, highlightedSteps, visibleConnections, highlightedConnections, connectionDrawProgress, emphasizeText, itemMotion, camera };
 }

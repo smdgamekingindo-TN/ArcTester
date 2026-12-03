@@ -112,3 +112,19 @@ it("renders a morph cue as an interpolated diagram shape", () => {
   fireEvent.change(screen.getByLabelText("Scene 3 preview timeline"), { target: { value: "500" } });
   expect(node).toHaveStyle({ borderRadius: "505.5px" });
 });
+
+
+it("adds a path-draw cue for the selected connection at the current playhead", () => {
+  const onTimelineChange = vi.fn<(timeline: TimelineAction[]) => void>();
+  render(<LessonAnimationPreview scene={{
+    durationMs: 3000,
+    visual: { items: ["A", "B"], connections: [{ from: "A", to: "B" }, { from: "B", to: "C" }] },
+    timeline: [],
+  }} sceneNumber={4} onTimelineChange={onTimelineChange} />);
+  fireEvent.change(screen.getByLabelText("Scene 4 preview timeline"), { target: { value: "800" } });
+  fireEvent.change(screen.getByLabelText("Scene 4 selected connection"), { target: { value: "1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add path-draw cue at playhead" }));
+  expect(onTimelineChange).toHaveBeenCalledWith([
+    expect.objectContaining({ action: "draw_connection", targetIndex: 1, atMs: 800, durationMs: 1000, easing: "ease_in_out" }),
+  ]);
+});

@@ -74,3 +74,9 @@ The full-roadmap percentage is intentionally separate from the 62% first-release
 ## Change control
 
 Scope changes must be added with an estimate, status, milestone classification (release gate or post-launch), and dependency. The dashboard is a read-only view; this document and its matching typed tracker data in the same PR are canonical.
+
+
+### L-09 immutable package recovery follow-up
+- PR #333: complete immutable version export (manifest + scene/media bytes); merged as `307891e`.
+- Current branch: `chatgpt/phase-l09-immutable-package-import` adds lossless private checkpoint-key export and import as a fresh immutable version, with object integrity checks, new object namespaces, transactional asset/key persistence, active-pointer compare-and-swap, and Lesson Studio import control.
+- Import does not copy student progress or checkpoint-attempt history. It is restricted to the original lesson and 25 MB decoded payload.

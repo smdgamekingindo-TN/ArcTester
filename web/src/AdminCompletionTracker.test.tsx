@@ -8,8 +8,8 @@ describe("AdminCompletionTracker", () => {
     expect(screen.getByRole("heading", { name: "ArcTester completion" })).toBeInTheDocument();
     expect(screen.getByText("62%")).toBeInTheDocument();
     expect(screen.getByText("8 of 13 release-gate points verified")).toBeInTheDocument();
-    expect(screen.getByText("50%")).toBeInTheDocument();
-    expect(screen.getByText("49 of 98 total effort points done")).toBeInTheDocument();
+    expect(screen.getByText("55%")).toBeInTheDocument();
+    expect(screen.getByText("54 of 98 total effort points done")).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "Verified first-release readiness" })).toHaveAttribute("aria-valuenow", "62");
     expect(screen.getByText(/Post-launch lesson-engine features are excluded/)).toBeInTheDocument();
     expect(screen.queryByText(/points per week/)).not.toBeInTheDocument();
@@ -21,6 +21,7 @@ describe("AdminCompletionTracker", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Filter milestone" }), { target: { value: "Post-launch" } });
 
     expect(screen.getByText("Additional declarative primitives, transitions and deterministic cross-scene seeking")).toBeInTheDocument();
+    expect(screen.getByText("Done")).toBeInTheDocument();
     // The release gate is intentionally rendered in a separate, always-visible section.
     expect(screen.getByText("Core student practice, question bank, exam, progress and admin workflows")).toBeInTheDocument();
 

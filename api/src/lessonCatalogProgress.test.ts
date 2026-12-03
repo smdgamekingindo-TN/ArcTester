@@ -34,10 +34,10 @@ describe("animated lesson progress", () => {
 describe("server-owned lesson checkpoint completion", () => {
   it("returns only distinct scene IDs with a correct persisted attempt", () => {
     expect(completedLessonCheckpointSceneIds([
-      { sceneId: "scene_2", correct: true },
-      { sceneId: "scene_2", correct: true },
-      { sceneId: "scene_3", correct: false },
-      { sceneId: "scene_4", correct: true },
+      { sceneId: "scene_2", resolved: true },
+      { sceneId: "scene_2", resolved: true },
+      { sceneId: "scene_3", resolved: false },
+      { sceneId: "scene_4", resolved: true },
     ])).toEqual(["scene_2", "scene_4"]);
   });
 });

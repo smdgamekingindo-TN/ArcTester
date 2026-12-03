@@ -126,9 +126,11 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
       setArmedTarget(null);
       window.setTimeout(() => { suppressClickRef.current = false; }, 0);
     };
+    const onPointerUp = (event: PointerEvent) => finishPointer(event);
+    const onPointerCancel = (event: PointerEvent) => finishPointer(event, true);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
-    window.addEventListener("pointercancel", onPointerUp);
+    window.addEventListener("pointercancel", onPointerCancel);
     return () => {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);

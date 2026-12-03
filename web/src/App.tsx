@@ -975,7 +975,7 @@ export default function App() {
           <StudentMastery />
         ) : activePage === "materials" ? (
           <StudentMaterials setActivePage={(page: string) => setActivePage(page as StudentPage)} />
-        ) : activePage === "coming-soon" || activePage === "path" || activePage === "lessons" || activePage === "learning-summary" || activePage === "learning" || activePage === "concepts" || activePage === "rewards" || activePage === "mastery" ? (
+        ) : activePage === "coming-soon" || activePage === "path" || activePage === "lessons" || activePage === "learning-summary" || activePage === "learning" || activePage === "concepts" ? (
           <StudentComingSoon />
         ) : (
           <>

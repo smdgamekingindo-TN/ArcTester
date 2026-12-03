@@ -56,6 +56,7 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
   const [dragTarget, setDragTarget] = useState<StudentPage | null>(null);
   const [armedTarget, setArmedTarget] = useState<StudentPage | null>(null);
   const draggingRef = useRef(false);
+  const activePointerIdRef = useRef<number | null>(null);
   const dragTargetRef = useRef<StudentPage | null>(null);
   const armedTargetRef = useRef<StudentPage | null>(null);
   const pendingGroupRef = useRef<GroupId | null>(null);
@@ -86,7 +87,7 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
 
   useEffect(() => {
     const onPointerMove = (event: PointerEvent) => {
-      if (!draggingRef.current) return;
+      if (!draggingRef.current || event.pointerId !== activePointerIdRef.current) return;
       if (!submenu) return;
       const element = document.elementFromPoint(event.clientX, event.clientY);
       const destination = element?.closest<SVGGElement>("[data-dock-page]");
@@ -107,11 +108,12 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
         }, HOLD_TO_SELECT_MS);
       }
     };
-    const onPointerUp = () => {
-      if (!draggingRef.current) return;
+    const finishPointer = (event: PointerEvent, cancelled = false) => {
+      if (!draggingRef.current || event.pointerId !== activePointerIdRef.current) return;
       draggingRef.current = false;
+      activePointerIdRef.current = null;
       clearGestureTimers();
-      const page = armedTargetRef.current;
+      const page = cancelled ? null : armedTargetRef.current;
       if (page) {
         setActivePage(page);
         setOpen(false);
@@ -130,7 +132,7 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
     return () => {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
-      window.removeEventListener("pointercancel", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerCancel);
     };
   }, [setActivePage, submenu]);
 
@@ -139,6 +141,7 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
     event.preventDefault();
     clearGestureTimers();
     draggingRef.current = true;
+    activePointerIdRef.current = event.pointerId;
     pendingGroupRef.current = group;
     dragTargetRef.current = null;
     armedTargetRef.current = null;

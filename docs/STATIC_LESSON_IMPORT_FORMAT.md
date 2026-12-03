@@ -112,3 +112,12 @@ The file is imported into the database. Do not rely on Render's local filesystem
 After importing a package, the visual storyboard editor supports adding a new diagram scene, duplicating an existing scene, moving scenes earlier or later, and deleting scenes from an unpublished draft. Scene operations preserve independent nested timeline/visual data when duplicating.
 
 The editor enforces the package's 3–24 scene range, keeps the final checkpoint pinned, and prevents deleting the only diagram or step-sequence scene. Save the draft to run the authoritative API schema validation before publishing. These controls edit the same storyboard JSON used by import, MCP authoring, and the student playback package; they do not create a second lesson format.
+
+
+## Immutable published-version backups
+
+The admin **Export complete version** action creates an `arctester-immutable-lesson-v1` backup containing the verified manifest, every scene/media object as base64, and private checkpoint answer-key rows. Treat this file as sensitive: checkpoint answers are included for lossless administrator recovery and must never be shared with students.
+
+Use **Import complete version** in the same lesson's version history to restore it. Import verifies the manifest, exact object set, canonical base64, byte lengths, MIME types and SHA-256 digests before uploading anything. It writes objects under a newly generated immutable version ID, recreates version assets and private checkpoint keys, then atomically switches the active version. It never overwrites an existing version or carries student progress/attempt history into the imported version.
+
+Imports are limited to 25 MB of decoded scene/media bytes and must target the lesson that originally produced the backup. The imported backup creates the next version number; it does not restore the old version ID or version number.

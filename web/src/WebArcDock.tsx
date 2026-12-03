@@ -250,7 +250,7 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
           <text className="web-arc-dock__brand" x="190" y="194">ARC DOCK</text>
         </svg>
         {open ? <p className="web-arc-dock__hint">{submenu ? GROUPS.find(group => group.id === submenu)!.label.toUpperCase() + " · SELECT A DESTINATION" : "MAIN MENU · SELECT A SECTION"}</p> : null}
-        <button type="button" className="web-arc-dock__toggle" onPointerDown={beginDockDrag} onClick={() => {
+        <button type="button" className="web-arc-dock__toggle" onPointerDown={beginDockDrag} onClick={() => { if (suppressClickRef.current) { suppressClickRef.current = false; return; }
           if (open) close();
           else { setOpen(true); submenuRef.current = null; setSubmenu(null); }
         }} aria-label={open ? "Close ArcDock" : "Open ArcDock"} aria-expanded={open}>

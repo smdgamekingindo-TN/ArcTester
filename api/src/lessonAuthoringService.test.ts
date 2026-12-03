@@ -14,7 +14,7 @@ const script = {
 const storyboard = {
   scenes: [
     { sceneType: "title_card", title: "Stack", narration: "Learn about stacks.", onScreenText: "", durationMs: 3000, visual: { label: "", items: [], connections: [], equation: "", steps: [] } },
-    { sceneType: "text_reveal", title: "LIFO", narration: "Last in first out describes the order.", onScreenText: "LIFO", durationMs: 4000, visual: { label: "", items: [], connections: [], equation: "", steps: [] } },
+    { sceneType: "step_sequence", title: "Push and pop", narration: "Push adds an item to the top, and pop removes the top item.", onScreenText: "Push then pop", durationMs: 4000, visual: { label: "Stack operations", items: [], connections: [], equation: "", steps: ["Push item onto the top", "Pop item from the top"] } },
     { sceneType: "checkpoint", title: "Recall", narration: "What does LIFO mean?", onScreenText: "", durationMs: 3000, visual: { label: "", items: [], connections: [], equation: "", steps: [] } },
   ],
 };

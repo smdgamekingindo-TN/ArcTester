@@ -195,3 +195,26 @@ describe("diagram camera timeline transforms", () => {
     expect(getSceneAnimationState(cameraScene, 0, true).camera).toEqual({ x: 0, y: 0, scale: 1 });
   });
 });
+
+
+describe("declarative connection path drawing", () => {
+  const pathScene: AnimatedScene = {
+    durationMs: 3000,
+    visual: { items: ["A", "B"], steps: [], connections: [{ from: "A", to: "B" }] },
+    timeline: [{ atMs: 500, action: "draw_connection", targetIndex: 0, durationMs: 1000, easing: "linear" }],
+  };
+
+  it("reveals a connection as its path draws and holds the completed path", () => {
+    expect(getSceneAnimationState(pathScene, 499).visibleConnections.has(0)).toBe(false);
+    expect(getSceneAnimationState(pathScene, 500).connectionDrawProgress[0]).toBe(0);
+    expect(getSceneAnimationState(pathScene, 1000).connectionDrawProgress[0]).toBe(0.5);
+    expect(getSceneAnimationState(pathScene, 1500).connectionDrawProgress[0]).toBe(1);
+    expect(getSceneAnimationState(pathScene, 2500).connectionDrawProgress[0]).toBe(1);
+  });
+
+  it("shows the complete path immediately when reduced motion is enabled", () => {
+    const state = getSceneAnimationState(pathScene, 0, true);
+    expect(state.visibleConnections.has(0)).toBe(true);
+    expect(state.connectionDrawProgress[0]).toBe(1);
+  });
+});

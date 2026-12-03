@@ -46,7 +46,7 @@ describe("live Vite application", () => {
 
 
 
-  it("opens the Coming Soon student roadmap page from navigation", async () => {
+  it("hides unfinished lesson pages but keeps Study materials and Coming soon available", async () => {
     fetchMock.mockImplementation((input: RequestInfo | URL) => {
       const path = String(input);
       if (path.endsWith("/auth/me")) return Promise.resolve(response(200, { user: { id: 12, email: "roadmap-student@example.com", role: "STUDENT" } }));
@@ -57,9 +57,15 @@ describe("live Vite application", () => {
     });
 
     render(<App />);
-    await navigateArcDock("Learning", "Coming soon");
-    expect(await screen.findByRole("heading", { name: "More ways to learn are on the way" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Coming in future updates" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Open ArcDock" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dashboard" }));
+    expect(screen.queryByRole("button", { name: "Learning" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Lessons" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Study materials" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Coming soon" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Coming soon" }));
+    expect(await screen.findByText("XP, levels & streaks")).toBeInTheDocument();
+    expect(screen.getByText("Rewards, achievements & leaderboard")).toBeInTheDocument();
   });
 
   it("shows an announcement once and opens notifications from the dashboard header", async () => {

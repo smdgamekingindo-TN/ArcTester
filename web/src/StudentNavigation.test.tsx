@@ -16,35 +16,66 @@ const props = {
 };
 
 describe("StudentNavigation", () => {
-  it("uses the five-section ArcDock as the student navigation instead of a duplicate sidebar", () => {
+  it("uses the four-section ArcDock as the student navigation instead of a duplicate sidebar", () => {
     render(<StudentNavigation {...props} />);
     expect(screen.getByRole("navigation", { name: "Student navigation" })).toBeInTheDocument();
     expect(screen.queryByRole("complementary", { name: "Student workspace" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
     const main = screen.getByRole("group", { name: "Semicircular navigation" });
-    for (const label of ["Dashboard", "Learning", "Exams", "Progress", "Account"]) {
+    for (const label of ["Dashboard", "Exams", "Progress", "Account"]) {
       expect(within(main).getByRole("button", { name: label })).toBeInTheDocument();
     }
+  });
+
+  it("keeps Study materials available separately from unfinished learning-game features", () => {
+    const setActivePage = vi.fn();
+    render(<StudentNavigation {...props} setActivePage={setActivePage} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
+    const dock = screen.getByRole("group", { name: "Semicircular navigation" });
+    fireEvent.click(within(dock).getByRole("button", { name: "Dashboard" }));
+    fireEvent.click(within(dock).getByRole("button", { name: "Study materials" }));
+    expect(setActivePage).toHaveBeenCalledWith("materials");
   });
 
   it("opens the curved Exams ring and navigates to Practice", () => {
     const setActivePage = vi.fn();
     render(<StudentNavigation {...props} setActivePage={setActivePage} />);
     fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
-    fireEvent.click(screen.getByRole("button", { name: "Exams" }));
     const destinations = screen.getByRole("group", { name: "Semicircular navigation" });
+    fireEvent.click(within(destinations).getByRole("button", { name: "Exams" }));
     fireEvent.click(within(destinations).getByRole("button", { name: "Practice" }));
     expect(setActivePage).toHaveBeenCalledWith("practice");
     expect(screen.getByRole("button", { name: "Open ArcDock" })).toBeInTheDocument();
   });
 
-  it("exposes learning destinations in the second curved ring", () => {
+  it("hides unfinished lesson destinations from the dock", () => {
+    render(<StudentNavigation {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
+    const dock = screen.getByRole("group", { name: "Semicircular navigation" });
+    expect(within(dock).queryByRole("button", { name: "Learning" })).not.toBeInTheDocument();
+    expect(within(dock).queryByRole("button", { name: "Lessons" })).not.toBeInTheDocument();
+    fireEvent.click(within(dock).getByRole("button", { name: "Dashboard" }));
+    expect(within(dock).getByRole("button", { name: "Study materials" })).toBeInTheDocument();
+    expect(within(dock).getByRole("button", { name: "Coming soon" })).toBeInTheDocument();
+  });
+
+  it("opens a destination by holding a section and dragging to an option", async () => {
     const setActivePage = vi.fn();
     render(<StudentNavigation {...props} setActivePage={setActivePage} />);
     fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
-    fireEvent.click(screen.getByRole("button", { name: "Learning" }));
-    fireEvent.click(screen.getByRole("button", { name: "Coming soon" }));
-    expect(setActivePage).toHaveBeenCalledWith("coming-soon");
+    const dock = screen.getByRole("group", { name: "Semicircular navigation" });
+    const exams = within(dock).getByRole("button", { name: "Exams" });
+    fireEvent.click(exams);
+    const practice = within(dock).getByRole("button", { name: "Practice" });
+    fireEvent.pointerDown(exams, { button: 0 });
+    const originalDescriptor = Object.getOwnPropertyDescriptor(document, "elementFromPoint");
+    Object.defineProperty(document, "elementFromPoint", { configurable: true, value: vi.fn(() => practice) });
+    fireEvent.pointerMove(window, { clientX: 200, clientY: 100 });
+    fireEvent.pointerUp(window);
+    expect(setActivePage).toHaveBeenCalledWith("practice");
+    expect(screen.getByRole("button", { name: "Open ArcDock" })).toBeInTheDocument();
+    if (originalDescriptor) Object.defineProperty(document, "elementFromPoint", originalDescriptor);
+    else Object.defineProperty(document, "elementFromPoint", { configurable: true, writable: true, value: undefined });
   });
 
   it("shows the unread notification count on the Home ring", () => {

@@ -34,3 +34,6 @@
 .web-arc-dock__segment{touch-action:none;user-select:none;-webkit-user-select:none}
 .web-arc-dock__segment.drag-target .web-arc-dock__segment-shape{fill:url(#arc-segment-selected);stroke:#fff;stroke-width:2.8;filter:drop-shadow(0 0 11px #75caffd9)}
 .web-arc-dock.is-open:has(.web-arc-dock__segment.drag-target){cursor:grabbing}
+
+.web-arc-dock__segment.is-subsegment.is-armed .web-arc-dock__segment-shape{fill:url(#arc-segment-selected);stroke:#fff;stroke-width:3.4;filter:drop-shadow(0 0 15px #8bd7ff)}
+.web-arc-dock__segment.is-subsegment.is-armed .web-arc-dock__caption{font-weight:800;fill:#fff}

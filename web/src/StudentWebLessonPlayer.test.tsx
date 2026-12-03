@@ -389,7 +389,7 @@ describe("StudentWebLessonPlayer", () => {
     mockedRequest.mockReset();
     mockedRequest.mockImplementation(async (path, options) => {
       if (path === "/lessons") return { ok: true, lessons: [summary] } as never;
-      if (path === "/lessons/lesson-1") return { ok: true, script: lesson.script } as never;
+      if (path === "/lessons/lesson-1/script") return { ok: true, script: lesson.script } as never;
       if (path === "/lessons/lesson-1/versions/version-1/package") return noRetryPayload as never;
       if (path === "/lessons/lesson-1/progress" && !options?.method) {
         return { progress: null, completedCheckpointSceneIds: [] } as never;

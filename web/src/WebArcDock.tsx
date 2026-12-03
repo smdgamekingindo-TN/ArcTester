@@ -54,9 +54,23 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
   const [open, setOpen] = useState(false);
   const [submenu, setSubmenu] = useState<GroupId | null>(null);
   const [dragTarget, setDragTarget] = useState<StudentPage | null>(null);
+  const [armedTarget, setArmedTarget] = useState<StudentPage | null>(null);
   const draggingRef = useRef(false);
   const dragTargetRef = useRef<StudentPage | null>(null);
+  const armedTargetRef = useRef<StudentPage | null>(null);
+  const pendingGroupRef = useRef<GroupId | null>(null);
+  const holdOpenTimerRef = useRef<number | null>(null);
+  const holdSelectTimerRef = useRef<number | null>(null);
   const suppressClickRef = useRef(false);
+  const HOLD_TO_OPEN_MS = 450;
+  const HOLD_TO_SELECT_MS = 350;
+
+  function clearGestureTimers() {
+    if (holdOpenTimerRef.current !== null) window.clearTimeout(holdOpenTimerRef.current);
+    if (holdSelectTimerRef.current !== null) window.clearTimeout(holdSelectTimerRef.current);
+    holdOpenTimerRef.current = null;
+    holdSelectTimerRef.current = null;
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -73,23 +87,41 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
   useEffect(() => {
     const onPointerMove = (event: PointerEvent) => {
       if (!draggingRef.current) return;
+      if (!submenu) return;
       const element = document.elementFromPoint(event.clientX, event.clientY);
       const destination = element?.closest<SVGGElement>("[data-dock-page]");
       const page = destination?.dataset.dockPage as StudentPage | undefined;
+      if (page === dragTargetRef.current) return;
+      if (holdSelectTimerRef.current !== null) window.clearTimeout(holdSelectTimerRef.current);
+      holdSelectTimerRef.current = null;
       dragTargetRef.current = page ?? null;
+      armedTargetRef.current = null;
+      setArmedTarget(null);
       setDragTarget(page ?? null);
+      if (page) {
+        holdSelectTimerRef.current = window.setTimeout(() => {
+          if (dragTargetRef.current === page && draggingRef.current) {
+            armedTargetRef.current = page;
+            setArmedTarget(page);
+          }
+        }, HOLD_TO_SELECT_MS);
+      }
     };
     const onPointerUp = () => {
       if (!draggingRef.current) return;
       draggingRef.current = false;
-      const page = dragTargetRef.current;
+      clearGestureTimers();
+      const page = armedTargetRef.current;
       if (page) {
         setActivePage(page);
         setOpen(false);
         setSubmenu(null);
       }
+      pendingGroupRef.current = null;
       dragTargetRef.current = null;
+      armedTargetRef.current = null;
       setDragTarget(null);
+      setArmedTarget(null);
       window.setTimeout(() => { suppressClickRef.current = false; }, 0);
     };
     window.addEventListener("pointermove", onPointerMove);
@@ -100,16 +132,24 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerUp);
     };
-  }, [setActivePage]);
+  }, [setActivePage, submenu]);
 
   function beginDrag(group: GroupId, event: ReactPointerEvent<SVGGElement>) {
     if (event.button > 0) return;
     event.preventDefault();
-    suppressClickRef.current = true;
+    clearGestureTimers();
     draggingRef.current = true;
+    pendingGroupRef.current = group;
     dragTargetRef.current = null;
+    armedTargetRef.current = null;
     setDragTarget(null);
-    setSubmenu(group);
+    setArmedTarget(null);
+    holdOpenTimerRef.current = window.setTimeout(() => {
+      if (draggingRef.current && pendingGroupRef.current === group) {
+        suppressClickRef.current = true;
+        setSubmenu(group);
+      }
+    }, HOLD_TO_OPEN_MS);
   }
 
   function close() {
@@ -157,7 +197,7 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
               const end = 180 + (index + 1) * 180 / items.length;
               const [x, y] = polar(147.5, (start + end) / 2);
               const selected = activePage === item.page;
-              return <g key={item.page} className={"web-arc-dock__segment is-subsegment" + (selected ? " selected" : "") + (dragTarget === item.page ? " drag-target" : "")} data-dock-page={item.page} role="button" tabIndex={open ? 0 : -1} aria-label={item.label} aria-pressed={selected} onClick={() => { if (suppressClickRef.current) { suppressClickRef.current = false; return; } select(item.page); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); select(item.page); } }}>
+              return <g key={item.page} className={"web-arc-dock__segment is-subsegment" + (selected ? " selected" : "") + (dragTarget === item.page ? " drag-target" : "") + (armedTarget === item.page ? " is-armed" : "")} data-dock-page={item.page} role="button" tabIndex={open ? 0 : -1} aria-label={item.label} aria-pressed={selected} onClick={() => { if (suppressClickRef.current) { suppressClickRef.current = false; return; } select(item.page); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); select(item.page); } }}>
                 <path className="web-arc-dock__segment-shape" d={sector(175, 120, start, end)} />
                 <text className="web-arc-dock__glyph" x={x} y={y - 2}>{item.icon}</text>
                 <text className="web-arc-dock__caption" x={x} y={y + 11}>{item.page === "learning-summary" ? "Summary" : item.page === "ai-practice" ? "AI + MCP" : item.page === "question-bank" ? "Questions" : item.page === "assignments" ? "Assigned" : item.page === "notifications" ? "Alerts" : item.page === "announcements" ? "News" : item.label}</text>

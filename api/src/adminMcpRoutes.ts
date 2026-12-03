@@ -9,6 +9,7 @@ import { QuestionInputSchema, hashQuestion, encodeOptions } from "./questions.js
 import { evaluateModelArtifacts, predictActiveModel } from "./modelInference.js";
 import { getPerformanceOverview } from "./analytics.js";
 import { LessonSceneSchema, LessonScriptSchema, LessonStoryboardSchema } from "./lessonGeneration.js";
+import { validateLessonAuthoringContent } from "./lessonAuthoringService.js";
 import { getLessonSceneTemplate, LESSON_SCENE_TEMPLATES } from "./lessonSceneTemplates.js";
 
 const PREFIX = "arc_admin_";
@@ -555,10 +556,26 @@ export function adminMcpRouter(db: PrismaClient): Router {
         }
         case "validate_lesson_draft": {
           if (!scope(key, "lessons:read")) return res.json(rpcError(id, -32003, "Missing lessons:read scope."));
-          const input = z.object({ script: z.unknown(), storyboard: z.unknown() }).strict().parse(args);
-          const script = LessonScriptSchema.parse(input.script), storyboard = LessonStoryboardSchema.parse(input.storyboard);
-          output = { valid: true, title: script.title, sceneCount: storyboard.scenes.length, timelineActionCount: storyboard.scenes.reduce((count, scene) => count + scene.timeline.length, 0), durationMs: storyboard.scenes.reduce((sum, scene) => sum + scene.durationMs, 0) };
-          summary = "validated lesson package with " + storyboard.scenes.length + " scenes"; break;
+          const input = z.object({
+            lessonId: z.string().trim().min(1).max(64).optional(),
+            script: z.unknown().optional(),
+            storyboard: z.unknown().optional(),
+          }).strict().refine((value) => value.lessonId ? value.script === undefined && value.storyboard === undefined : value.script !== undefined && value.storyboard !== undefined, {
+            message: "Provide either lessonId or both script and storyboard.",
+          }).parse(args);
+          let scriptValue: unknown, storyboardValue: unknown;
+          if (input.lessonId) {
+            const draft = await db.lessonDraft.findUnique({ where: { id: input.lessonId }, select: { scriptJson: true, storyboardJson: true } });
+            if (!draft) return res.json(rpcError(id, -32004, "Lesson draft not found."));
+            scriptValue = JSON.parse(draft.scriptJson);
+            storyboardValue = JSON.parse(draft.storyboardJson);
+          } else {
+            scriptValue = input.script;
+            storyboardValue = input.storyboard;
+          }
+          const validated = validateLessonAuthoringContent(scriptValue, storyboardValue);
+          output = { valid: true, title: validated.script.title, ...validated.metrics };
+          summary = "validated lesson package with " + validated.metrics.sceneCount + " scenes"; break;
         }
         case "list_students": {
           if (!scope(key, "students:read")) return res.json(rpcError(id, -32003, "Missing students:read scope."));

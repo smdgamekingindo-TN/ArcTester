@@ -223,6 +223,25 @@ export async function publishLessonDraftVersion(
   }
 }
 
+
+export async function rollbackLessonDraftVersion(db: PrismaClient, lessonId: string, targetVersionId: string) {
+  const draft = await db.lessonDraft.findUnique({ where: { id: lessonId }, select: { id: true, status: true, activeVersionId: true } });
+  if (!draft) throw new Error("LESSON_DRAFT_NOT_FOUND");
+  if (draft.status !== "PUBLISHED" || !draft.activeVersionId) throw new Error("LESSON_DRAFT_NOT_PUBLISHED");
+  const target = await db.lessonVersion.findFirst({
+    where: { id: targetVersionId, lessonDraftId: lessonId, status: "READY" },
+    select: { id: true, version: true },
+  });
+  if (!target) throw new Error("LESSON_VERSION_NOT_RESTORABLE");
+  if (target.id === draft.activeVersionId) throw new Error("LESSON_VERSION_ALREADY_ACTIVE");
+  const changed = await db.lessonDraft.updateMany({
+    where: { id: lessonId, status: "PUBLISHED", activeVersionId: draft.activeVersionId },
+    data: { activeVersionId: target.id },
+  });
+  if (changed.count !== 1) throw new Error("LESSON_DRAFT_CHANGED_DURING_ROLLBACK");
+  return { versionId: target.id, version: target.version };
+}
+
 export function lessonPackageAdminRouter(db: PrismaClient): Router {
   const router = Router();
   router.get("/admin/lesson-assets", requireAuth, requireAdmin(db), async (req, res, next) => {
@@ -263,6 +282,37 @@ export function lessonPackageAdminRouter(db: PrismaClient): Router {
       });
     } catch (error) {
       next(error);
+    }
+  });
+  router.get("/admin/lesson-drafts/:id/versions", requireAuth, requireAdmin(db), async (req, res, next) => {
+    try {
+      const lessonId = req.params.id;
+      if (!lessonId || !/^[A-Za-z0-9_-]{1,64}$/.test(lessonId)) return res.status(400).json({ error: "Lesson ID is invalid." });
+      const draft = await db.lessonDraft.findUnique({ where: { id: lessonId }, select: { id: true, status: true, activeVersionId: true } });
+      if (!draft) return res.status(404).json({ error: "Lesson draft was not found." });
+      const versions = await db.lessonVersion.findMany({
+        where: { lessonDraftId: lessonId },
+        select: { id: true, version: true, status: true, createdAt: true, verifiedAt: true, publishedAt: true, manifestSha256: true },
+        orderBy: { version: "desc" },
+      });
+      return res.json({ versions: versions.map((version) => ({ ...version, isActive: version.id === draft.activeVersionId })) });
+    } catch (error) { return next(error); }
+  });
+  router.post("/admin/lesson-drafts/:id/package/rollback", requireAuth, requireAdmin(db), async (req, res, next) => {
+    try {
+      const lessonId = req.params.id;
+      if (!lessonId || !/^[A-Za-z0-9_-]{1,64}$/.test(lessonId)) return res.status(400).json({ error: "Lesson ID is invalid." });
+      const body = z.object({ versionId: z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/) }).strict().safeParse(req.body);
+      if (!body.success) return res.status(400).json({ error: "A valid versionId is required." });
+      const version = await rollbackLessonDraftVersion(db, lessonId, body.data.versionId);
+      return res.json({ ok: true, activeVersion: version });
+    } catch (error) {
+      if (error instanceof Error && error.message === "LESSON_DRAFT_NOT_FOUND") return res.status(404).json({ error: "Lesson draft was not found." });
+      if (error instanceof Error && error.message === "LESSON_VERSION_NOT_RESTORABLE") return res.status(404).json({ error: "A READY version for this lesson was not found." });
+      if (error instanceof Error && error.message === "LESSON_DRAFT_NOT_PUBLISHED") return res.status(409).json({ error: "Only a published lesson can restore a previous version." });
+      if (error instanceof Error && error.message === "LESSON_VERSION_ALREADY_ACTIVE") return res.status(409).json({ error: "This version is already active." });
+      if (error instanceof Error && error.message === "LESSON_DRAFT_CHANGED_DURING_ROLLBACK") return res.status(409).json({ error: "The active lesson changed during rollback. Refresh the version history and retry." });
+      return next(error);
     }
   });
   router.post("/admin/lesson-drafts/:id/package/publish", requireAuth, requireAdmin(db), async (req: AuthedRequest, res, next) => {

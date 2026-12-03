@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildWaveformPeaks, getCaptionWaveformSegments, waveformPositionToMs } from "./lessonAudioWaveform";
+import { audioClockToTimelineMs, buildWaveformPeaks, getCaptionWaveformSegments, waveformPositionToMs } from "./lessonAudioWaveform";
 
 describe("lesson audio waveform helpers", () => {
   it("builds bounded peak buckets across mono and stereo channels", () => {
@@ -39,5 +39,22 @@ describe("lesson audio waveform helpers", () => {
       { index: 1, leftPct: 0, widthPct: 5, text: "B" },
       { index: 2, leftPct: 90, widthPct: 10, text: "C" },
     ]);
+  });
+});
+
+
+describe("audio clock to lesson timeline synchronization", () => {
+  it("maps media seconds to scene-local milliseconds", () => {
+    expect(audioClockToTimelineMs(1.25, 5000)).toBe(1250);
+    expect(audioClockToTimelineMs(0, 5000)).toBe(0);
+  });
+  it("clamps audio outside the authored scene duration", () => {
+    expect(audioClockToTimelineMs(-2, 5000)).toBe(0);
+    expect(audioClockToTimelineMs(8, 5000)).toBe(5000);
+  });
+  it("fails safely for invalid clocks and non-positive scene durations", () => {
+    expect(audioClockToTimelineMs(Number.NaN, 5000)).toBe(0);
+    expect(audioClockToTimelineMs(Infinity, 5000)).toBe(0);
+    expect(audioClockToTimelineMs(2, 0)).toBe(0);
   });
 });

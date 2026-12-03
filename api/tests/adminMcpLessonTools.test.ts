@@ -222,4 +222,45 @@ describe("administrator MCP lesson and animation authoring", () => {
     })).rejects.toThrow(/immutable/i);
     await server.db.lessonDraft.delete({ where: { id: lessonId } });
   });
+
+  it("denies lesson publishing when the MCP key lacks lessons:publish", async () => {
+    const admin = await server.db.user.create({
+      data: { email: "admin-mcp-no-publish@arctester.test", passwordHash: "test-only", role: "ADMIN" },
+    });
+    const restrictedBearer = "arc_admin_" + randomBytes(32).toString("base64url");
+    await server.db.adminMcpKey.create({
+      data: {
+        userId: admin.id,
+        name: "lesson-authoring-without-publish",
+        keyHash: digest(restrictedBearer),
+        scopes: ["lessons:read", "lessons:write"],
+      },
+    });
+
+    const response = await fetch(server.baseUrl + "/mcp/admin", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer " + restrictedBearer },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 3,
+        method: "tools/call",
+        params: {
+          name: "publish_lesson_draft",
+          arguments: {
+            lessonId: "not-a-real-draft",
+            expectedUpdatedAt: new Date().toISOString(),
+            confirm: true,
+          },
+        },
+      }),
+    });
+    const body = await response.json() as { error?: { code?: number; message?: string }; result?: unknown };
+
+    expect(response.status).toBe(200);
+    expect(body.error).toMatchObject({
+      code: -32003,
+      message: "Missing lessons:publish scope.",
+    });
+    expect(body.result).toBeUndefined();
+  });
 });

@@ -14,8 +14,6 @@ import StudentAnnouncementDialog from "./StudentAnnouncementDialog";
 import StudentNotificationsInbox from "./StudentNotificationsInbox";
 import { useStudentCommunications, type StudentNotification } from "./useStudentCommunications";
 import StudentProgress, { DashboardProgressSummary } from "./StudentProgress";
-import StudentGamification from "./StudentGamification";
-import StudentMastery from "./StudentMastery";
 import StudentQuestionBankBrowser from "./StudentQuestionBankBrowser";
 import StudentQuestionBankStats from "./StudentQuestionBankStats";
 import StudentDashboardWelcome from "./StudentDashboardWelcome";
@@ -319,7 +317,7 @@ export default function App() {
       "/exam": "assignments",
       "/question-bank": "question-bank",
       "/notifications": "notifications",
-      "/announcements": "dashboard",
+      "/announcements": "notifications",
       "/account": "account",
       "/settings": "account",
       "/progress": "progress",
@@ -969,13 +967,11 @@ export default function App() {
           <StudentProgress />
         ) : activePage === "analytics" ? (
           <StudentAnalytics setActivePage={(page: string) => setActivePage(page as StudentPage)} />
-        ) : activePage === "rewards" ? (
-          <StudentGamification />
-        ) : activePage === "mastery" ? (
-          <StudentMastery />
+        ) : activePage === "rewards" || activePage === "mastery" ? (
+          <StudentComingSoon />
         ) : activePage === "materials" ? (
           <StudentMaterials setActivePage={(page: string) => setActivePage(page as StudentPage)} />
-        ) : activePage === "coming-soon" ? (
+        ) : activePage === "coming-soon" || activePage === "path" || activePage === "lessons" || activePage === "learning-summary" || activePage === "learning" || activePage === "concepts" ? (
           <StudentComingSoon />
         ) : (
           <>

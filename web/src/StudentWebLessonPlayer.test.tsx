@@ -92,6 +92,9 @@ describe("StudentWebLessonPlayer", () => {
       .mockResolvedValueOnce({ ok: true, lessons: [summary] } as never)
       .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
       .mockResolvedValueOnce(interactivePayload as never)
+      .mockResolvedValueOnce({ progress: null, completedCheckpointSceneIds: [] } as never)
+      .mockResolvedValueOnce({ ok: true } as never)
+      .mockResolvedValueOnce({ ok: true } as never)
       .mockResolvedValueOnce({ correct: false, canRetry: true, attemptsRemaining: 1, attemptNumber: 1 } as never)
       .mockResolvedValueOnce({ correct: true, canRetry: false, attemptsRemaining: 0, attemptNumber: 2, explanation: "Array indexes start at zero." } as never);
     render(<StudentWebLessonPlayer />);
@@ -143,6 +146,9 @@ describe("StudentWebLessonPlayer", () => {
       .mockResolvedValueOnce({ ok: true, lessons: [summary] } as never)
       .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
       .mockResolvedValueOnce(tracePayload as never)
+      .mockResolvedValueOnce({ progress: null, completedCheckpointSceneIds: [] } as never)
+      .mockResolvedValueOnce({ ok: true } as never)
+      .mockResolvedValueOnce({ ok: true } as never)
       .mockResolvedValueOnce({ correct: true, canRetry: false, attemptsRemaining: 0, attemptNumber: 1, explanation: "The final stack has B at the top and size 2." } as never);
     render(<StudentWebLessonPlayer />);
     fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));
@@ -381,11 +387,19 @@ describe("StudentWebLessonPlayer", () => {
       } : entry),
     };
     mockedRequest.mockReset();
-    mockedRequest
-      .mockResolvedValueOnce({ ok: true, lessons: [summary] } as never)
-      .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
-      .mockResolvedValueOnce(noRetryPayload as never)
-      .mockResolvedValueOnce({ correct: false, canRetry: false, attemptsRemaining: 0, attemptNumber: 1 } as never);
+    mockedRequest.mockImplementation(async (path, options) => {
+      if (path === "/lessons") return { ok: true, lessons: [summary] } as never;
+      if (path === "/lessons/lesson-1/script") return { ok: true, script: lesson.script } as never;
+      if (path === "/lessons/lesson-1/versions/version-1/package") return noRetryPayload as never;
+      if (path === "/lessons/lesson-1/progress" && !options?.method) {
+        return { progress: null, completedCheckpointSceneIds: [] } as never;
+      }
+      if (path === "/lessons/lesson-1/progress" && options?.method === "POST") return { ok: true } as never;
+      if (path === "/lessons/lesson-1/versions/version-1/checkpoints/scene_3/attempts") {
+        return { correct: false, canRetry: false, attemptsRemaining: 0, attemptNumber: 1 } as never;
+      }
+      throw new Error(`Unexpected lesson request: ${path}`);
+    });
     render(<StudentWebLessonPlayer />);
     fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));
     fireEvent.click(await screen.findByRole("button", { name: /Next scene/ }));

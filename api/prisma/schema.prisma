@@ -888,6 +888,7 @@ model LessonCheckpointAttempt {
   requestId        String
   attemptNumber    Int
   correct          Boolean
+  resolved         Boolean  @default(false)
   createdAt        DateTime @default(now())
   @@unique([userId, lessonVersionId, sceneId, requestId])
   @@unique([userId, lessonVersionId, sceneId, attemptNumber])

@@ -135,6 +135,10 @@ export function mergeAnimatedLessonProgress(
   };
 }
 
+export function completedLessonCheckpointSceneIds(attempts: Array<{ sceneId: string; resolved: boolean }>): string[] {
+  return [...new Set(attempts.filter((attempt) => attempt.resolved).map((attempt) => attempt.sceneId))];
+}
+
 export function lessonCatalogRouter(db: PrismaClient): Router {
   const router = Router();
 
@@ -148,11 +152,17 @@ export function lessonCatalogRouter(db: PrismaClient): Router {
       if (!lessonId || !Identifier.test(lessonId) || !versionId || !Identifier.test(versionId)) return res.status(400).json({ error: "Lesson or version ID is invalid." });
       const lesson = await getActiveLessonVersion(db, lessonId, versionId);
       if (!lesson || !isContentAudienceVisible(lesson as ContentAudience, account)) return res.status(404).json({ error: "Published lesson version was not found." });
-      const progress = await db.animatedLessonProgress.findUnique({
-        where: { userId_lessonVersionId: { userId: account.id, lessonVersionId: versionId } },
-        select: { currentSceneIndex: true, furthestSceneIndex: true, startedAt: true, lastViewedAt: true, completedAt: true },
-      });
-      return res.json({ progress });
+      const [progress, completedAttempts] = await Promise.all([
+        db.animatedLessonProgress.findUnique({
+          where: { userId_lessonVersionId: { userId: account.id, lessonVersionId: versionId } },
+          select: { currentSceneIndex: true, furthestSceneIndex: true, startedAt: true, lastViewedAt: true, completedAt: true },
+        }),
+        db.lessonCheckpointAttempt.findMany({
+          where: { userId: account.id, lessonVersionId: versionId, resolved: true },
+          select: { sceneId: true, resolved: true },
+        }),
+      ]);
+      return res.json({ progress, completedCheckpointSceneIds: completedLessonCheckpointSceneIds(completedAttempts) });
     } catch (error) { return next(error); }
   });
 
@@ -260,7 +270,7 @@ export function lessonCatalogRouter(db: PrismaClient): Router {
       }
       try {
         await db.lessonCheckpointAttempt.create({
-          data: { userId: account.id, lessonVersionId: versionId, sceneId, requestId: body.data.requestId, attemptNumber, correct: result.correct },
+          data: { userId: account.id, lessonVersionId: versionId, sceneId, requestId: body.data.requestId, attemptNumber, correct: result.correct, resolved: result.correct || !result.canRetry },
         });
       } catch (error) {
         if (error && typeof error === "object" && "code" in error && error.code === "P2002") return res.status(409).json({ error: "A checkpoint attempt was submitted concurrently. Refresh the checkpoint and try again." });

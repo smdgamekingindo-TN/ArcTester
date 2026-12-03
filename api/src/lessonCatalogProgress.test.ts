@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeAnimatedLessonProgress } from "./lessonCatalogRoutes.js";
+import { completedLessonCheckpointSceneIds, mergeAnimatedLessonProgress } from "./lessonCatalogRoutes.js";
 
 describe("animated lesson progress", () => {
   const now = new Date("2026-12-02T12:00:00.000Z");
@@ -27,5 +27,17 @@ describe("animated lesson progress", () => {
   it("preserves the original completion timestamp on later visits", () => {
     const completedAt = new Date("2026-12-01T10:00:00.000Z");
     expect(mergeAnimatedLessonProgress({ furthestSceneIndex: 3, completedAt }, 0, 4, now).completedAt).toEqual(completedAt);
+  });
+});
+
+
+describe("server-owned lesson checkpoint completion", () => {
+  it("returns only distinct scene IDs for resolved attempts, including exhausted retries", () => {
+    expect(completedLessonCheckpointSceneIds([
+      { sceneId: "scene_2", resolved: true },
+      { sceneId: "scene_2", resolved: true },
+      { sceneId: "scene_3", resolved: false },
+      { sceneId: "scene_4", resolved: true },
+    ])).toEqual(["scene_2", "scene_4"]);
   });
 });

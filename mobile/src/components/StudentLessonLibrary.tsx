@@ -52,6 +52,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
   const [progressTrackWidth, setProgressTrackWidth] = useState(0);
   const [completedCheckpointIndices, setCompletedCheckpointIndices] = useState<Set<number>>(new Set());
   const pendingSeekRef = useRef<number | null>(null);
+  const progressSyncQueueRef = useRef<Promise<void>>(Promise.resolve());
   const timelineRef = useRef(0);
   const audioPlayer = useAudioPlayer(null, { downloadFirst: true, updateInterval: 100 });
   const audioStatus = useAudioPlayerStatus(audioPlayer);
@@ -167,6 +168,21 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     void setLocalValue(progressKey(userId, activeLesson.id), JSON.stringify({ sceneIndex: safeIndex, completed }));
   }, [activeLesson?.id, safeIndex, completed, userId]);
 
+  useEffect(() => {
+    const versionId = activeLesson?.package?.versionId;
+    if (!activeLesson || !versionId || !authToken) return;
+    const lessonId = activeLesson.id;
+    const url = `${apiBaseUrl}/lessons/${encodeURIComponent(lessonId)}/versions/${encodeURIComponent(versionId)}/progress`;
+    const payload = JSON.stringify({ sceneIndex: safeIndex });
+    progressSyncQueueRef.current = progressSyncQueueRef.current
+      .then(async () => {
+        const response = await fetch(url, { method: "POST", headers: { authorization: `Bearer ${authToken}`, "content-type": "application/json" }, body: payload });
+        if (!response.ok) throw new Error("Lesson progress sync failed.");
+      })
+      .catch(() => { /* Local progress remains available and will be reconciled on the next open. */ });
+  }, [activeLesson?.id, activeLesson?.package?.versionId, safeIndex, authToken, apiBaseUrl]);
+
+
   const openLesson = async (summary: PublishedLessonSummary) => {
     setError("");
     setCompleted(false);
@@ -182,7 +198,24 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
           setCompleted(saved.completed === true);
         }
       } catch { /* A bad local progress record should not block the lesson. */ }
-      setCompletedCheckpointIndices(new Set());
+      let restoredCheckpointSceneIds: string[] = [];
+      if (authToken && lesson.package?.versionId) {
+        try {
+          const response = await fetch(`${apiBaseUrl}/lessons/${encodeURIComponent(lesson.id)}/versions/${encodeURIComponent(lesson.package.versionId)}/progress`, {
+            headers: { authorization: `Bearer ${authToken}` },
+          });
+          if (response.ok) {
+            const remote = await response.json() as { progress?: { currentSceneIndex?: unknown; completedAt?: string | null } | null; completedCheckpointSceneIds?: unknown };
+            if (typeof remote.progress?.currentSceneIndex === "number") savedIndex = clampSceneIndex(remote.progress.currentSceneIndex, lesson.storyboard.scenes.length);
+            if (Array.isArray(remote.completedCheckpointSceneIds)) restoredCheckpointSceneIds = remote.completedCheckpointSceneIds.filter((value): value is string => typeof value === "string");
+            if (remote.progress?.completedAt) setCompleted(true);
+          }
+        } catch { /* Keep local progress when the server is unavailable or the device is offline. */ }
+      }
+      setCompletedCheckpointIndices(new Set(restoredCheckpointSceneIds.flatMap((sceneId) => {
+        const sceneNumber = Number(sceneId.slice("scene_".length));
+        return sceneId.startsWith("scene_") && Number.isInteger(sceneNumber) ? [sceneNumber - 1] : [];
+      }).filter((index) => Number.isInteger(index) && index >= 0 && index < lesson.storyboard.scenes.length)));
       pendingSeekRef.current = null;
       setActiveLesson(lesson);
       setSceneIndex(savedIndex);

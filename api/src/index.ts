@@ -185,8 +185,9 @@ export function buildApp(database: PrismaClient = db): express.Express {
       return next();
     }
     const isLessonAudioUpload = /^\/admin\/lesson-drafts\/[^/]+\/scenes\/\d+\/audio$/.test(req.path);
+    const isLessonPackageImport = /^\/admin\/lesson-drafts\/[^/]+\/package\/import$/.test(req.path);
     const isDriveFileMutation = req.path === "/admin/drive-files" || /^\/admin\/drive-files\/[^/]+$/.test(req.path);
-    express.json({ limit: isLessonAudioUpload ? "18mb" : isDriveFileMutation ? "3mb" : "1mb" })(req, res, next);
+    express.json({ limit: isLessonPackageImport ? "40mb" : isLessonAudioUpload ? "18mb" : isDriveFileMutation ? "3mb" : "1mb" })(req, res, next);
   });
   app.use(cookieCsrfGuard);
   app.use(auditRequestMiddleware(database));

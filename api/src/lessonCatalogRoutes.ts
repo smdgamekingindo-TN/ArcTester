@@ -135,8 +135,8 @@ export function mergeAnimatedLessonProgress(
   };
 }
 
-export function completedLessonCheckpointSceneIds(attempts: Array<{ sceneId: string; correct: boolean }>): string[] {
-  return [...new Set(attempts.filter((attempt) => attempt.correct).map((attempt) => attempt.sceneId))];
+export function completedLessonCheckpointSceneIds(attempts: Array<{ sceneId: string; resolved: boolean }>): string[] {
+  return [...new Set(attempts.filter((attempt) => attempt.resolved).map((attempt) => attempt.sceneId))];
 }
 
 export function lessonCatalogRouter(db: PrismaClient): Router {
@@ -158,8 +158,8 @@ export function lessonCatalogRouter(db: PrismaClient): Router {
           select: { currentSceneIndex: true, furthestSceneIndex: true, startedAt: true, lastViewedAt: true, completedAt: true },
         }),
         db.lessonCheckpointAttempt.findMany({
-          where: { userId: account.id, lessonVersionId: versionId, correct: true },
-          select: { sceneId: true, correct: true },
+          where: { userId: account.id, lessonVersionId: versionId, resolved: true },
+          select: { sceneId: true, resolved: true },
         }),
       ]);
       return res.json({ progress, completedCheckpointSceneIds: completedLessonCheckpointSceneIds(completedAttempts) });
@@ -270,7 +270,7 @@ export function lessonCatalogRouter(db: PrismaClient): Router {
       }
       try {
         await db.lessonCheckpointAttempt.create({
-          data: { userId: account.id, lessonVersionId: versionId, sceneId, requestId: body.data.requestId, attemptNumber, correct: result.correct },
+          data: { userId: account.id, lessonVersionId: versionId, sceneId, requestId: body.data.requestId, attemptNumber, correct: result.correct, resolved: result.correct || !result.canRetry },
         });
       } catch (error) {
         if (error && typeof error === "object" && "code" in error && error.code === "P2002") return res.status(409).json({ error: "A checkpoint attempt was submitted concurrently. Refresh the checkpoint and try again." });

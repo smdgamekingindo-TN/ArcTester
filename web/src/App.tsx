@@ -319,7 +319,7 @@ export default function App() {
       "/exam": "assignments",
       "/question-bank": "question-bank",
       "/notifications": "notifications",
-      "/announcements": "dashboard",
+      "/announcements": "notifications",
       "/account": "account",
       "/settings": "account",
       "/progress": "progress",
@@ -975,7 +975,7 @@ export default function App() {
           <StudentMastery />
         ) : activePage === "materials" ? (
           <StudentMaterials setActivePage={(page: string) => setActivePage(page as StudentPage)} />
-        ) : activePage === "coming-soon" ? (
+        ) : activePage === "coming-soon" || activePage === "path" || activePage === "lessons" || activePage === "learning-summary" || activePage === "learning" || activePage === "concepts" || activePage === "rewards" || activePage === "mastery" ? (
           <StudentComingSoon />
         ) : (
           <>

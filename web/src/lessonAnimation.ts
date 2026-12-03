@@ -1,7 +1,8 @@
 export type MorphShape = "square" | "rounded" | "pill";
+export type SceneTransition = "fade" | "slide_left" | "slide_right" | "slide_up" | "slide_down" | "zoom_in" | "zoom_out";
 export type TimelineAction = {
   atMs: number;
-  action: "reveal_item" | "highlight_item" | "reveal_step" | "highlight_step" | "reveal_connection" | "highlight_connection" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item" | "morph_item" | "pulse_item" | "camera_transform" | "draw_connection";
+  action: "reveal_item" | "highlight_item" | "reveal_step" | "highlight_step" | "reveal_connection" | "highlight_connection" | "emphasize_text" | "move_item" | "scale_item" | "rotate_item" | "fade_item" | "morph_item" | "pulse_item" | "camera_transform" | "draw_connection" | "scene_transition";
   targetIndex?: number;
   durationMs?: number;
   easing?: "linear" | "ease_in" | "ease_out" | "ease_in_out";
@@ -11,6 +12,7 @@ export type TimelineAction = {
   rotationDeg?: number;
   opacity?: number;
   shape?: MorphShape;
+  transition?: SceneTransition;
 };
 
 export type AnimatedScene = {
@@ -71,6 +73,7 @@ export type SceneAnimationState = {
   emphasizeText: boolean;
   itemMotion: ItemMotion[];
   camera: { x: number; y: number; scale: number };
+  sceneTransition: { opacity: number; x: number; y: number; scale: number };
 };
 
 function easeProgress(progress: number, easing: TimelineAction["easing"] = "linear"): number {
@@ -79,6 +82,26 @@ function easeProgress(progress: number, easing: TimelineAction["easing"] = "line
   if (easing === "ease_out") return 1 - (1 - t) * (1 - t);
   if (easing === "ease_in_out") return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
   return t;
+}
+
+function getSceneTransition(actions: TimelineAction[], now: number, reducedMotion: boolean): SceneAnimationState["sceneTransition"] {
+  const neutral = { opacity: 1, x: 0, y: 0, scale: 1 };
+  if (reducedMotion) return neutral;
+  const cue = actions.filter((action) => action.action === "scene_transition")
+    .sort((a, b) => a.atMs - b.atMs).at(-1);
+  if (!cue || now < cue.atMs) return neutral;
+  const progress = easeProgress((now - cue.atMs) / Math.max(1, cue.durationMs ?? 600), cue.easing);
+  const remaining = 1 - progress;
+  switch (cue.transition ?? "fade") {
+    case "slide_left": return { opacity: 1, x: 48 * remaining, y: 0, scale: 1 };
+    case "slide_right": return { opacity: 1, x: -48 * remaining, y: 0, scale: 1 };
+    case "slide_up": return { opacity: 1, x: 0, y: 48 * remaining, scale: 1 };
+    case "slide_down": return { opacity: 1, x: 0, y: -48 * remaining, scale: 1 };
+    case "zoom_in": return { opacity: 1, x: 0, y: 0, scale: 1 - 0.2 * remaining };
+    case "zoom_out": return { opacity: 1, x: 0, y: 0, scale: 1 + 0.2 * remaining };
+    case "fade":
+    default: return { opacity: progress, x: 0, y: 0, scale: 1 };
+  }
 }
 
 function morphRadius(actions: TimelineAction[], now: number): number {
@@ -125,6 +148,7 @@ export function getSceneAnimationState(scene: AnimatedScene, timeMs: number, red
   const highlightedConnections = new Set<number>();
   const timeline = scene.timeline ?? [];
   const now = reducedMotion ? scene.durationMs : Math.max(0, Math.min(scene.durationMs, Number.isFinite(timeMs) ? timeMs : 0));
+  const sceneTransition = getSceneTransition(timeline, now, reducedMotion);
   const connectionDrawProgress = Array.from({ length: connectionCount }, (_, index) => {
     if (reducedMotion) return 1;
     const cue = timeline.filter((action) => action.action === "draw_connection" && action.targetIndex === index).sort((a, b) => a.atMs - b.atMs).at(-1);
@@ -150,7 +174,7 @@ export function getSceneAnimationState(scene: AnimatedScene, timeMs: number, red
     };
   });
   if (reducedMotion || timeline.length === 0) {
-    return { visibleItems, highlightedItems, visibleSteps, highlightedSteps, visibleConnections, highlightedConnections, connectionDrawProgress, emphasizeText: false, itemMotion, camera };
+    return { visibleItems, highlightedItems, visibleSteps, highlightedSteps, visibleConnections, highlightedConnections, connectionDrawProgress, emphasizeText: false, itemMotion, camera, sceneTransition };
   }
 
   const revealItems = new Set(timeline.filter((action) => action.action === "reveal_item").map((action) => action.targetIndex));
@@ -172,5 +196,5 @@ export function getSceneAnimationState(scene: AnimatedScene, timeMs: number, red
     if (action.action === "highlight_item" && active && action.targetIndex !== undefined) highlightedItems.add(action.targetIndex);
     if (action.action === "emphasize_text" && active) emphasizeText = true;
   }
-  return { visibleItems, highlightedItems, visibleSteps, highlightedSteps, visibleConnections, highlightedConnections, connectionDrawProgress, emphasizeText, itemMotion, camera };
+  return { visibleItems, highlightedItems, visibleSteps, highlightedSteps, visibleConnections, highlightedConnections, connectionDrawProgress, emphasizeText, itemMotion, camera, sceneTransition };
 }

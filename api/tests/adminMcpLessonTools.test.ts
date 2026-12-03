@@ -216,6 +216,16 @@ describe("administrator MCP lesson and animation authoring", () => {
       draft: { id: lessonId, title: script.title, status: "PUBLISHED" },
       humanConfirmationRequired: true,
     });
+
+    const publishAudit = await server.db.adminMcpAuditLog.findFirst({
+      where: { tool: "publish_lesson_draft", success: true, actorId: Number((await server.db.adminMcpKey.findUnique({ where: { keyHash: digest(bearer) }, select: { userId: true } }))?.userId) },
+      orderBy: { createdAt: "desc" },
+    });
+    expect(publishAudit).toMatchObject({
+      tool: "publish_lesson_draft",
+      success: true,
+      summary: "published human-reviewed lesson draft " + lessonId,
+    });
     await expect(callTool("update_lesson_draft", {
       lessonId, expectedUpdatedAt: reviewedUpdatedAt,
       title: script.title, script: updatedScript, storyboard: afterAnimation.draft.storyboard,
@@ -262,5 +272,16 @@ describe("administrator MCP lesson and animation authoring", () => {
       message: "Missing lessons:publish scope.",
     });
     expect(body.result).toBeUndefined();
+
+    const deniedAudit = await server.db.adminMcpAuditLog.findFirst({
+      where: { tool: "publish_lesson_draft", actorId: admin.id },
+      orderBy: { createdAt: "desc" },
+    });
+    expect(deniedAudit).toMatchObject({
+      actorId: admin.id,
+      tool: "publish_lesson_draft",
+      success: false,
+      summary: "",
+    });
   });
 });

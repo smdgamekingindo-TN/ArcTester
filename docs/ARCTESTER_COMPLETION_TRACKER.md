@@ -1,6 +1,6 @@
 # ArcTester Completion Tracker
 
-**Last reconciled:** 2026-12-02  
+**Last reconciled:** 2026-12-03  
 **Main baseline:** PR #305 merged; lesson asset registry delivered through PRs #306–#311
 
 ## What the percentages mean
@@ -44,7 +44,7 @@ These capabilities are already implemented and are included only in the full-roa
 | L-06 | Waveform editing and robust audio-clock/timeline synchronization | 5 | In progress | Timed captions, waveform preview and per-scene narration upload are implemented; verify clock drift on real devices |
 | L-07 | Searchable asset registry with source, license, version, hash and accessibility metadata | 5 | Done | Metadata persistence, advisory quality audit, admin search API and Lesson Studio browser merged in PRs #306–#311 |
 | L-08 | Reusable prediction, trace, matching/order, parameter-change and feedback interactions | 8 | In progress | Existing runtime supports choice/order/prediction/trace and matching-pair checkpoints; bounded numeric parameter schema/grading and web/mobile numeric controls are implemented; richer trace-state controls and server-owned progress/mastery remain |
-| L-09 | End-to-end authoring: scene editing, preview, validation, export/import and publish/rollback | 8 | In progress | PR #331 adds validated source-JSON export in the existing import format; binary asset bundling, full version export/import and publish rollback remain |
+| L-09 | End-to-end authoring: scene editing, preview, validation, export/import and publish/rollback | 8 | In progress | PR #331 adds validated source-JSON export. This change adds READY-version history and atomic active-version rollback; binary asset bundling and full immutable version export/import remain |
 | L-10 | Shared visual-admin and MCP authoring/validation/review/publish services | 8 | Not started | Same schemas, validators, authorization and audit trail |
 | L-11 | Complete and review one Stack or Queue vertical-slice lesson | 5 | Not started | 5–8 scenes, reviewed Telugu-English narration, 3+ checkpoints, citations/source evidence |
 | L-12 | Expand reviewed ECET CSE lesson templates and subject coverage | 8 | Not started | Scale only after the vertical slice is accepted |

@@ -18,6 +18,7 @@ type DraftSummary = {
   provider: string; model: string; createdAt: string; updatedAt: string;
   audienceScope?: "ALL" | "COLLEGE" | "BRANCH" | "STUDENTS"; targetCollegeCode?: string | null; targetCollegeName?: string | null; targetBranchCode?: string | null; targetBranchName?: string | null; targetStudentIdsJson?: string | null;
 };
+type LessonVersionSummary = { id: string; version: number; status: string; createdAt: string; verifiedAt?: string | null; publishedAt?: string | null; manifestSha256?: string | null; isActive: boolean };
 type DraftRecord = DraftSummary & {
   sourceTitle: string; sourceText: string; scriptJson: string; storyboardJson: string;
 };
@@ -44,6 +45,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 export default function AdminLessonStudio() {
   const importFileRef = useRef<HTMLInputElement>(null);
   const [drafts, setDrafts] = useState<DraftSummary[]>([]);
+  const [versions, setVersions] = useState<LessonVersionSummary[]>([]);
   const [showAssetBrowser, setShowAssetBrowser] = useState(false);
   const [selectedId, setSelectedId] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("DRAFT");
@@ -106,12 +108,19 @@ export default function AdminLessonStudio() {
     setDrafts(result.drafts || []);
   }
 
+  async function refreshVersions(id: string) {
+    const result = await request<{ versions: LessonVersionSummary[] }>(`/admin/lesson-drafts/${encodeURIComponent(id)}/versions`);
+    setVersions(result.versions || []);
+  }
+
   async function openDraft(id: string) {
     setBusy(true); setError(""); setNotice("");
     try {
       const result = await request<{draft:DraftRecord}>(`/admin/lesson-drafts/${encodeURIComponent(id)}`);
       const draft = result.draft;
       setSelectedId(draft.id); setSelectedStatus(draft.status); setTitle(draft.title);
+      setVersions([]);
+      await refreshVersions(draft.id).catch(e => setError((e as Error).message));
       setAudienceScope(draft.audienceScope ?? "ALL");
       setTargetCollegeCode(draft.targetCollegeCode ?? ""); setTargetCollegeName(draft.targetCollegeName ?? "");
       setTargetBranchCode(draft.targetBranchCode ?? ""); setTargetBranchName(draft.targetBranchName ?? "");
@@ -527,8 +536,24 @@ export default function AdminLessonStudio() {
       const result = await request<{version:{version:number;versionId:string;sceneCount:number;uploadedObjectCount:number;reusedObjectCount:number}}>("/admin/lesson-drafts/" + encodeURIComponent(selectedId) + "/package/publish", { method: "POST", body: "{}" });
       setSelectedStatus("PUBLISHED");
       await refreshDrafts();
+      await refreshVersions(selectedId);
       setNotice("Published immutable lesson version " + result.version.version + " (" + result.version.sceneCount + " scenes). " + result.version.uploadedObjectCount + " objects uploaded, " + result.version.reusedObjectCount + " reused. Students can now load this verified version.");
     } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
+
+  async function rollbackPublishedVersion(version: LessonVersionSummary) {
+    if (!selectedId || version.isActive || version.status !== "READY") return;
+    if (!window.confirm(`Restore published version ${version.version}? Students will receive this version as the active lesson.`)) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await request<{ activeVersion: { version: number } }>(`/admin/lesson-drafts/${encodeURIComponent(selectedId)}/package/rollback`, {
+        method: "POST", body: JSON.stringify({ versionId: version.id }),
+      });
+      await refreshVersions(selectedId);
+      await refreshDrafts();
+      setNotice(`Version ${result.activeVersion.version} is now active. Previous versions remain unchanged.`);
+    } catch (e) { setError((e as Error).message || "Could not restore this lesson version."); }
     finally { setBusy(false); }
   }
 
@@ -574,6 +599,13 @@ export default function AdminLessonStudio() {
     </div>
     {selectedId && <section className="admin-panel lesson-editor-panel">
       <div className="admin-panel-head"><div><p className="eyebrow">STEP 2 · REVIEW & PUBLISH</p><h2>Review lesson draft</h2><p>Edits are schema-validated by the API. Scene JSON is data only—not code.</p><span className="status status-pending">{selectedStatus}</span></div><div className="row wrap"><button className="button button-secondary" type="button" disabled={busy} onClick={() => void exportLessonPackage()}>Export lesson package</button>{selectedStatus === "DRAFT" ? <><button className="primary" disabled={busy || !title.trim()} onClick={() => void saveDraft()}>Save draft</button><button className="button button-secondary" disabled={busy || !!parsedStoryboard.error || authoringErrors.length > 0 || !parsedStoryboard.scenes.length} onClick={() => void publishDraft()}>Publish lesson</button><button className="button button-danger" disabled={busy} onClick={() => void deleteDraft()}>Delete draft</button></> : <strong className="status status-used">Published · Student visible</strong>}</div></div>
+      {versions.length > 0 && <section className="admin-panel" aria-label="Published lesson version history">
+        <div className="admin-panel-head"><div><p className="eyebrow">VERSION CONTROL</p><h3>Published version history</h3><p className="muted">Restore a verified version without editing or overwriting its immutable package.</p></div><button className="ghost" type="button" disabled={busy} onClick={() => void refreshVersions(selectedId).catch(e => setError((e as Error).message))}>Refresh versions</button></div>
+        <div className="stack">{versions.map(version => <article className="study-material-admin-card" key={version.id}>
+          <div className="study-material-admin-main"><div><strong>Version {version.version}</strong><p className="muted">{version.status} · Created {new Date(version.createdAt).toLocaleString()}</p><small>{version.manifestSha256 ? `SHA-256 ${version.manifestSha256.slice(0, 16)}…` : "No manifest checksum recorded"}</small></div><span className={version.isActive ? "status status-used" : "status status-pending"}>{version.isActive ? "ACTIVE" : version.status}</span></div>
+          {!version.isActive && version.status === "READY" && <button className="button button-secondary" type="button" disabled={busy} onClick={() => void rollbackPublishedVersion(version)}>Restore this version</button>}
+        </article>)}</div>
+      </section>}
       <section className="notice lesson-authoring-preflight" aria-label="Lesson publishing validation">
         <div className="row wrap" style={{ justifyContent: "space-between", alignItems: "center" }}>
           <strong>Publishing preflight</strong>

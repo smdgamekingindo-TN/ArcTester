@@ -59,7 +59,7 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
   const dragTargetRef = useRef<StudentPage | null>(null);
   const armedTargetRef = useRef<StudentPage | null>(null);
   const pendingGroupRef = useRef<GroupId | null>(null);
-  const holdOpenTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
+  const holdOpenTimerRef = useRef<number | null>(null);
   const holdSelectTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
   const suppressClickRef = useRef(false);
   const HOLD_TO_OPEN_MS = 450;
@@ -138,7 +138,6 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
     if (event.button > 0) return;
     event.preventDefault();
     clearGestureTimers();
-    suppressClickRef.current = true;
     draggingRef.current = true;
     pendingGroupRef.current = group;
     dragTargetRef.current = null;
@@ -147,6 +146,7 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
     setArmedTarget(null);
     holdOpenTimerRef.current = window.setTimeout(() => {
       if (draggingRef.current && pendingGroupRef.current === group) {
+        suppressClickRef.current = true;
         setSubmenu(group);
       }
     }, HOLD_TO_OPEN_MS);

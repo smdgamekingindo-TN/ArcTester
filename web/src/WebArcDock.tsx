@@ -60,7 +60,7 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
   const armedTargetRef = useRef<StudentPage | null>(null);
   const pendingGroupRef = useRef<GroupId | null>(null);
   const holdOpenTimerRef = useRef<number | null>(null);
-  const holdSelectTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
+  const holdSelectTimerRef = useRef<number | null>(null);
   const suppressClickRef = useRef(false);
   const HOLD_TO_OPEN_MS = 450;
   const HOLD_TO_SELECT_MS = 350;

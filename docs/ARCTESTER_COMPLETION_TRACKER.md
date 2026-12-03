@@ -1,7 +1,7 @@
 # ArcTester Completion Tracker
 
 **Last reconciled:** 2026-12-03  
-**Main baseline:** PR #305 merged; lesson asset registry delivered through PRs #306–#311
+**Main baseline:** PR #335 merged; lesson asset registry delivered through PRs #306–#311
 
 ## What the percentages mean
 
@@ -45,7 +45,7 @@ These capabilities are already implemented and are included only in the full-roa
 | L-07 | Searchable asset registry with source, license, version, hash and accessibility metadata | 5 | Done | Metadata persistence, advisory quality audit, admin search API and Lesson Studio browser merged in PRs #306–#311 |
 | L-08 | Reusable prediction, trace, matching/order, parameter-change and feedback interactions | 8 | In progress | Existing runtime supports choice/order/prediction/trace and matching-pair checkpoints; bounded numeric parameter schema/grading and web/mobile numeric controls are implemented; richer trace-state controls and server-owned progress/mastery remain |
 | L-09 | End-to-end authoring: scene editing, preview, validation, export/import and publish/rollback | 8 | In progress | PR #331 adds source-JSON export; PR #332 adds READY-version history and atomic active-version rollback. This change adds checksum-verified immutable package backup export with scene/media bytes. Importing immutable backups as new versions remains |
-| L-10 | Shared visual-admin and MCP authoring/validation/review/publish services | 8 | Not started | Same schemas, validators, authorization and audit trail |
+| L-10 | Shared visual-admin and MCP authoring/validation/review/publish services | 8 | In progress | PR #335 shares canonical validation; current branch shares compare-and-swap publishing and explicit MCP confirmation/scope. Human subject review remains required |
 | L-11 | Complete and review one Stack or Queue vertical-slice lesson | 5 | Not started | 5–8 scenes, reviewed Telugu-English narration, 3+ checkpoints, citations/source evidence |
 | L-12 | Expand reviewed ECET CSE lesson templates and subject coverage | 8 | Not started | Scale only after the vertical slice is accepted |
 | L-13 | Low-end Android, slow-network, offline/reconnect, accessibility and reduced-motion acceptance | 5 | Not started | Automated CI plus documented physical-device/manual results |
@@ -83,6 +83,8 @@ Scope changes must be added with an estimate, status, milestone classification (
 
 
 ### L-10 shared authoring services
-- Current branch `chatgpt/phase-l10-shared-lesson-validation` extracts canonical script/storyboard validation into `lessonAuthoringService.ts`.
+- PR #335 (`chatgpt/phase-l10-shared-lesson-validation`) merged as `0bda4c4`; it extracts canonical script/storyboard validation into `lessonAuthoringService.ts`.
 - Visual-admin draft publishing validation and Admin MCP `validate_lesson_draft` now call the same service. MCP can validate either a saved `lessonId` or a supplied script/storyboard pair without modifying or publishing content.
 - Added parity and invalid-content tests. Broader shared review/publish orchestration and visual-admin/MCP parity remain in progress.
+
+- Current branch `chatgpt/phase-l10-shared-lesson-publishing` moves the publish state transition into the shared service, adds exact-updatedAt review freshness checks, and exposes a `lessons:publish`-scoped MCP tool requiring `confirm=true`. Human factual/syllabus/source/accessibility/license review remains mandatory; CI and merge are pending.

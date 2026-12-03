@@ -29,6 +29,7 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
   const [timeMs, setTimeMs] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [selectedItem, setSelectedItem] = useState(0);
+  const [selectedConnection, setSelectedConnection] = useState(0);
   const [trackProperty, setTrackProperty] = useState<TrackProperty>("move_item");
   const [moveAxis, setMoveAxis] = useState<"x" | "y">("x");
   const [cameraAxis, setCameraAxis] = useState<"x" | "y" | "scale">("scale");
@@ -114,6 +115,18 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
     onTimelineChange(sortTimelineCues([...(scene.timeline ?? []), action]));
   }
 
+  function addPathDrawCue() {
+    if (!connections.length || selectedConnection < 0 || selectedConnection >= connections.length) return;
+    const action: TimelineAction = {
+      atMs: Math.max(0, Math.min(duration - 1, Math.round(timeMs))),
+      durationMs: 1000,
+      easing: "ease_in_out",
+      action: "draw_connection",
+      targetIndex: selectedConnection,
+    };
+    onTimelineChange(sortTimelineCues([...(scene.timeline ?? []), action]));
+  }
+
   function removeKeyframe(targetIndex: number) {
     onTimelineChange(removeTimelineCue(scene.timeline ?? [], targetIndex));
   }
@@ -148,10 +161,14 @@ export default function LessonAnimationPreview({ scene, sceneNumber, onTimelineC
         const motion = animation.itemMotion[index];
         return <button type="button" key={index} aria-pressed={selectedItem === index} aria-label={`Select object ${index + 1}: ${item}`} className={`lesson-animation-preview-item${animation.highlightedItems.has(index) ? " is-highlighted" : ""}${selectedItem === index ? " is-selected" : ""}`} style={{ opacity: animation.visibleItems.has(index) ? motion.opacity : 0, borderRadius: `${motion.borderRadius}px`, transform: `translate(${motion.x}px, ${motion.y}px) scale(${motion.scale * motion.pulseScale}) rotate(${motion.rotationDeg}deg)` }} onClick={() => setSelectedItem(index)}>{item}</button>;
       })}</div>}
-      {connections.length > 0 && <ul className="lesson-animation-preview-connections">{connections.map((connection, index) => animation.visibleConnections.has(index) ? <li key={index} className={animation.highlightedConnections.has(index) ? "is-highlighted" : ""}>{connection.from} → {connection.to}{connection.label ? ` · ${connection.label}` : ""}</li> : null)}</ul>}</div>}
+      {connections.length > 0 && <ul className="lesson-animation-preview-connections">{connections.map((connection, index) => animation.visibleConnections.has(index) ? <li key={index} className={animation.highlightedConnections.has(index) ? "is-highlighted" : ""}><span>{connection.from} → {connection.to}{connection.label ? ` · ${connection.label}` : ""}</span><span className="lesson-animation-path-track" aria-label={`Path draw progress ${Math.round(animation.connectionDrawProgress[index] * 100)} percent`}><span style={{ width: `${animation.connectionDrawProgress[index] * 100}%` }} /></span></li> : null)}</ul>}</div>}
       {steps.length > 0 && <ol className="lesson-animation-preview-steps">{steps.map((step, index) => <li key={index} className={`${animation.visibleSteps.has(index) ? "is-visible" : ""}${animation.highlightedSteps.has(index) ? " is-highlighted" : ""}`}>{step}</li>)}</ol>}
       {!scene.onScreenText && !scene.visual?.equation && !items.length && !steps.length && !connections.length && <p className="muted">Add on-screen text, diagram items, connections, an equation, or steps to preview this scene.</p>}
     </div>
+    {connections.length > 0 && <div className="lesson-animation-path-controls">
+      <label>Connection<select aria-label={`Scene ${sceneNumber} selected connection`} value={selectedConnection} onChange={event => setSelectedConnection(Number(event.target.value))}>{connections.map((connection, index) => <option key={index} value={index}>{index + 1}. {connection.from} → {connection.to}</option>)}</select></label>
+      <button type="button" className="button button-secondary" onClick={addPathDrawCue}>Add path-draw cue at playhead</button>
+    </div>}
     {items.length > 0 && <div className="lesson-animation-track-editor">
       <div className="lesson-animation-track-heading"><strong>Object tracks</strong><small>{items.length} selectable objects · {scene.timeline?.length ?? 0} keyframes/cues</small></div><div className="lesson-animation-multitrack" aria-label={`Scene ${sceneNumber} multi-track timeline`}>
         <div className="lesson-animation-multitrack-ruler"><span>0s</span><span>{formatTime(duration / 2)}</span><span>{formatTime(duration)}</span></div>

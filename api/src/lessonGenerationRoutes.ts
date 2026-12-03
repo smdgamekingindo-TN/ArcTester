@@ -6,7 +6,7 @@ import { requireAdmin, requireAuth, type AuthedRequest } from "./auth.js";
 import { badRequest, notFound } from "./errors.js";
 import { LessonScriptSchema, LessonStoryboardSchema } from "./lessonGeneration.js";
 import { isContentAudienceVisible, type ContentAudience } from "./contentAudience.js";
-import { validateLessonAuthoringJson } from "./lessonAuthoringService.js";
+import { publishLessonDraft, validateLessonAuthoringJson } from "./lessonAuthoringService.js";
 
 const UpdateLessonDraftSchema = z.object({
   title: z.string().trim().min(3).max(160),
@@ -349,32 +349,12 @@ export function lessonGenerationRouter(db: PrismaClient): Router {
   router.post("/admin/lesson-drafts/:id/publish", requireAuth, requireAdmin(db), async (req, res, next) => {
     try {
       const id = z.string().trim().min(1).max(64).parse(req.params.id);
-      const existing = await db.lessonDraft.findUnique({
-        where: { id },
-        select: { id: true, status: true, scriptJson: true, storyboardJson: true },
-      });
-      if (!existing) return next(notFound("Lesson draft was not found."));
-      if (existing.status !== "DRAFT") return next(badRequest("Only unpublished lesson drafts can be published."));
-      try {
-        validateLessonDraftForPublish(existing.scriptJson, existing.storyboardJson);
-      } catch (error) {
-        if (error instanceof z.ZodError || error instanceof SyntaxError) {
-          return next(badRequest("Lesson script or storyboard failed validation. Fix the draft before publishing."));
-        }
-        throw error;
-      }
-      const published = await db.lessonDraft.updateMany({
-        where: {
-          id,
-          status: "DRAFT",
-          scriptJson: existing.scriptJson,
-          storyboardJson: existing.storyboardJson,
-        },
-        data: { status: "PUBLISHED" },
-      });
-      if (published.count !== 1) return next(badRequest("The draft changed while publishing. Refresh and review it again."));
-      const draft = await db.lessonDraft.findUnique({ where: { id } });
-      return res.json({ ok: true, draft });
+      const result = await publishLessonDraft(db, id);
+      if (result.status === "NOT_FOUND") return next(notFound("Lesson draft was not found."));
+      if (result.status === "NOT_DRAFT") return next(badRequest("Only unpublished lesson drafts can be published."));
+      if (result.status === "INVALID") return next(badRequest("Lesson script or storyboard failed validation. Fix the draft before publishing."));
+      if (result.status === "STALE" || result.status === "CONFLICT") return next(badRequest("The draft changed while publishing. Refresh and review it again."));
+      return res.json({ ok: true, draft: result.draft, validation: result.metrics });
     } catch (error) {
       if (error instanceof z.ZodError) return next(badRequest("Lesson ID is invalid."));
       return next(error);

@@ -9,11 +9,11 @@ import { QuestionInputSchema, hashQuestion, encodeOptions } from "./questions.js
 import { evaluateModelArtifacts, predictActiveModel } from "./modelInference.js";
 import { getPerformanceOverview } from "./analytics.js";
 import { LessonSceneSchema, LessonScriptSchema, LessonStoryboardSchema } from "./lessonGeneration.js";
-import { validateLessonAuthoringContent } from "./lessonAuthoringService.js";
+import { publishLessonDraft, validateLessonAuthoringContent } from "./lessonAuthoringService.js";
 import { getLessonSceneTemplate, LESSON_SCENE_TEMPLATES } from "./lessonSceneTemplates.js";
 
 const PREFIX = "arc_admin_";
-const SCOPES = ["questions:read", "questions:create", "questions:review", "papers:create", "papers:read", "papers:publish", "exams:assign", "announcements:write", "activity:read", "models:read", "models:monitoring:read", "models:dataset:create", "models:verification:read", "models:train", "models:register", "models:evaluate", "models:activate", "students:read", "students:manage", "students:review", "lessons:read", "lessons:write", "animations:write"] as const;
+const SCOPES = ["questions:read", "questions:create", "questions:review", "papers:create", "papers:read", "papers:publish", "exams:assign", "announcements:write", "activity:read", "models:read", "models:monitoring:read", "models:dataset:create", "models:verification:read", "models:train", "models:register", "models:evaluate", "models:activate", "students:read", "students:manage", "students:review", "lessons:read", "lessons:write", "lessons:publish", "animations:write"] as const;
 const sha = (v: string) => createHash("sha256").update(v).digest("hex");
 type KeyContext = { id: string; userId: number; scopes: string[] };
 function scope(key: KeyContext, required: string) { return key.scopes.includes(required); }
@@ -160,6 +160,7 @@ export function adminMcpRouter(db: PrismaClient): Router {
         { name: "analyze_lesson_quality", description: "Run a deterministic authoring QA audit for instructional completeness, visual variety, narration, examples, checkpoints, source grounding and timeline cues. Returns actionable warnings; it does not modify or approve content. Requires lessons:read.", inputSchema: { type: "object", required: ["script","storyboard"], properties: { script: { type: "object" }, storyboard: { type: "object" } } } },
         { name: "get_lesson_authoring_guide", description: "Return the canonical ArcTester authoring playbook for AI lesson builders: scene patterns, narration standards, animation cues, checkpoint rules, accessibility and review requirements. Requires lessons:read.", inputSchema: { type: "object", properties: {} } },
         { name: "validate_lesson_draft", description: "Run the canonical server-side lesson validator on either a saved lessonId or a supplied script and storyboard. Does not save, approve or publish. Requires lessons:read.", inputSchema: { type: "object", properties: { lessonId: { type: "string", minLength: 1, maxLength: 64 }, script: { type: "object" }, storyboard: { type: "object" } }, oneOf: [{ required: ["lessonId"] }, { required: ["script","storyboard"] }] } },
+        { name: "publish_lesson_draft", description: "Publish a lesson draft only after human review. Fetch the draft first, review factual accuracy, syllabus fit, sources, answer keys, language, accessibility and asset licenses, then call with its exact updatedAt and confirm=true. Requires lessons:publish.", inputSchema: { type: "object", required: ["lessonId","expectedUpdatedAt","confirm"], properties: { lessonId: { type: "string", minLength: 1, maxLength: 64 }, expectedUpdatedAt: { type: "string", format: "date-time" }, confirm: { type: "boolean", const: true } } } },
         { name: "get_admin_system_health", description: "Read privacy-safe operational counts for students, question review, exams, assignments, sessions and submissions. Does not expose secrets or raw student answers. Requires activity:read.", inputSchema: { type: "object", properties: {} } },
       ] } });
     }
@@ -576,6 +577,21 @@ export function adminMcpRouter(db: PrismaClient): Router {
           const validated = validateLessonAuthoringContent(scriptValue, storyboardValue);
           output = { valid: true, title: validated.script.title, ...validated.metrics };
           summary = "validated lesson package with " + validated.metrics.sceneCount + " scenes"; break;
+        }
+        case "publish_lesson_draft": {
+          if (!scope(key, "lessons:publish")) return res.json(rpcError(id, -32003, "Missing lessons:publish scope."));
+          const input = z.object({
+            lessonId: z.string().trim().min(1).max(64),
+            expectedUpdatedAt: z.string().datetime(),
+            confirm: z.literal(true),
+          }).strict().parse(args);
+          const result = await publishLessonDraft(db, input.lessonId, new Date(input.expectedUpdatedAt));
+          if (result.status === "NOT_FOUND") return res.json(rpcError(id, -32004, "Lesson draft not found."));
+          if (result.status === "NOT_DRAFT") return res.json(rpcError(id, -32002, "Only unpublished lesson drafts can be published."));
+          if (result.status === "INVALID") return res.json(rpcError(id, -32602, "Lesson content failed canonical validation or title consistency checks."));
+          if (result.status === "STALE" || result.status === "CONFLICT") return res.json(rpcError(id, -32009, "Lesson draft changed after review. Fetch it again and repeat human review before publishing."));
+          output = { draft: result.draft, validation: result.metrics, humanConfirmationRequired: true };
+          summary = "published human-reviewed lesson draft " + result.draft.id; break;
         }
         case "list_students": {
           if (!scope(key, "students:read")) return res.json(rpcError(id, -32003, "Missing students:read scope."));

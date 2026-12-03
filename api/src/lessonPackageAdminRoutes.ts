@@ -235,6 +235,9 @@ type ImmutableLessonBackup = {
 
 const ImmutableLessonBackupSchema = z.object({
   packageFormat: z.literal("arctester-immutable-lesson-v1"),
+  exportedAt: z.string().datetime().optional(),
+  lesson: z.object({ title: z.string().max(180), subject: z.string().max(100), topic: z.string().max(160) }).strict().optional(),
+  version: z.object({ id: z.string().max(64), number: z.number().int().positive() }).strict().optional(),
   manifest: z.unknown(),
   objects: z.array(z.object({
     key: z.string().min(1).max(512),

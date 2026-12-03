@@ -910,7 +910,7 @@ export default function App() {
         <OnlineStatusBanner />
         {activePage === "about" ? (
           <StudentAbout />
-        ) : activePage === "account" ? (
+        ) : activePage === "account" || activePage === "settings" ? (
           <StudentAccountSettings
             page={activePage}
             email={user.email}

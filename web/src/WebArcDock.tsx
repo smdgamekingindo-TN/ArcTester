@@ -104,7 +104,7 @@ export default function WebArcDock({ activePage, setActivePage, unreadNotificati
   }, [setActivePage]);
 
   function beginDrag(group: GroupId, event: ReactPointerEvent<SVGGElement>) {
-    if (event.button !== 0) return;
+    if (event.button > 0) return;
     event.preventDefault();
     suppressClickRef.current = true;
     draggingRef.current = true;

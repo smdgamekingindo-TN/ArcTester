@@ -124,6 +124,7 @@ export function getSceneAnimationState(scene: AnimatedScene, timeMs: number, red
   const visibleConnections = new Set(Array.from({ length: connectionCount }, (_, index) => index));
   const highlightedConnections = new Set<number>();
   const timeline = scene.timeline ?? [];
+  const now = reducedMotion ? scene.durationMs : Math.max(0, Math.min(scene.durationMs, Number.isFinite(timeMs) ? timeMs : 0));
   const connectionDrawProgress = Array.from({ length: connectionCount }, (_, index) => {
     if (reducedMotion) return 1;
     const cue = timeline.filter((action) => action.action === "draw_connection" && action.targetIndex === index).sort((a, b) => a.atMs - b.atMs).at(-1);
@@ -131,7 +132,6 @@ export function getSceneAnimationState(scene: AnimatedScene, timeMs: number, red
     if (now < cue.atMs) return 0;
     return easeProgress((now - cue.atMs) / Math.max(1, cue.durationMs ?? 1000), cue.easing);
   });
-  const now = reducedMotion ? scene.durationMs : Math.max(0, Math.min(scene.durationMs, Number.isFinite(timeMs) ? timeMs : 0));
   const camera = reducedMotion ? { x: 0, y: 0, scale: 1 } : {
     x: keyframedValue(timeline, now, "camera_transform", "x", 0),
     y: keyframedValue(timeline, now, "camera_transform", "y", 0),

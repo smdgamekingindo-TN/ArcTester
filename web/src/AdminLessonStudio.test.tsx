@@ -255,7 +255,9 @@ describe("AdminLessonStudio", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Open draft" }));
     expect(await screen.findByRole("heading", { name: "Review lesson draft" })).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Scene 3 type"), { target: { value: "checkpoint" } });
+    // The shared draft fixture already contains an interaction. Remove it first so
+    // this test exercises the editor's empty-to-configured authoring path.
+    fireEvent.click(screen.getByRole("button", { name: "Remove checkpoint interaction" }));
     fireEvent.click(await screen.findByRole("button", { name: "Add checkpoint interaction" }));
     fireEvent.change(screen.getByLabelText("Scene 3 interaction prompt"), { target: { value: "Which item is popped first?" } });
     fireEvent.change(screen.getByLabelText("Scene 3 interaction options"), { target: { value: "A\nB\nC" } });

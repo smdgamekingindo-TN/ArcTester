@@ -8,6 +8,7 @@ import LessonAnimationPreview from "./LessonAnimationPreview";
 import LessonAudioWaveform from "./LessonAudioWaveform";
 import "./LessonStudioOverview.css";
 import { addLessonScene, duplicateLessonScene, moveLessonScene, removeLessonScene } from "./lessonSceneEditor";
+import { validateLessonForPublishing } from "./lessonAuthoringValidation";
 
 const API = (import.meta.env.VITE_API_URL || "https://arctester.onrender.com").replace(/\/+$/, "");
 const MAX_IMPORT_FILE_BYTES = 256 * 1024;
@@ -198,6 +199,9 @@ export default function AdminLessonStudio() {
       return { scenes: [] as Scene[], error: storyboardText.trim() ? "Storyboard JSON is not valid JSON yet." : "" };
     }
   }, [storyboardText]);
+  const authoringIssues = useMemo(() => validateLessonForPublishing(parsedStoryboard.scenes), [parsedStoryboard.scenes]);
+  const authoringErrors = authoringIssues.filter(issue => issue.severity === "error");
+  const authoringWarnings = authoringIssues.filter(issue => issue.severity === "warning");
 
   function updateScene(index: number, patch: Partial<Scene>) {
     try {
@@ -488,6 +492,10 @@ export default function AdminLessonStudio() {
 
   async function publishDraft() {
     if (!selectedId || selectedStatus !== "DRAFT") return;
+    if (parsedStoryboard.error || authoringErrors.length) {
+      setError("Fix the lesson validation errors before publishing.");
+      return;
+    }
     if (!window.confirm("Publish this reviewed lesson? Students will be able to see it immediately.")) return;
     setBusy(true); setError(""); setNotice("");
     try {
@@ -540,7 +548,18 @@ export default function AdminLessonStudio() {
       </section>
     </div>
     {selectedId && <section className="admin-panel lesson-editor-panel">
-      <div className="admin-panel-head"><div><p className="eyebrow">STEP 2 · REVIEW & PUBLISH</p><h2>Review lesson draft</h2><p>Edits are schema-validated by the API. Scene JSON is data only—not code.</p><span className="status status-pending">{selectedStatus}</span></div><div className="row wrap">{selectedStatus === "DRAFT" ? <><button className="primary" disabled={busy || !title.trim()} onClick={() => void saveDraft()}>Save draft</button><button className="button button-secondary" disabled={busy || !!parsedStoryboard.error || !parsedStoryboard.scenes.length} onClick={() => void publishDraft()}>Publish lesson</button><button className="button button-danger" disabled={busy} onClick={() => void deleteDraft()}>Delete draft</button></> : <strong className="status status-used">Published · Student visible</strong>}</div></div>
+      <div className="admin-panel-head"><div><p className="eyebrow">STEP 2 · REVIEW & PUBLISH</p><h2>Review lesson draft</h2><p>Edits are schema-validated by the API. Scene JSON is data only—not code.</p><span className="status status-pending">{selectedStatus}</span></div><div className="row wrap">{selectedStatus === "DRAFT" ? <><button className="primary" disabled={busy || !title.trim()} onClick={() => void saveDraft()}>Save draft</button><button className="button button-secondary" disabled={busy || !!parsedStoryboard.error || authoringErrors.length > 0 || !parsedStoryboard.scenes.length} onClick={() => void publishDraft()}>Publish lesson</button><button className="button button-danger" disabled={busy} onClick={() => void deleteDraft()}>Delete draft</button></> : <strong className="status status-used">Published · Student visible</strong>}</div></div>
+      <section className="notice lesson-authoring-preflight" aria-label="Lesson publishing validation">
+        <div className="row wrap" style={{ justifyContent: "space-between", alignItems: "center" }}>
+          <strong>Publishing preflight</strong>
+          <span className={authoringErrors.length ? "status status-pending" : "status status-used"}>{authoringErrors.length ? `${authoringErrors.length} errors` : "No blocking errors"}</span>
+        </div>
+        <p className="muted">{parsedStoryboard.error || `${parsedStoryboard.scenes.length} scenes checked · ${authoringWarnings.length} warnings`}</p>
+        {authoringErrors.length || authoringWarnings.length ? <ul>
+          {authoringErrors.map((issue, index) => <li className="error" key={`error-${index}`}>{issue.message}</li>)}
+          {authoringWarnings.map((issue, index) => <li className="muted" key={`warning-${index}`}>{issue.message}</li>)}
+        </ul> : <p role="status">Scene content, captions and checkpoint structure passed the local preflight. The API still performs authoritative validation when saving and publishing.</p>}
+      </section>
       <fieldset disabled={selectedStatus !== "DRAFT"} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
       <label>Lesson title<input value={title} onChange={e => setTitle(e.target.value)}/></label>
       <label>Content audience<select aria-label="Lesson audience scope" value={audienceScope} onChange={e => setAudienceScope(e.target.value as typeof audienceScope)}><option value="ALL">All students</option><option value="COLLEGE">One college</option><option value="BRANCH">One diploma branch</option><option value="STUDENTS">Selected students</option></select></label>

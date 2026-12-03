@@ -15,7 +15,7 @@ const script = {
 const storyboard = { scenes: [
   { sceneType: "title_card", title: "Stack", narration: "Introduce the stack data structure.", onScreenText: "Stack", durationMs: 3000, visual: {} },
   { sceneType: "step_sequence", title: "Push", narration: "Show how values are added to the top.", onScreenText: "Push", durationMs: 5000, visual: { steps: ["Push A", "Push B"] } },
-  { sceneType: "checkpoint", title: "Recall", narration: "Recall which item is removed first.", onScreenText: "Which pops first?", durationMs: 4000, visual: {} },
+  { sceneType: "checkpoint", title: "Recall", narration: "Recall which item is removed first.", onScreenText: "Which pops first?", durationMs: 4000, visual: {}, interaction: { type: "single_choice", prompt: "Which item is removed first?", options: ["A", "B"], correctOptionIndices: [1], explanation: "A stack uses last in, first out order." } },
 ] };
 const draft = {
   id: "draft-1", title: script.title, subject: "Computer Science", topic: "Stacks",
@@ -255,7 +255,9 @@ describe("AdminLessonStudio", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Open draft" }));
     expect(await screen.findByRole("heading", { name: "Review lesson draft" })).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Scene 3 type"), { target: { value: "checkpoint" } });
+    // The shared draft fixture already contains an interaction. Remove it first so
+    // this test exercises the editor's empty-to-configured authoring path.
+    fireEvent.click(screen.getByRole("button", { name: "Remove checkpoint interaction" }));
     fireEvent.click(await screen.findByRole("button", { name: "Add checkpoint interaction" }));
     fireEvent.change(screen.getByLabelText("Scene 3 interaction prompt"), { target: { value: "Which item is popped first?" } });
     fireEvent.change(screen.getByLabelText("Scene 3 interaction options"), { target: { value: "A\nB\nC" } });

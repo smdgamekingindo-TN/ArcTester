@@ -45,7 +45,7 @@ describe("administrator MCP lesson and animation authoring", () => {
     bearer = "arc_admin_" + randomBytes(32).toString("base64url");
     await server.db.adminMcpKey.create({ data: {
       userId: admin.id, name: "lesson-authoring-test", keyHash: digest(bearer),
-      scopes: ["lessons:read", "lessons:write", "animations:write"],
+      scopes: ["lessons:read", "lessons:write", "lessons:publish", "animations:write"],
     } });
   });
   afterAll(async () => { await server.close(); });
@@ -59,7 +59,7 @@ describe("administrator MCP lesson and animation authoring", () => {
       "list_lesson_drafts", "get_lesson_draft", "create_lesson_draft", "update_lesson_draft",
       "add_lesson_animation_action", "add_lesson_animation_actions", "replace_lesson_scene_timeline",
       "duplicate_lesson_scene", "get_lesson_scene_templates", "apply_lesson_scene_template", "set_lesson_animation_track", "validate_lesson_draft", "add_lesson_scene",
-      "update_lesson_scene", "reorder_lesson_scenes", "analyze_lesson_quality", "get_lesson_authoring_guide",
+      "update_lesson_scene", "reorder_lesson_scenes", "analyze_lesson_quality", "get_lesson_authoring_guide", "publish_lesson_draft",
     ]));
 
     const validation = await callTool("validate_lesson_draft", { script, storyboard });
@@ -201,9 +201,23 @@ describe("administrator MCP lesson and animation authoring", () => {
     const drafts = await callTool("list_lesson_drafts", { status: "DRAFT", subject: "Computer Science" });
     expect(drafts.drafts).toEqual(expect.arrayContaining([expect.objectContaining({ id: lessonId, title: script.title })]));
 
-    const published = await server.db.lessonDraft.update({ where: { id: lessonId }, data: { status: "PUBLISHED" } });
+    const reviewSnapshot = await callTool("get_lesson_draft", { lessonId });
+    const reviewedUpdatedAt = reviewSnapshot.draft.updatedAt as string;
+    await expect(callTool("publish_lesson_draft", {
+      lessonId, expectedUpdatedAt: reviewedUpdatedAt, confirm: false,
+    })).rejects.toThrow();
+    await expect(callTool("publish_lesson_draft", {
+      lessonId, expectedUpdatedAt: new Date(Date.parse(reviewedUpdatedAt) - 1000).toISOString(), confirm: true,
+    })).rejects.toThrow(/changed after review/i);
+    const published = await callTool("publish_lesson_draft", {
+      lessonId, expectedUpdatedAt: reviewedUpdatedAt, confirm: true,
+    });
+    expect(published).toMatchObject({
+      draft: { id: lessonId, title: script.title, status: "PUBLISHED" },
+      humanConfirmationRequired: true,
+    });
     await expect(callTool("update_lesson_draft", {
-      lessonId, expectedUpdatedAt: published.updatedAt.toISOString(),
+      lessonId, expectedUpdatedAt: reviewedUpdatedAt,
       title: script.title, script: updatedScript, storyboard: afterAnimation.draft.storyboard,
     })).rejects.toThrow(/immutable/i);
     await server.db.lessonDraft.delete({ where: { id: lessonId } });

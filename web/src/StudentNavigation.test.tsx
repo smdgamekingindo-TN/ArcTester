@@ -68,14 +68,14 @@ describe("StudentNavigation", () => {
     fireEvent.click(exams);
     const practice = within(dock).getByRole("button", { name: "Practice" });
     fireEvent.pointerDown(exams, { button: 0 });
-    const original = document.elementFromPoint;
+    const originalDescriptor = Object.getOwnPropertyDescriptor(document, "elementFromPoint");
     Object.defineProperty(document, "elementFromPoint", { configurable: true, value: vi.fn(() => practice) });
     fireEvent.pointerMove(window, { clientX: 200, clientY: 100 });
     fireEvent.pointerUp(window);
     expect(setActivePage).toHaveBeenCalledWith("practice");
     expect(screen.getByRole("button", { name: "Open ArcDock" })).toBeInTheDocument();
-    if (original) Object.defineProperty(document, "elementFromPoint", { configurable: true, value: original });
-    else delete (document as Document & { elementFromPoint?: (x: number, y: number) => Element | null }).elementFromPoint;
+    if (originalDescriptor) Object.defineProperty(document, "elementFromPoint", originalDescriptor);
+    else Object.defineProperty(document, "elementFromPoint", { configurable: true, writable: true, value: undefined });
   });
 
   it("shows the unread notification count on the Home ring", () => {

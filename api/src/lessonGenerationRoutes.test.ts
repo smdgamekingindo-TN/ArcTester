@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseImportedLessonPackage, parsePublishedLessonScript, validateLessonDraftForPublish } from "./lessonGenerationRoutes.js";
+import { createExportableLessonPackage, parseImportedLessonPackage, parsePublishedLessonScript, validateLessonDraftForPublish } from "./lessonGenerationRoutes.js";
 
 const script = {
   title: "Stack operations",
@@ -60,6 +60,60 @@ describe("static lesson package import validation", () => {
       topic: "Stacks",
       script,
       storyboard,
+    })).toThrow();
+  });
+});
+
+
+describe("lesson package export round-trip", () => {
+  it("exports a saved draft in the existing import format", () => {
+    const exported = createExportableLessonPackage({
+      id: "lesson_stack",
+      title: "Stack operations",
+      subject: "Computer Science",
+      topic: "Stacks",
+      scriptJson: JSON.stringify(script),
+      storyboardJson: JSON.stringify(storyboard),
+      audienceScope: "BRANCH",
+      targetCollegeCode: "010",
+      targetBranchCode: "CM",
+    });
+    expect(exported).toMatchObject({
+      title: "Stack operations",
+      subject: "Computer Science",
+      topic: "Stacks",
+      audienceScope: "BRANCH",
+      targetCollegeCode: "010",
+      targetBranchCode: "CM",
+    });
+    expect(parseImportedLessonPackage(exported).storyboard).toEqual(storyboard);
+  });
+
+  it("does not export private student account targeting data", () => {
+    const exported = createExportableLessonPackage({
+      id: "lesson_private",
+      title: "Stack operations",
+      subject: "Computer Science",
+      topic: "Stacks",
+      scriptJson: JSON.stringify(script),
+      storyboardJson: JSON.stringify(storyboard),
+      audienceScope: "STUDENTS",
+      targetStudentIdsJson: "[101,202]",
+    });
+    expect(exported.audienceScope).toBe("ALL");
+    expect(exported.targetStudentIds).toEqual([]);
+    expect(JSON.stringify(exported)).not.toContain("101");
+    expect(parseImportedLessonPackage(exported).audienceScope).toBe("ALL");
+  });
+
+  it("rejects invalid saved script or mismatched lesson titles", () => {
+    expect(() => createExportableLessonPackage({
+      id: "lesson_bad", title: "Stack operations", subject: "Computer Science", topic: "Stacks",
+      scriptJson: "{", storyboardJson: JSON.stringify(storyboard),
+    })).toThrow();
+    expect(() => createExportableLessonPackage({
+      id: "lesson_bad", title: "Different title", subject: "Computer Science", topic: "Stacks",
+      scriptJson: JSON.stringify(script), storyboardJson: JSON.stringify(storyboard),
     })).toThrow();
   });
 });

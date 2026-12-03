@@ -45,6 +45,14 @@ Use a UTF-8 JSON file, up to 256 KB, with this shape:
 }
 ```
 
+## Exporting a draft
+
+Open any saved draft in Lesson Studio and choose **Export lesson package**. ArcTester downloads a UTF-8 JSON file using the same schema accepted by the import control above. The exported file includes the teaching script, storyboard, and college/branch audience metadata, so it can be reviewed or imported as a separate unpublished draft.
+
+Student-account targeting is intentionally not exported: drafts targeted to selected students export with the default `ALL` audience and an empty student ID list. This prevents private account identifiers from being copied into a portable file. Re-select the intended students after importing if the new draft should be restricted.
+
+This source-package export contains authoring JSON only. It does not bundle uploaded narration binaries or immutable published-version objects; those remain in their private storage locations.
+
 ## Animation timeline
 
 A scene may include `timeline`; older packages without it remain valid and render all visual content immediately. The timeline is declarative data only—never JavaScript, HTML, or executable expressions.

@@ -72,6 +72,7 @@ export default function LessonAudioWaveform({ sceneDurationMs, captions }: Props
     {error && <p className="error" role="alert">{error}</p>}
     {audioUrl && <>
       <audio ref={audioRef} src={audioUrl} controls preload="metadata" onError={() => setError("The browser could not play this audio file. Try converting it to MP3 or WAV.")} onTimeUpdate={event => setCurrentMs(event.currentTarget.currentTime * 1000)} onLoadedMetadata={event => setAudioDurationMs(event.currentTarget.duration * 1000)} />
+      <div className="lesson-audio-playback-status"><output aria-label="Narration playback position">{formatWaveformTimestamp(currentMs)} / {formatWaveformTimestamp(audioDurationMs)}</output><span>{activeCaptionCueIndex === null ? "No caption cue at this position" : `Caption ${activeCaptionCueIndex + 1}: ${captions[activeCaptionCueIndex]?.text || "Untitled cue"}`}</span></div>
       <div ref={waveformRef} className="lesson-audio-waveform-track" role="slider" tabIndex={0} aria-label="Narration waveform seek" aria-valuemin={0} aria-valuemax={Math.round(timelineDurationMs)} aria-valuenow={Math.round(currentMs)} aria-valuetext={`${formatWaveformTimestamp(currentMs)} of ${formatWaveformTimestamp(audioDurationMs)}`} aria-orientation="horizontal" onPointerDown={event => {
         if (event.button !== 0 && event.pointerType === "mouse") return;
         draggingRef.current = true;

@@ -7,16 +7,19 @@ type Props = { sceneDurationMs: number; captions: LessonAudioCaption[] };
 export default function LessonAudioWaveform({ sceneDurationMs, captions }: Props) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const waveformRef = useRef<HTMLDivElement>(null);
-  const draggingRef = useRef(false);\n  const audioLoadIdRef = useRef(0);
+  const draggingRef = useRef(false);
+  const audioLoadIdRef = useRef(0);
   const [audioUrl, setAudioUrl] = useState("");
   const [peaks, setPeaks] = useState<{ min: number; max: number }[]>([]);
   const [audioDurationMs, setAudioDurationMs] = useState(0);
   const [currentMs, setCurrentMs] = useState(0);
   const [error, setError] = useState("");
 
-  useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);\n  useEffect(() => () => { audioLoadIdRef.current += 1; }, []);
+  useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
+  useEffect(() => () => { audioLoadIdRef.current += 1; }, []);
 
   async function loadAudio(file?: File) {
+    const loadId = ++audioLoadIdRef.current;
     setError("");
     setPeaks([]);
     setCurrentMs(0);
@@ -30,13 +33,16 @@ export default function LessonAudioWaveform({ sceneDurationMs, captions }: Props
     try {
       context = new AudioContext();
       const decoded = await context.decodeAudioData(await file.arrayBuffer());
+      if (loadId !== audioLoadIdRef.current) return;
       const channels = Array.from({ length: decoded.numberOfChannels }, (_, index) => decoded.getChannelData(index));
       setPeaks(buildWaveformPeaks(channels));
       setAudioDurationMs(decoded.duration * 1000);
     } catch {
-      URL.revokeObjectURL(url);
-      setAudioUrl("");
-      setError("This audio file could not be decoded by the browser.");
+      if (loadId === audioLoadIdRef.current) {
+        URL.revokeObjectURL(url);
+        setAudioUrl("");
+        setError("This audio file could not be decoded by the browser.");
+      }
     } finally {
       await context?.close().catch(() => undefined);
     }

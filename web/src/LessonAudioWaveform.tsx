@@ -7,14 +7,14 @@ type Props = { sceneDurationMs: number; captions: LessonAudioCaption[] };
 export default function LessonAudioWaveform({ sceneDurationMs, captions }: Props) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const waveformRef = useRef<HTMLDivElement>(null);
-  const draggingRef = useRef(false);
+  const draggingRef = useRef(false);\n  const audioLoadIdRef = useRef(0);
   const [audioUrl, setAudioUrl] = useState("");
   const [peaks, setPeaks] = useState<{ min: number; max: number }[]>([]);
   const [audioDurationMs, setAudioDurationMs] = useState(0);
   const [currentMs, setCurrentMs] = useState(0);
   const [error, setError] = useState("");
 
-  useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
+  useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);\n  useEffect(() => () => { audioLoadIdRef.current += 1; }, []);
 
   async function loadAudio(file?: File) {
     setError("");

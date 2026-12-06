@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { audioClockToTimelineMs, buildWaveformPeaks, getCaptionWaveformSegments, formatWaveformTimestamp, getWaveformTimelineDuration, waveformKeyboardSeek, waveformPositionToMs } from "./lessonAudioWaveform";
+import { audioClockToTimelineMs, captionCueSeekMs, buildWaveformPeaks, getCaptionWaveformSegments, formatWaveformTimestamp, getWaveformTimelineDuration, waveformKeyboardSeek, waveformPositionToMs } from "./lessonAudioWaveform";
 
 describe("lesson audio waveform helpers", () => {
   it("uses one timeline long enough for both the scene and narration", () => {
     expect(getWaveformTimelineDuration(12000, 9000)).toBe(12000);
     expect(getWaveformTimelineDuration(8000, 15000)).toBe(15000);
     expect(getWaveformTimelineDuration(-1, Number.NaN)).toBe(0);
+  });
+  it("clamps caption cue seeks to the available audio duration", () => {
+    expect(captionCueSeekMs(2500, 10000)).toBe(2500);
+    expect(captionCueSeekMs(-50, 10000)).toBe(0);
+    expect(captionCueSeekMs(12000, 10000)).toBe(10000);
+    expect(captionCueSeekMs(2500, 0)).toBe(0);
+    expect(captionCueSeekMs(Number.NaN, 10000)).toBe(0);
   });
   it("formats caption timestamps consistently and handles invalid values", () => {
     expect(formatWaveformTimestamp(0)).toBe("0:00.0");

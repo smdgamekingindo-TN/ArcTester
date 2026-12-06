@@ -46,13 +46,17 @@ export default function LessonAudioWaveform({ sceneDurationMs, captions }: Props
     const bounds = waveformRef.current?.getBoundingClientRect();
     const audio = audioRef.current;
     if (!bounds || !audio || !audioDurationMs) return;
-    const position = waveformPositionToMs(clientX, bounds.left, bounds.width, audioDurationMs);
-    audio.currentTime = position / 1000;
-    setCurrentMs(position);
+    const timelineDurationMs = getWaveformTimelineDuration(sceneDurationMs, audioDurationMs);
+    const timelinePosition = waveformPositionToMs(clientX, bounds.left, bounds.width, timelineDurationMs);
+    const audioPosition = Math.min(audioDurationMs, timelinePosition);
+    audio.currentTime = audioPosition / 1000;
+    setCurrentMs(audioPosition);
   }
 
-  const segments = getCaptionWaveformSegments(captions, Math.max(sceneDurationMs, audioDurationMs));
-  const playheadPct = audioDurationMs > 0 ? Math.min(100, currentMs / audioDurationMs * 100) : 0;
+  const timelineDurationMs = getWaveformTimelineDuration(sceneDurationMs, audioDurationMs);
+  const segments = getCaptionWaveformSegments(captions, timelineDurationMs);
+  const playheadPct = timelineDurationMs > 0 ? Math.min(100, currentMs / timelineDurationMs * 100) : 0;
+  const audioWidthPct = timelineDurationMs > 0 ? audioDurationMs / timelineDurationMs * 100 : 0;
 
   return <section className="lesson-audio-waveform" aria-label="Narration waveform editor">
     <div className="lesson-scene-top"><strong>Narration waveform</strong><small>{peaks.length ? "Local preview · not uploaded" : "Load audio to inspect timing"}</small></div>

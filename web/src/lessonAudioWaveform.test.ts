@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { audioClockToTimelineMs, buildWaveformPeaks, getCaptionWaveformSegments, getWaveformTimelineDuration, waveformKeyboardSeek, waveformPositionToMs } from "./lessonAudioWaveform";
+import { audioClockToTimelineMs, buildWaveformPeaks, getCaptionWaveformSegments, formatWaveformTimestamp, getWaveformTimelineDuration, waveformKeyboardSeek, waveformPositionToMs } from "./lessonAudioWaveform";
 
 describe("lesson audio waveform helpers", () => {
   it("uses one timeline long enough for both the scene and narration", () => {
     expect(getWaveformTimelineDuration(12000, 9000)).toBe(12000);
     expect(getWaveformTimelineDuration(8000, 15000)).toBe(15000);
     expect(getWaveformTimelineDuration(-1, Number.NaN)).toBe(0);
+  });
+  it("formats caption timestamps consistently and handles invalid values", () => {
+    expect(formatWaveformTimestamp(0)).toBe("0:00.0");
+    expect(formatWaveformTimestamp(1250)).toBe("0:01.2");
+    expect(formatWaveformTimestamp(61500)).toBe("1:01.5");
+    expect(formatWaveformTimestamp(-10)).toBe("0:00.0");
+    expect(formatWaveformTimestamp(Number.NaN)).toBe("0:00.0");
   });
   it("builds bounded peak buckets across mono and stereo channels", () => {
     const roundPeaks = (peaks: ReturnType<typeof buildWaveformPeaks>) =>
@@ -40,9 +47,9 @@ describe("lesson audio waveform helpers", () => {
       { startMs: 9000, endMs: 12000, text: "C" },
       { startMs: 800, endMs: 800, text: "Empty" },
     ], 10000)).toEqual([
-      { index: 0, leftPct: 10, widthPct: 15, text: "A" },
-      { index: 1, leftPct: 0, widthPct: 5, text: "B" },
-      { index: 2, leftPct: 90, widthPct: 10, text: "C" },
+      { index: 0, startMs: 1000, endMs: 2500, leftPct: 10, widthPct: 15, text: "A" },
+      { index: 1, startMs: 0, endMs: 500, leftPct: 0, widthPct: 5, text: "B" },
+      { index: 2, startMs: 9000, endMs: 10000, leftPct: 90, widthPct: 10, text: "C" },
     ]);
   });
 });

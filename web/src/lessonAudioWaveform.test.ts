@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { audioClockToTimelineMs, buildWaveformPeaks, getCaptionWaveformSegments, waveformPositionToMs } from "./lessonAudioWaveform";
+import { audioClockToTimelineMs, buildWaveformPeaks, getCaptionWaveformSegments, waveformKeyboardSeek, waveformPositionToMs } from "./lessonAudioWaveform";
 
 describe("lesson audio waveform helpers", () => {
   it("builds bounded peak buckets across mono and stereo channels", () => {
@@ -56,5 +56,22 @@ describe("audio clock to lesson timeline synchronization", () => {
     expect(audioClockToTimelineMs(Number.NaN, 5000)).toBe(0);
     expect(audioClockToTimelineMs(Infinity, 5000)).toBe(0);
     expect(audioClockToTimelineMs(2, 0)).toBe(0);
+  });
+});
+
+describe("waveform keyboard seeking", () => {
+  it("supports one-second and five-second seeking plus media boundaries", () => {
+    expect(waveformKeyboardSeek(10, 30, "ArrowRight")).toBe(11);
+    expect(waveformKeyboardSeek(10, 30, "ArrowLeft")).toBe(9);
+    expect(waveformKeyboardSeek(10, 30, "PageUp")).toBe(15);
+    expect(waveformKeyboardSeek(10, 30, "PageDown")).toBe(5);
+    expect(waveformKeyboardSeek(10, 30, "Home")).toBe(0);
+    expect(waveformKeyboardSeek(10, 30, "End")).toBe(30);
+  });
+  it("clamps seeks and ignores unsupported keys or invalid clocks", () => {
+    expect(waveformKeyboardSeek(0, 30, "ArrowLeft")).toBe(0);
+    expect(waveformKeyboardSeek(29, 30, "PageUp")).toBe(30);
+    expect(waveformKeyboardSeek(10, 30, "Enter")).toBeNull();
+    expect(waveformKeyboardSeek(Number.NaN, 30, "ArrowRight")).toBeNull();
   });
 });

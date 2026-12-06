@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import "./LessonAudioWaveform.css";
-import { buildWaveformPeaks, getCaptionWaveformSegments, waveformPositionToMs, type LessonAudioCaption } from "./lessonAudioWaveform";
+import { buildWaveformPeaks, getCaptionWaveformSegments, waveformKeyboardSeek, waveformPositionToMs, type LessonAudioCaption } from "./lessonAudioWaveform";
 
 type Props = { sceneDurationMs: number; captions: LessonAudioCaption[] };
 
 export default function LessonAudioWaveform({ sceneDurationMs, captions }: Props) {
   const audioRef = useRef<HTMLAudioElement>(null);
-  const waveformRef = useRef<HTMLDivElement>(null);
+  const waveformRef = useRef<HTMLDivElement>(null);\n  const draggingRef = useRef(false);
   const [audioUrl, setAudioUrl] = useState("");
   const [peaks, setPeaks] = useState<{ min: number; max: number }[]>([]);
   const [audioDurationMs, setAudioDurationMs] = useState(0);
@@ -59,12 +59,22 @@ export default function LessonAudioWaveform({ sceneDurationMs, captions }: Props
     {error && <p className="error" role="alert">{error}</p>}
     {audioUrl && <>
       <audio ref={audioRef} src={audioUrl} controls preload="metadata" onTimeUpdate={event => setCurrentMs(event.currentTarget.currentTime * 1000)} onLoadedMetadata={event => setAudioDurationMs(event.currentTarget.duration * 1000)} />
-      <div ref={waveformRef} className="lesson-audio-waveform-track" role="slider" tabIndex={0} aria-label="Narration waveform seek" aria-valuemin={0} aria-valuemax={Math.round(audioDurationMs)} aria-valuenow={Math.round(currentMs)} onClick={event => seek(event.clientX)} onKeyDown={event => {
-        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-        event.preventDefault();
+      <div ref={waveformRef} className="lesson-audio-waveform-track" role="slider" tabIndex={0} aria-label="Narration waveform seek" aria-valuemin={0} aria-valuemax={Math.round(audioDurationMs)} aria-valuenow={Math.round(currentMs)} onPointerDown={event => {
+        if (event.button !== 0 && event.pointerType === "mouse") return;
+        draggingRef.current = true;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        seek(event.clientX);
+      }} onPointerMove={event => { if (draggingRef.current) seek(event.clientX); }}
+      onPointerUp={event => { draggingRef.current = false; if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}
+      onPointerCancel={() => { draggingRef.current = false; }}
+      onKeyDown={event => {
         const audio = audioRef.current;
         if (!audio) return;
-        audio.currentTime = Math.max(0, Math.min(audio.duration || 0, audio.currentTime + (event.key === "ArrowRight" ? 1 : -1)));
+        const next = waveformKeyboardSeek(audio.currentTime, audio.duration || 0, event.key);
+        if (next === null) return;
+        event.preventDefault();
+        audio.currentTime = next;
+        setCurrentMs(next * 1000);
       }}>
         {peaks.map((peak, index) => <span key={index} className="lesson-audio-waveform-bar" style={{ height: Math.max(3, (peak.max - peak.min) * 100) + "%" }} />)}
         {segments.map(segment => <span key={segment.index} className="lesson-audio-caption-region" style={{ left: segment.leftPct + "%", width: segment.widthPct + "%" }} title={segment.text || "Caption cue"} />)}

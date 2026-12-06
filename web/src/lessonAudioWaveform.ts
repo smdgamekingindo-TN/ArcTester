@@ -84,3 +84,12 @@ export function captionCueSeekMs(startMs: number, audioDurationMs: number): numb
   if (!Number.isFinite(startMs) || !Number.isFinite(audioDurationMs) || audioDurationMs <= 0) return 0;
   return Math.max(0, Math.min(audioDurationMs, startMs));
 }
+
+/** Accept browser-recognized audio MIME types and common audio extensions when MIME is absent. */
+export function getAudioFileValidationError(file: { type: string; name: string; size: number }): string | null {
+  if (!Number.isFinite(file.size) || file.size <= 0) return "The selected audio file is empty.";
+  const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+  const knownAudioExtension = ["aac", "flac", "m4a", "mp3", "oga", "ogg", "opus", "wav", "weba", "webm"].includes(extension);
+  if (file.type.toLowerCase().startsWith("audio/") || knownAudioExtension) return null;
+  return "Choose a supported audio file (for example, MP3, WAV, OGG, or M4A).";
+}

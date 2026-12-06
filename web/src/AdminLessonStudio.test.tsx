@@ -291,7 +291,10 @@ describe("AdminLessonStudio", () => {
     expect(await screen.findByRole("heading", { name: "Review lesson draft" })).toBeInTheDocument();
 
     expect(screen.getByRole("button", { name: "Delete Scene 2" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Scene 2 animation action"), { target: { value: "camera_transform" } });
+    expect(screen.getByLabelText("Scene 2 animation action")).toHaveValue("camera_transform");
     fireEvent.click(screen.getByRole("button", { name: "Duplicate Scene 2" }));
+    expect(screen.getByLabelText("Scene 2 animation action")).toHaveValue("reveal_step");
     expect(screen.getByRole("heading", { name: "4 scenes" })).toBeInTheDocument();
     expect(screen.getByLabelText("Scene 3 title")).toHaveValue("Push");
 

@@ -119,6 +119,9 @@ export default function AdminLessonStudio() {
     try {
       const result = await request<{draft:DraftRecord}>(`/admin/lesson-drafts/${encodeURIComponent(id)}`);
       const draft = result.draft;
+      // Timeline composer values are transient and indexed by scene position.
+      // Never carry them into another draft.
+      setTimelineDrafts({});
       setSelectedId(draft.id); setSelectedStatus(draft.status); setTitle(draft.title);
       setVersions([]);
       await refreshVersions(draft.id).catch(e => setError((e as Error).message));
@@ -228,6 +231,9 @@ export default function AdminLessonStudio() {
       const value = JSON.parse(storyboardText) as { scenes: Scene[] };
       value.scenes = operation(value.scenes);
       commitStoryboardText(JSON.stringify(value, null, 2));
+      // Scene indexes may have changed (add/duplicate/reorder/delete), so reset
+      // the per-index cue composer instead of applying stale values to another scene.
+      setTimelineDrafts({});
       setError("");
       return true;
     } catch (e) {

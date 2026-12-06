@@ -72,7 +72,7 @@ export default function LessonAudioWaveform({ sceneDurationMs, captions }: Props
     {error && <p className="error" role="alert">{error}</p>}
     {audioUrl && <>
       <audio ref={audioRef} src={audioUrl} controls preload="metadata" onError={() => setError("The browser could not play this audio file. Try converting it to MP3 or WAV.")} onTimeUpdate={event => setCurrentMs(event.currentTarget.currentTime * 1000)} onLoadedMetadata={event => setAudioDurationMs(event.currentTarget.duration * 1000)} />
-      <div ref={waveformRef} className="lesson-audio-waveform-track" role="slider" tabIndex={0} aria-label="Narration waveform seek" aria-valuemin={0} aria-valuemax={Math.round(timelineDurationMs)} aria-valuenow={Math.round(currentMs)} onPointerDown={event => {
+      <div ref={waveformRef} className="lesson-audio-waveform-track" role="slider" tabIndex={0} aria-label="Narration waveform seek" aria-valuemin={0} aria-valuemax={Math.round(timelineDurationMs)} aria-valuenow={Math.round(currentMs)} aria-valuetext={`${formatWaveformTimestamp(currentMs)} of ${formatWaveformTimestamp(audioDurationMs)}`} aria-orientation="horizontal" onPointerDown={event => {
         if (event.button !== 0 && event.pointerType === "mouse") return;
         draggingRef.current = true;
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -93,6 +93,7 @@ export default function LessonAudioWaveform({ sceneDurationMs, captions }: Props
         {segments.map(segment => <span key={segment.index} className={"lesson-audio-caption-region" + (activeCaptionCueIndex === segment.index ? " is-active" : "")} style={{ left: segment.leftPct + "%", width: segment.widthPct + "%" }} title={segment.text || "Caption cue"} />)}
         <span className="lesson-audio-waveform-playhead" style={{ left: playheadPct + "%" }} />
       </div>
+      {activeCaptionCueIndex !== null && <span className="lesson-audio-sr-only" aria-live="polite" aria-atomic="true">Playing caption cue {activeCaptionCueIndex + 1}: {captions[activeCaptionCueIndex]?.text || "Untitled cue"}</span>}
       {segments.length > 0 && <ol className="lesson-audio-caption-timings" aria-label="Caption cue timings">{segments.map(segment => <li key={segment.index} className={activeCaptionCueIndex === segment.index ? "is-active" : undefined}><button type="button" aria-current={activeCaptionCueIndex === segment.index ? "true" : undefined} onClick={() => { const audio = audioRef.current; if (!audio) return; const position = captionCueSeekMs(segment.startMs, audioDurationMs); audio.currentTime = position / 1000; setCurrentMs(position); }} aria-label={`Seek to caption cue ${segment.index + 1}, ${formatWaveformTimestamp(segment.startMs)}`}><span>{segment.text || `Caption cue ${segment.index + 1}`}</span><time>{formatWaveformTimestamp(segment.startMs)}–{formatWaveformTimestamp(segment.endMs)}</time></button></li>)}</ol>}
       <small className="muted">Audio {Math.round(audioDurationMs)} ms · Scene {sceneDurationMs} ms · Shared timeline {Math.round(timelineDurationMs)} ms. Click or drag to seek; the empty tail after shorter audio is not seekable.</small>
     </>}

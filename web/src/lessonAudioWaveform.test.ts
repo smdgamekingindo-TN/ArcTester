@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { audioClockToTimelineMs, captionCueSeekMs, getActiveCaptionCueIndex, buildWaveformPeaks, getCaptionWaveformSegments, formatWaveformTimestamp, getWaveformTimelineDuration, waveformKeyboardSeek, waveformPositionToMs } from "./lessonAudioWaveform";
+import { audioClockToTimelineMs, captionCueSeekMs, getActiveCaptionCueIndex, getAudioFileValidationError, buildWaveformPeaks, getCaptionWaveformSegments, formatWaveformTimestamp, getWaveformTimelineDuration, waveformKeyboardSeek, waveformPositionToMs } from "./lessonAudioWaveform";
 
 describe("lesson audio waveform helpers", () => {
   it("uses one timeline long enough for both the scene and narration", () => {
@@ -7,7 +7,7 @@ describe("lesson audio waveform helpers", () => {
     expect(getWaveformTimelineDuration(8000, 15000)).toBe(15000);
     expect(getWaveformTimelineDuration(-1, Number.NaN)).toBe(0);
   });
-  it("identifies the caption cue under the playhead with half-open boundaries", () => {
+  it("accepts audio MIME types and common extensions when MIME is missing", () => {\n    expect(getAudioFileValidationError({ type: "audio/mpeg", name: "voice.bin", size: 10 })).toBeNull();\n    expect(getAudioFileValidationError({ type: "", name: "voice.mp3", size: 10 })).toBeNull();\n    expect(getAudioFileValidationError({ type: "application/octet-stream", name: "voice.m4a", size: 10 })).toBeNull();\n    expect(getAudioFileValidationError({ type: "image/png", name: "photo.png", size: 10 })).not.toBeNull();\n    expect(getAudioFileValidationError({ type: "audio/wav", name: "empty.wav", size: 0 })).toContain("empty");\n  });\n  it("identifies the caption cue under the playhead with half-open boundaries", () => {
     const cues = [{ startMs: 1000, endMs: 2000, text: "A" }, { startMs: 2000, endMs: 3000, text: "B" }];
     expect(getActiveCaptionCueIndex(cues, 999)).toBeNull();
     expect(getActiveCaptionCueIndex(cues, 1000)).toBe(0);

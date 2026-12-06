@@ -72,6 +72,13 @@ export function formatWaveformTimestamp(milliseconds: number): string {
 }
 
 
+/** Return the first caption cue containing the playhead, or null when between cues. */
+export function getActiveCaptionCueIndex(captions: LessonAudioCaption[], currentMs: number): number | null {
+  if (!Number.isFinite(currentMs) || currentMs < 0) return null;
+  const index = captions.findIndex(caption => Number.isFinite(caption.startMs) && Number.isFinite(caption.endMs) && caption.endMs > caption.startMs && currentMs >= caption.startMs && currentMs < caption.endMs);
+  return index < 0 ? null : index;
+}
+
 /** Clamp a caption cue start to the available audio preview duration. */
 export function captionCueSeekMs(startMs: number, audioDurationMs: number): number {
   if (!Number.isFinite(startMs) || !Number.isFinite(audioDurationMs) || audioDurationMs <= 0) return 0;

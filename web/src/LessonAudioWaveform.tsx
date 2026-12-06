@@ -26,7 +26,8 @@ export default function LessonAudioWaveform({ sceneDurationMs, captions }: Props
     setAudioDurationMs(0);
     setAudioUrl("");
     if (!file) return;
-    const validationError = getAudioFileValidationError(file);\n    if (validationError) { setError(validationError); return; }
+    const validationError = getAudioFileValidationError(file);
+    if (validationError) { setError(validationError); return; }
     const url = URL.createObjectURL(file);
     setAudioUrl(url);
     let context: AudioContext | null = null;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import "./LessonAudioWaveform.css";
-import { buildWaveformPeaks, getCaptionWaveformSegments, waveformKeyboardSeek, waveformPositionToMs, type LessonAudioCaption } from "./lessonAudioWaveform";
+import { buildWaveformPeaks, getCaptionWaveformSegments, getWaveformTimelineDuration, waveformKeyboardSeek, waveformPositionToMs, type LessonAudioCaption } from "./lessonAudioWaveform";
 
 type Props = { sceneDurationMs: number; captions: LessonAudioCaption[] };
 
@@ -60,7 +60,7 @@ export default function LessonAudioWaveform({ sceneDurationMs, captions }: Props
     {error && <p className="error" role="alert">{error}</p>}
     {audioUrl && <>
       <audio ref={audioRef} src={audioUrl} controls preload="metadata" onTimeUpdate={event => setCurrentMs(event.currentTarget.currentTime * 1000)} onLoadedMetadata={event => setAudioDurationMs(event.currentTarget.duration * 1000)} />
-      <div ref={waveformRef} className="lesson-audio-waveform-track" role="slider" tabIndex={0} aria-label="Narration waveform seek" aria-valuemin={0} aria-valuemax={Math.round(audioDurationMs)} aria-valuenow={Math.round(currentMs)} onPointerDown={event => {
+      <div ref={waveformRef} className="lesson-audio-waveform-track" role="slider" tabIndex={0} aria-label="Narration waveform seek" aria-valuemin={0} aria-valuemax={Math.round(timelineDurationMs)} aria-valuenow={Math.round(currentMs)} onPointerDown={event => {
         if (event.button !== 0 && event.pointerType === "mouse") return;
         draggingRef.current = true;
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -77,11 +77,11 @@ export default function LessonAudioWaveform({ sceneDurationMs, captions }: Props
         audio.currentTime = next;
         setCurrentMs(next * 1000);
       }}>
-        {peaks.map((peak, index) => <span key={index} className="lesson-audio-waveform-bar" style={{ height: Math.max(3, (peak.max - peak.min) * 100) + "%" }} />)}
+        <span className="lesson-audio-waveform-data" style={{ width: audioWidthPct + "%" }}>{peaks.map((peak, index) => <span key={index} className="lesson-audio-waveform-bar" style={{ height: Math.max(3, (peak.max - peak.min) * 100) + "%" }} />)}</span>
         {segments.map(segment => <span key={segment.index} className="lesson-audio-caption-region" style={{ left: segment.leftPct + "%", width: segment.widthPct + "%" }} title={segment.text || "Caption cue"} />)}
         <span className="lesson-audio-waveform-playhead" style={{ left: playheadPct + "%" }} />
       </div>
-      <small className="muted">Audio {Math.round(audioDurationMs)} ms · Scene {sceneDurationMs} ms · Click waveform to seek. Caption regions are shown for timing reference.</small>
+      <small className="muted">Audio {Math.round(audioDurationMs)} ms · Scene {sceneDurationMs} ms · Shared timeline {Math.round(timelineDurationMs)} ms. Click or drag to seek; the empty tail after shorter audio is not seekable.</small>
     </>}
   </section>;
 }

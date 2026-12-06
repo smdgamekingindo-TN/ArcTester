@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { audioClockToTimelineMs, buildWaveformPeaks, getCaptionWaveformSegments, getWaveformTimelineDuration, waveformKeyboardSeek, waveformPositionToMs } from "./lessonAudioWaveform";
 
-describe("lesson audio waveform helpers", () => {\n  it("uses one timeline long enough for both the scene and narration", () => {\n    expect(getWaveformTimelineDuration(12000, 9000)).toBe(12000);\n    expect(getWaveformTimelineDuration(8000, 15000)).toBe(15000);\n    expect(getWaveformTimelineDuration(-1, Number.NaN)).toBe(0);\n  });
+describe("lesson audio waveform helpers", () => {
+  it("uses one timeline long enough for both the scene and narration", () => {
+    expect(getWaveformTimelineDuration(12000, 9000)).toBe(12000);
+    expect(getWaveformTimelineDuration(8000, 15000)).toBe(15000);
+    expect(getWaveformTimelineDuration(-1, Number.NaN)).toBe(0);
+  });
   it("builds bounded peak buckets across mono and stereo channels", () => {
     const roundPeaks = (peaks: ReturnType<typeof buildWaveformPeaks>) =>
       peaks.map(({ min, max }) => ({ min: Number(min.toFixed(6)), max: Number(max.toFixed(6)) }));

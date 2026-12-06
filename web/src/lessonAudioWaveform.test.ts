@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { audioClockToTimelineMs, captionCueSeekMs, buildWaveformPeaks, getCaptionWaveformSegments, formatWaveformTimestamp, getWaveformTimelineDuration, waveformKeyboardSeek, waveformPositionToMs } from "./lessonAudioWaveform";
+import { audioClockToTimelineMs, captionCueSeekMs, getActiveCaptionCueIndex, buildWaveformPeaks, getCaptionWaveformSegments, formatWaveformTimestamp, getWaveformTimelineDuration, waveformKeyboardSeek, waveformPositionToMs } from "./lessonAudioWaveform";
 
 describe("lesson audio waveform helpers", () => {
   it("uses one timeline long enough for both the scene and narration", () => {
     expect(getWaveformTimelineDuration(12000, 9000)).toBe(12000);
     expect(getWaveformTimelineDuration(8000, 15000)).toBe(15000);
     expect(getWaveformTimelineDuration(-1, Number.NaN)).toBe(0);
+  });
+  it("identifies the caption cue under the playhead with half-open boundaries", () => {
+    const cues = [{ startMs: 1000, endMs: 2000, text: "A" }, { startMs: 2000, endMs: 3000, text: "B" }];
+    expect(getActiveCaptionCueIndex(cues, 999)).toBeNull();
+    expect(getActiveCaptionCueIndex(cues, 1000)).toBe(0);
+    expect(getActiveCaptionCueIndex(cues, 1999)).toBe(0);
+    expect(getActiveCaptionCueIndex(cues, 2000)).toBe(1);
+    expect(getActiveCaptionCueIndex(cues, 3000)).toBeNull();
+    expect(getActiveCaptionCueIndex(cues, Number.NaN)).toBeNull();
   });
   it("clamps caption cue seeks to the available audio duration", () => {
     expect(captionCueSeekMs(2500, 10000)).toBe(2500);

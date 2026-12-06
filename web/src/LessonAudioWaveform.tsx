@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import "./LessonAudioWaveform.css";
-import { buildWaveformPeaks, captionCueSeekMs, formatWaveformTimestamp, getActiveCaptionCueIndex, getCaptionWaveformSegments, getWaveformTimelineDuration, waveformKeyboardSeek, waveformPositionToMs, type LessonAudioCaption } from "./lessonAudioWaveform";
+import { buildWaveformPeaks, captionCueSeekMs, formatWaveformTimestamp, getActiveCaptionCueIndex, getAudioFileValidationError, getCaptionWaveformSegments, getWaveformTimelineDuration, waveformKeyboardSeek, waveformPositionToMs, type LessonAudioCaption } from "./lessonAudioWaveform";
 
 type Props = { sceneDurationMs: number; captions: LessonAudioCaption[] };
 
@@ -26,7 +26,7 @@ export default function LessonAudioWaveform({ sceneDurationMs, captions }: Props
     setAudioDurationMs(0);
     setAudioUrl("");
     if (!file) return;
-    if (!file.type.startsWith("audio/")) { setError("Choose an audio file."); return; }
+    const validationError = getAudioFileValidationError(file);\n    if (validationError) { setError(validationError); return; }
     const url = URL.createObjectURL(file);
     setAudioUrl(url);
     let context: AudioContext | null = null;
@@ -70,7 +70,7 @@ export default function LessonAudioWaveform({ sceneDurationMs, captions }: Props
     <label>Audio file for waveform preview<input aria-label="Load narration audio for waveform" type="file" accept="audio/*" onChange={event => void loadAudio(event.target.files?.[0])}/></label>
     {error && <p className="error" role="alert">{error}</p>}
     {audioUrl && <>
-      <audio ref={audioRef} src={audioUrl} controls preload="metadata" onTimeUpdate={event => setCurrentMs(event.currentTarget.currentTime * 1000)} onLoadedMetadata={event => setAudioDurationMs(event.currentTarget.duration * 1000)} />
+      <audio ref={audioRef} src={audioUrl} controls preload="metadata" onError={() => setError("The browser could not play this audio file. Try converting it to MP3 or WAV.")} onTimeUpdate={event => setCurrentMs(event.currentTarget.currentTime * 1000)} onLoadedMetadata={event => setAudioDurationMs(event.currentTarget.duration * 1000)} />
       <div ref={waveformRef} className="lesson-audio-waveform-track" role="slider" tabIndex={0} aria-label="Narration waveform seek" aria-valuemin={0} aria-valuemax={Math.round(timelineDurationMs)} aria-valuenow={Math.round(currentMs)} onPointerDown={event => {
         if (event.button !== 0 && event.pointerType === "mouse") return;
         draggingRef.current = true;

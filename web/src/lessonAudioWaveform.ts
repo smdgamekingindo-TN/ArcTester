@@ -21,7 +21,13 @@ export function buildWaveformPeaks(channels: Float32Array[], bucketCount = 96): 
   });
 }
 
-export function getWaveformTimelineDuration(sceneDurationMs: number, audioDurationMs: number): number {\n  const scene = Number.isFinite(sceneDurationMs) ? Math.max(0, sceneDurationMs) : 0;\n  const audio = Number.isFinite(audioDurationMs) ? Math.max(0, audioDurationMs) : 0;\n  return Math.max(scene, audio);\n}\n\nexport function waveformPositionToMs(clientX: number, left: number, width: number, durationMs: number): number {
+export function getWaveformTimelineDuration(sceneDurationMs: number, audioDurationMs: number): number {
+  const scene = Number.isFinite(sceneDurationMs) ? Math.max(0, sceneDurationMs) : 0;
+  const audio = Number.isFinite(audioDurationMs) ? Math.max(0, audioDurationMs) : 0;
+  return Math.max(scene, audio);
+}
+
+export function waveformPositionToMs(clientX: number, left: number, width: number, durationMs: number): number {
   if (![clientX, left, width, durationMs].every(Number.isFinite) || width <= 0 || durationMs <= 0) return 0;
   return Math.round(Math.max(0, Math.min(1, (clientX - left) / width)) * durationMs);
 }

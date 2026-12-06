@@ -38,7 +38,7 @@ export function getCaptionWaveformSegments(captions: LessonAudioCaption[], durat
     const startMs = Math.max(0, Math.min(durationMs, Number(caption.startMs) || 0));
     const endMs = Math.max(startMs, Math.min(durationMs, Number(caption.endMs) || 0));
     if (endMs <= startMs) return [];
-    return [{ index, leftPct: startMs / durationMs * 100, widthPct: (endMs - startMs) / durationMs * 100, text: caption.text }];
+    return [{ index, startMs, endMs, leftPct: startMs / durationMs * 100, widthPct: (endMs - startMs) / durationMs * 100, text: caption.text }];
   });
 }
 
@@ -58,4 +58,15 @@ export function waveformKeyboardSeek(currentSeconds: number, durationSeconds: nu
   if (key === "End") return durationSeconds;
   if (!delta) return null;
   return Math.max(0, Math.min(durationSeconds, current + delta));
+}
+
+
+/** Format a non-negative timeline timestamp as minutes, seconds and tenths. */
+export function formatWaveformTimestamp(milliseconds: number): string {
+  const safeMs = Number.isFinite(milliseconds) ? Math.max(0, milliseconds) : 0;
+  const tenths = Math.floor(safeMs / 100);
+  const minutes = Math.floor(tenths / 600);
+  const seconds = Math.floor((tenths % 600) / 10);
+  const fraction = tenths % 10;
+  return `${minutes}:${String(seconds).padStart(2, "0")}.${fraction}`;
 }

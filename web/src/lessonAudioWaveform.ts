@@ -42,3 +42,14 @@ export function audioClockToTimelineMs(currentTimeSeconds: number, sceneDuration
   if (!Number.isFinite(currentTimeSeconds) || !Number.isFinite(sceneDurationMs) || sceneDurationMs <= 0) return 0;
   return Math.max(0, Math.min(sceneDurationMs, currentTimeSeconds * 1000));
 }
+
+/** Keyboard seek delta in seconds; Home/End jump to media boundaries. */
+export function waveformKeyboardSeek(currentSeconds: number, durationSeconds: number, key: string): number | null {
+  if (!Number.isFinite(currentSeconds) || !Number.isFinite(durationSeconds) || durationSeconds < 0) return null;
+  const current = Math.max(0, Math.min(durationSeconds, currentSeconds));
+  const delta = key === "ArrowLeft" ? -1 : key === "ArrowRight" ? 1 : key === "PageDown" ? -5 : key === "PageUp" ? 5 : 0;
+  if (key === "Home") return 0;
+  if (key === "End") return durationSeconds;
+  if (!delta) return null;
+  return Math.max(0, Math.min(durationSeconds, current + delta));
+}

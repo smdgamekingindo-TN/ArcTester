@@ -70,3 +70,10 @@ export function formatWaveformTimestamp(milliseconds: number): string {
   const fraction = tenths % 10;
   return `${minutes}:${String(seconds).padStart(2, "0")}.${fraction}`;
 }
+
+
+/** Clamp a caption cue start to the available audio preview duration. */
+export function captionCueSeekMs(startMs: number, audioDurationMs: number): number {
+  if (!Number.isFinite(startMs) || !Number.isFinite(audioDurationMs) || audioDurationMs <= 0) return 0;
+  return Math.max(0, Math.min(audioDurationMs, startMs));
+}

@@ -6,7 +6,8 @@ type Props = { sceneDurationMs: number; captions: LessonAudioCaption[] };
 
 export default function LessonAudioWaveform({ sceneDurationMs, captions }: Props) {
   const audioRef = useRef<HTMLAudioElement>(null);
-  const waveformRef = useRef<HTMLDivElement>(null);\n  const draggingRef = useRef(false);
+  const waveformRef = useRef<HTMLDivElement>(null);
+  const draggingRef = useRef(false);
   const [audioUrl, setAudioUrl] = useState("");
   const [peaks, setPeaks] = useState<{ min: number; max: number }[]>([]);
   const [audioDurationMs, setAudioDurationMs] = useState(0);

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import "./LessonAudioWaveform.css";
-import { buildWaveformPeaks, getCaptionWaveformSegments, getWaveformTimelineDuration, waveformKeyboardSeek, waveformPositionToMs, type LessonAudioCaption } from "./lessonAudioWaveform";
+import { buildWaveformPeaks, formatWaveformTimestamp, getCaptionWaveformSegments, getWaveformTimelineDuration, waveformKeyboardSeek, waveformPositionToMs, type LessonAudioCaption } from "./lessonAudioWaveform";
 
 type Props = { sceneDurationMs: number; captions: LessonAudioCaption[] };
 
@@ -91,6 +91,7 @@ export default function LessonAudioWaveform({ sceneDurationMs, captions }: Props
         {segments.map(segment => <span key={segment.index} className="lesson-audio-caption-region" style={{ left: segment.leftPct + "%", width: segment.widthPct + "%" }} title={segment.text || "Caption cue"} />)}
         <span className="lesson-audio-waveform-playhead" style={{ left: playheadPct + "%" }} />
       </div>
+      {segments.length > 0 && <ol className="lesson-audio-caption-timings" aria-label="Caption cue timings">{segments.map(segment => <li key={segment.index}><span>{segment.text || `Caption cue ${segment.index + 1}`}</span><time>{formatWaveformTimestamp(segment.startMs)}–{formatWaveformTimestamp(segment.endMs)}</time></li>)}</ol>}
       <small className="muted">Audio {Math.round(audioDurationMs)} ms · Scene {sceneDurationMs} ms · Shared timeline {Math.round(timelineDurationMs)} ms. Click or drag to seek; the empty tail after shorter audio is not seekable.</small>
     </>}
   </section>;

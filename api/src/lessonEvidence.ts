@@ -86,3 +86,37 @@ export function describeEvidence(data: Awaited<ReturnType<typeof lessonEvidence>
   }
   return parts.join(" ");
 }
+
+// Prefer unfinished work, then missed checkpoints, then a new lesson.
+export function recommendLesson(versions: string[], visits: {lessonVersionId: string; completedAt: Date | null}[],
+  attempts: (Attempt & {lessonVersionId: string})[]) {
+  const visited = new Set(visits.map(v => v.lessonVersionId));
+  const allowed = new Set(versions);
+  const latest = new Map<string, typeof attempts[number]>();
+  for (const item of attempts) {
+    if (!allowed.has(item.lessonVersionId)) continue;
+    const key = JSON.stringify([item.lessonVersionId, item.sceneId]);
+    if ((latest.get(key)?.attemptNumber ?? 0) < item.attemptNumber) latest.set(key, item);
+  }
+  const outcomes = [...latest.values()];
+  const retry = outcomes.find(a => !a.resolved);
+  if (retry) return { id: retry.lessonVersionId, reason: "Retry an unfinished checkpoint" };
+  const resume = visits.find(v => allowed.has(v.lessonVersionId) && !v.completedAt);
+  if (resume) return { id: resume.lessonVersionId, reason: "Continue where you left off" };
+  const review = outcomes.find(a => !a.correct);
+  if (review) return { id: review.lessonVersionId, reason: "Review a missed checkpoint" };
+  const next = versions.find(id => !visited.has(id));
+  return next && visited.size ? { id: next, reason: "Try a new lesson" } : null;
+}
+
+export async function catalogSuggestion(db: PrismaClient, userId: number, versions: string[]) {
+  if (!versions.length) return null;
+  const where = { userId, lessonVersionId: { in: versions } };
+  const [visits, attempts] = await Promise.all([
+    db.animatedLessonProgress.findMany({ where, orderBy: { lastViewedAt: "desc" },
+      select: { lessonVersionId: true, completedAt: true } }),
+    db.lessonCheckpointAttempt.findMany({ where, orderBy: { lessonVersionId: "asc" },
+      select: { lessonVersionId: true, sceneId: true, correct: true, resolved: true, attemptNumber: true } }),
+  ]);
+  return recommendLesson(versions, visits, attempts);
+}

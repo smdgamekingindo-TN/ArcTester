@@ -7,7 +7,7 @@ import { resumeLessonIndex, canAdvanceLessonScene, clampSceneIndex, clampSceneTi
 import { mobilePalette, radius, spacing, typeScale } from "../design/tokens";
 
 export type PublishedLessonSummary = {
-  id: string; title: string; subject: string; topic: string; updatedAt: string;
+  id: string; title: string; subject: string; topic: string; updatedAt: string; recommendation?: string;
   package: { versionId: string; version: number; schemaVersion: number; manifestSha256: string } | null;
 };
 type Props = {
@@ -384,12 +384,12 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
         `${apiBaseUrl}/lessons/${encodeURIComponent(activeLesson.id)}/versions/${encodeURIComponent(activeLesson.package.versionId)}/checkpoints/scene_${safeIndex + 1}/attempts`,
         { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${authToken}` }, body: JSON.stringify(body) },
       );
-      const result = await response.json().catch(() => ({})) as { error?: string; correct?: boolean; canRetry?: boolean; attemptNumber?: number; explanation?: string };
+      const result = await response.json().catch(() => ({})) as { error?: string; correct?: boolean; canRetry?: boolean; attemptNumber?: number; explanation?: string; guidance?: string };
       if (!response.ok || typeof result.correct !== "boolean" || typeof result.canRetry !== "boolean" || typeof result.attemptNumber !== "number") {
         throw new Error(result.error || "Could not submit this checkpoint.");
       }
       if (token !== submission.current) return;
-      setGuidance("");
+      setGuidance(result.guidance ?? "");
       setInteractionAttempts(result.attemptNumber);
       setInteractionFeedback({
         correct: result.correct,
@@ -636,7 +636,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
         </View>
         <TouchableOpacity onPress={() => void refresh()} disabled={loading} accessibilityRole="button" accessibilityLabel="Refresh published lessons"><MaterialCommunityIcons name="refresh" size={21} color={palette.primary} /></TouchableOpacity>
       </View>
-      {loading ? <ActivityIndicator color={palette.primary} style={{ marginVertical: 16 }} /> : error ? <Text style={[styles.emptyText, { color: palette.danger }]}>{error}</Text> : lessons.length === 0 ? <Text style={[styles.emptyText, { color: palette.muted }]}>No published animated lessons yet. New lessons appear here after an admin publishes them.</Text> : lessons.map((lesson) => <View key={lesson.id} style={[styles.lessonRow, { borderColor: palette.border }]}><TouchableOpacity disabled={openingLessonId === lesson.id} onPress={() => void openLesson(lesson)} accessibilityRole="button" accessibilityLabel={openingLessonId === lesson.id ? "Loading lesson " + lesson.title : "Open lesson " + lesson.title} style={styles.lessonOpen}><View style={{ flex: 1 }}><Text style={[styles.lessonTitle, { color: palette.text }]}>{lesson.title}</Text><Text style={[styles.lessonMeta, { color: palette.muted }]}>{lesson.subject} · {lesson.topic} · {lesson.package ? "Version " + lesson.package.version : "Published lesson"}</Text>{downloadedLessonIds.has(lesson.id) ? <Text style={[styles.lessonMeta, { color: palette.primary }]}>Available offline</Text> : null}</View><MaterialCommunityIcons name="play-circle" size={28} color={palette.primary} /></TouchableOpacity><TouchableOpacity disabled={downloadingLessonId === lesson.id} onPress={() => downloadedLessonIds.has(lesson.id) ? void removeOfflineDownload(lesson) : void downloadForOffline(lesson)} accessibilityRole="button" accessibilityLabel={downloadedLessonIds.has(lesson.id) ? "Remove offline download for " + lesson.title : "Download " + lesson.title + " for offline use"} style={styles.downloadButton}><MaterialCommunityIcons name={downloadingLessonId === lesson.id ? "loading" : downloadedLessonIds.has(lesson.id) ? "check-circle" : "download"} size={22} color={palette.primary} /></TouchableOpacity></View>)}
+      {loading ? <ActivityIndicator color={palette.primary} style={{ marginVertical: 16 }} /> : error ? <Text style={[styles.emptyText, { color: palette.danger }]}>{error}</Text> : lessons.length === 0 ? <Text style={[styles.emptyText, { color: palette.muted }]}>No published animated lessons yet. New lessons appear here after an admin publishes them.</Text> : lessons.map((lesson) => <View key={lesson.id} style={[styles.lessonRow, { borderColor: palette.border }]}><TouchableOpacity disabled={openingLessonId === lesson.id} onPress={() => void openLesson(lesson)} accessibilityRole="button" accessibilityLabel={openingLessonId === lesson.id ? "Loading lesson " + lesson.title : "Open lesson " + lesson.title} style={styles.lessonOpen}><View style={{ flex: 1 }}><Text style={[styles.lessonTitle, { color: palette.text }]}>{lesson.title}</Text>{lesson.recommendation ? <Text style={[styles.lessonMeta, { color: palette.primary }]}>{lesson.recommendation}</Text> : null}<Text style={[styles.lessonMeta, { color: palette.muted }]}>{lesson.subject} · {lesson.topic} · {lesson.package ? "Version " + lesson.package.version : "Published lesson"}</Text>{downloadedLessonIds.has(lesson.id) ? <Text style={[styles.lessonMeta, { color: palette.primary }]}>Available offline</Text> : null}</View><MaterialCommunityIcons name="play-circle" size={28} color={palette.primary} /></TouchableOpacity><TouchableOpacity disabled={downloadingLessonId === lesson.id} onPress={() => downloadedLessonIds.has(lesson.id) ? void removeOfflineDownload(lesson) : void downloadForOffline(lesson)} accessibilityRole="button" accessibilityLabel={downloadedLessonIds.has(lesson.id) ? "Remove offline download for " + lesson.title : "Download " + lesson.title + " for offline use"} style={styles.downloadButton}><MaterialCommunityIcons name={downloadingLessonId === lesson.id ? "loading" : downloadedLessonIds.has(lesson.id) ? "check-circle" : "download"} size={22} color={palette.primary} /></TouchableOpacity></View>)}
       {downloadError ? <Text style={[styles.voiceError, { color: palette.danger }]}>{downloadError}</Text> : null}
     </View>
   );

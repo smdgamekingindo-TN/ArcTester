@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@prisma/client";
-import { describeEvidence, lessonEvidence, summarizeCheckpoints } from "./lessonEvidence.js";
+import { recommendLesson, describeEvidence, lessonEvidence, summarizeCheckpoints } from "./lessonEvidence.js";
 
 describe("lesson guidance from graded evidence", () => {
   const attempts = [
@@ -32,4 +32,14 @@ describe("lesson guidance from graded evidence", () => {
     expect(describeEvidence(evidence)).toContain("before no answers, after 2/6");
     expect(evidence.recommendation).toContain("Review");
   });
+});
+
+it("recommends visible lessons using the latest result per checkpoint", () => {
+  const visits = [{lessonVersionId: "a", completedAt: new Date()}];
+  const first = {lessonVersionId: "a", sceneId: "scene_2", correct: false, resolved: false, attemptNumber: 1};
+  const passed = {...first, correct: true, resolved: true, attemptNumber: 2};
+  expect(recommendLesson(["a", "b"], visits, [first])?.reason).toContain("Retry");
+  expect(recommendLesson(["a", "b"], visits, [passed, first])?.id).toBe("b");
+  expect(recommendLesson(["a", "b"], visits, [{...passed, correct:false}, first])?.reason).toContain("Review");
+  expect(recommendLesson(["b"], [], [first])).toBeNull();
 });

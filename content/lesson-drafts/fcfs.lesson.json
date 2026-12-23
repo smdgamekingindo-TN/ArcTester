@@ -86,12 +86,12 @@
           {
             "startMs": 0,
             "endMs": 3446,
-            "text": "Evaru mundu vacharu? In non-preemptive first-come first-"
+            "text": "Evaru mundu vacharu? In non-preemptive first-come"
           },
           {
             "startMs": 3446,
             "endMs": 6893,
-            "text": "served scheduling, the first ready job runs until its CPU"
+            "text": "first-served scheduling, the first ready job runs until its CPU"
           },
           {
             "startMs": 6893,

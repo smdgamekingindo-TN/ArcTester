@@ -1,4 +1,4 @@
-import { describeEvidence, lessonEvidence } from "./lessonEvidence.js";
+import { summarizeCheckpoints, describeEvidence, lessonEvidence } from "./lessonEvidence.js";
 import { Router } from "express";
 import type { PrismaClient } from "@prisma/client";
 import { requireAuth, type AuthedRequest } from "./auth.js";
@@ -242,11 +242,12 @@ export function lessonCatalogRouter(db: PrismaClient): Router {
       });
       if (!keyRecord) return res.status(409).json({ error: "Checkpoint grading is not configured for this lesson version." });
       const restored = restoreLessonInteraction(scene.interaction, JSON.parse(keyRecord.answerKeyJson) as unknown);
-      const attempts = await db.lessonCheckpointAttempt.findMany({
-        where: { userId: account.id, lessonVersionId: versionId, sceneId },
-        select: { attemptNumber: true, correct: true },
+      const history = await db.lessonCheckpointAttempt.findMany({
+        where: { userId: account.id, lessonVersionId: versionId },
+        select: { attemptNumber: true, correct: true, sceneId: true, resolved: true },
         orderBy: { attemptNumber: "asc" },
       });
+      const attempts = history.filter(item => item.sceneId === sceneId);
       if (attempts.some((attempt) => attempt.correct)) return res.status(409).json({ error: "This checkpoint has already been completed." });
       const attemptNumber = attempts.length + 1;
       if (attemptNumber > restored.maxAttempts || (!restored.allowRetry && attemptNumber > 1)) {
@@ -280,7 +281,12 @@ export function lessonCatalogRouter(db: PrismaClient): Router {
         if (error && typeof error === "object" && "code" in error && error.code === "P2002") return res.status(409).json({ error: "A checkpoint attempt was submitted concurrently. Refresh the checkpoint and try again." });
         throw error;
       }
-      return res.json({ ...result, attemptNumber, replayed: false, ...(result.correct || !result.canRetry ? { explanation: restored.explanation } : {}) });
+      const ids = loaded?.scenes.filter(item => item.scene.interaction).map(item => item.sceneId) ?? [];
+      const summary = summarizeCheckpoints(ids, [...history, {
+        sceneId, attemptNumber, correct: result.correct, resolved: result.correct || !result.canRetry,
+      }]);
+      const guidance = describeEvidence({ ...summary, practice: null });
+      return res.json({ ...result, guidance, attemptNumber, replayed: false, ...(result.correct || !result.canRetry ? { explanation: restored.explanation } : {}) });
     } catch (error) {
       if (error instanceof GoogleDriveStorageError) return res.status(error.statusCode === 404 ? 502 : 503).json({ error: "Published lesson checkpoint is temporarily unavailable." });
       return next(error);

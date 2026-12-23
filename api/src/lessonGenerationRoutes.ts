@@ -1,3 +1,4 @@
+import { catalogSuggestion } from "./lessonEvidence.js";
 import { createHash } from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
@@ -172,8 +173,11 @@ export function lessonGenerationRouter(db: PrismaClient): Router {
         },
       });
       const visiblePublished = published.filter((draft) => isContentAudienceVisible(draft as ContentAudience, account));
+      const suggestion = await catalogSuggestion(db, account.id,
+        visiblePublished.flatMap(draft => draft.activeVersion ? [draft.activeVersion.id] : [])).catch(() => null);
       const lessons = visiblePublished.map((draft) => ({
         id: draft.id, title: draft.title, subject: draft.subject, topic: draft.topic, updatedAt: draft.updatedAt,
+        ...(suggestion && suggestion.id === draft.activeVersion?.id ? { recommendation: suggestion.reason } : {}),
         package: draft.activeVersion ? {
           versionId: draft.activeVersion.id,
           version: draft.activeVersion.version,
@@ -181,6 +185,7 @@ export function lessonGenerationRouter(db: PrismaClient): Router {
           manifestSha256: draft.activeVersion.manifestSha256,
         } : null,
       }));
+      lessons.sort((a, b) => Number(Boolean(b.recommendation)) - Number(Boolean(a.recommendation)));
       return res.json({ ok: true, lessons });
     } catch (error) { next(error); }
   });

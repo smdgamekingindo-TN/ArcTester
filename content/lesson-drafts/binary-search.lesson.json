@@ -187,36 +187,49 @@
       {
         "sceneType": "checkpoint",
         "title": "Check 2 · Searching",
-        "narration": "With inclusive bounds and a target larger than the middle, which lower bound comes next?",
-        "onScreenText": "With inclusive bounds and a target larger than the middle, which lower bound comes next?",
-        "durationMs": 7050,
+        "narration": "Search [2, 5, 8, 11, 14] for 11 using inclusive indices. After checking index 2, enter the new low and high.",
+        "onScreenText": "Search [2, 5, 8, 11, 14] for 11 using inclusive indices. After checking index 2, enter the new low and high.",
+        "durationMs": 11000,
         "visual": {},
         "interaction": {
-          "type": "predict_next_state",
-          "prompt": "With inclusive bounds and a target larger than the middle, which lower bound comes next?",
+          "type": "trace",
+          "prompt": "Search [2, 5, 8, 11, 14] for 11 using inclusive indices. After checking index 2, enter the new low and high.",
           "options": [
-            "mid",
-            "mid + 1",
-            "mid − 1"
+            "3, 4",
+            "0, 1"
           ],
           "correctOptionIndices": [
-            1
+            0
           ],
-          "explanation": "The middle is already ruled out, so move one index past it.",
+          "explanation": "8 is less than 11. Set low to 2 + 1 = 3 and keep high at 4.",
           "hint": "Avoid testing the same middle again.",
           "allowRetry": true,
-          "maxAttempts": 3
+          "maxAttempts": 3,
+          "traceControl": {
+            "variables": [
+              "low",
+              "high"
+            ],
+            "initialState": [
+              "0",
+              "4"
+            ],
+            "expectedState": [
+              "3",
+              "4"
+            ]
+          }
         },
         "captions": [
           {
             "startMs": 0,
-            "endMs": 3525,
-            "text": "With inclusive bounds and a target larger than the middle,"
+            "endMs": 5500,
+            "text": "Search [2, 5, 8, 11, 14] for 11 using inclusive indices."
           },
           {
-            "startMs": 3525,
-            "endMs": 7050,
-            "text": "which lower bound comes next?"
+            "startMs": 5500,
+            "endMs": 11000,
+            "text": "After checking index 2, enter the new low and high."
           }
         ]
       },

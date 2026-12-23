@@ -105,6 +105,14 @@ test.describe("Student Practice Flow", () => {
     // Should be on dashboard with the mobile ArcDock available.
     await expect(page.getByRole("button", { name: "Open ArcDock" })).toBeVisible();
 
+    // The actual student route must reach the lesson library even on an empty bank.
+    await page.getByRole("button", { name: "Open ArcDock" }).click();
+    await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+    await page.getByRole("button", { name: "Lessons", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Lesson library" })).toBeVisible();
+    await expect(page.getByLabel("Search lessons")).toBeVisible();
+    await expect(page.getByText("No published lessons are available yet.", { exact: false })).toBeVisible();
+
     // Navigate to practice through the nested web ArcDock.
     await page.getByRole("button", { name: "Open ArcDock" }).click();
     await page.getByRole("button", { name: "Exams" }).click();

@@ -37,7 +37,7 @@ type Lesson = {
   storyboard: { scenes: Scene[] };
 };
 type LessonSummary = {
-  id: string; title: string; subject: string; topic: string; updatedAt: string;
+  id: string; title: string; subject: string; topic: string; updatedAt: string; recommendation?: string;
   package: { versionId: string; version: number; schemaVersion: number; manifestSha256: string } | null;
 };
 type LessonManifest = {
@@ -56,7 +56,7 @@ function revokeLessonObjectUrl(url: string) {
   }
 }
 
-export default function StudentWebLessonPlayer() {
+export default function StudentWebLessonPlayer({ reduceMotion = false }: { reduceMotion?: boolean } = {}) {
   const [lessons, setLessons] = useState<LessonSummary[]>([]);
   const [active, setActive] = useState<Lesson | null>(null);
   const [sceneIndex, setSceneIndex] = useState(0);
@@ -191,7 +191,7 @@ export default function StudentWebLessonPlayer() {
   const duration = active ? active.storyboard.scenes.reduce((sum, item) => sum + Math.max(0, item.durationMs), 0) : 0;
   const elapsed = active ? active.storyboard.scenes.slice(0, sceneIndex).reduce((sum, item) => sum + Math.max(0, item.durationMs), 0) : 0;
   const progress = duration > 0 ? Math.round((elapsed + timelineMs) / duration * 100) : 0;
-  const animationState = scene ? getSceneAnimationState(scene, timelineMs, reducedMotion) : null;
+  const animationState = scene ? getSceneAnimationState(scene, timelineMs, reducedMotion || reduceMotion) : null;
   const activeCaption = scene?.captions?.find((caption) => timelineMs >= caption.startMs && timelineMs < caption.endMs)?.text ?? "";
 
   const close = () => { narrationRequestRef.current += 1; audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); setActive(null); setActivePackage(null); setSceneIndex(0); setShowNotes(false); setAudioError(""); };
@@ -244,7 +244,9 @@ export default function StudentWebLessonPlayer() {
         return sceneId.startsWith("scene_") && Number.isInteger(sceneNumber) ? [sceneNumber - 1] : [];
       }).filter((index) => Number.isInteger(index) && index >= 0 && index < lesson.storyboard.scenes.length)));
       setActivePackage(packagePlayback);
-      setSceneIndex(restoredSceneIndex);
+      const blockedAt = lesson.storyboard.scenes.findIndex((item, index) =>
+        index < restoredSceneIndex && !!item.interaction && !restoredCheckpointSceneIds.includes("scene_" + (index + 1)));
+      setSceneIndex(blockedAt < 0 ? restoredSceneIndex : blockedAt);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not open this lesson.");
     } finally {
@@ -404,7 +406,11 @@ export default function StudentWebLessonPlayer() {
   const submitLessonInteraction = async () => {
     if (submitting || completedCheckpointIndices.has(sceneIndex)) return;
     const interaction = scene?.interaction;
-    if (!interaction || interactionFeedback?.correct || !activePackage) return;
+    if (!interaction || interactionFeedback?.correct) return;
+    if (!activePackage) {
+      setError("This lesson needs a published checkpoint package. Ask your instructor to update it.");
+      return;
+    }
     const body: { requestId: string; selectedOptionIndices?: number[]; submittedValue?: number; submittedState?: string[] } = {
       requestId: crypto.randomUUID(),
     };
@@ -420,12 +426,12 @@ export default function StudentWebLessonPlayer() {
     setSubmitting(true);
     setError("");
     try {
-      const result = await request<{ correct: boolean; canRetry: boolean; attemptsRemaining: number; attemptNumber: number; explanation?: string }>(
+      const result = await request<{ correct: boolean; canRetry: boolean; attemptsRemaining: number; attemptNumber: number; explanation?: string; guidance?: string }>(
         `/lessons/${encodeURIComponent(active!.id)}/versions/${encodeURIComponent(activePackage.versionId)}/checkpoints/scene_${sceneIndex + 1}/attempts`,
         { method: "POST", body: JSON.stringify(body) },
       );
       if (token !== submission.current) return;
-      setGuidance("");
+      setGuidance(result.guidance ?? "");
       setInteractionAttempts(result.attemptNumber);
       setInteractionFeedback({
         correct: result.correct,
@@ -597,6 +603,6 @@ export default function StudentWebLessonPlayer() {
       {!loading && !error && lessons.length === 0 ? <div className="notice">No published lessons are available yet. Check back after a lesson has been reviewed and published.</div> : null}
       {!loading && !error && lessons.length > 0 && filtered.length === 0 ? <p className="muted">No lessons match these filters.</p> : null}
     </section>
-    <div className="web-lesson-card-grid">{filtered.map((lesson) => <article className="panel web-lesson-card" key={lesson.id}><div><p className="eyebrow">{lesson.subject} · {lesson.topic}</p><h2>{lesson.title}</h2><p className="muted">{lesson.package ? `Published package · Version ${lesson.package.version}` : "Published lesson"}</p></div><button type="button" className="primary" aria-label="Start lesson" disabled={openingLessonId === lesson.id} onClick={() => void chooseLesson(lesson)}>{openingLessonId === lesson.id ? "Loading lesson…" : "Start lesson →"}</button></article>)}</div>
+    <div className="web-lesson-card-grid">{filtered.map((lesson) => <article className="panel web-lesson-card" key={lesson.id}><div><p className="eyebrow">{lesson.subject} · {lesson.topic}</p><h2>{lesson.title}</h2>{lesson.recommendation && <strong>{lesson.recommendation}</strong>}<p className="muted">{lesson.package ? `Published package · Version ${lesson.package.version}` : "Published lesson"}</p></div><button type="button" className="primary" aria-label="Start lesson" disabled={openingLessonId === lesson.id} onClick={() => void chooseLesson(lesson)}>{openingLessonId === lesson.id ? "Loading lesson…" : "Start lesson →"}</button></article>)}</div>
   </main>;
 }

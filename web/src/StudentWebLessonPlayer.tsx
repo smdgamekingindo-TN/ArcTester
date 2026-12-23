@@ -65,6 +65,8 @@ export default function StudentWebLessonPlayer() {
   const [error, setError] = useState("");
   const [showNotes, setShowNotes] = useState(false);
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
+  const [speaking, setSpeaking] = useState(false);
+  const [speed, setSpeed] = useState(1);
   const [audioBusy, setAudioBusy] = useState(false);
   const [audioError, setAudioError] = useState("");
   const [activePackage, setActivePackage] = useState<{ versionId: string; audioAssets: NonNullable<LessonManifest["assets"]> } | null>(null);
@@ -76,6 +78,9 @@ export default function StudentWebLessonPlayer() {
   const [traceStateInputs, setTraceStateInputs] = useState<string[]>([]);
   const [interactionAttempts, setInteractionAttempts] = useState(0);
   const [interactionFeedback, setInteractionFeedback] = useState<{ correct: boolean; canRetry: boolean; hint: string; explanation: string } | null>(null);
+  const [guidance, setGuidance] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const submission = useRef(0);
   const [completedCheckpointIndices, setCompletedCheckpointIndices] = useState<Set<number>>(new Set());
   const animationBaseRef = useRef(0);
   const pendingSeekTimeRef = useRef<number | null>(null);
@@ -132,6 +137,8 @@ export default function StudentWebLessonPlayer() {
     setParameterInput(parameterControl ? String(parameterControl.initialValue) : "");
     const traceControl = active?.storyboard.scenes[sceneIndex]?.interaction?.traceControl;
     setTraceStateInputs(traceControl ? traceControl.variables.map(() => "") : []);
+    submission.current += 1;
+    setSubmitting(false);
     setInteractionAttempts(0);
     setInteractionFeedback(null);
   }, [active?.id, active?.storyboard.scenes, sceneIndex]);
@@ -190,6 +197,7 @@ export default function StudentWebLessonPlayer() {
   const close = () => { narrationRequestRef.current += 1; audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); setActive(null); setActivePackage(null); setSceneIndex(0); setShowNotes(false); setAudioError(""); };
   const chooseLesson = async (summary: LessonSummary) => {
     narrationRequestRef.current += 1;
+    setGuidance("");
     setOpeningLessonId(summary.id);
     setError("");
     audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); animationBaseRef.current = 0; setShowNotes(false); setAudioError("");
@@ -222,7 +230,8 @@ export default function StudentWebLessonPlayer() {
       let restoredCheckpointSceneIds: string[] = [];
       if (packagePlayback) {
         try {
-          const remote = await request<{ progress?: { currentSceneIndex?: unknown; completedAt?: string | null } | null; completedCheckpointSceneIds?: string[] }>(`/lessons/${encodeURIComponent(lesson.id)}/versions/${encodeURIComponent(packagePlayback.versionId)}/progress`);
+          const remote = await request<{ progress?: { currentSceneIndex?: unknown; completedAt?: string | null } | null; guidance?: string; completedCheckpointSceneIds?: string[] }>(`/lessons/${encodeURIComponent(lesson.id)}/versions/${encodeURIComponent(packagePlayback.versionId)}/progress`);
+          if (typeof remote.guidance === "string") setGuidance(remote.guidance);
           if (typeof remote.progress?.currentSceneIndex === "number" && Number.isInteger(remote.progress.currentSceneIndex)) {
             restoredSceneIndex = Math.max(0, Math.min(lesson.storyboard.scenes.length - 1, remote.progress.currentSceneIndex));
           }
@@ -336,8 +345,9 @@ export default function StudentWebLessonPlayer() {
       player.onseeked = syncTimeline;
       player.onwaiting = pauseVisualClock;
       player.onstalled = pauseVisualClock;
-      player.onpause = pauseVisualClock;
+      player.onpause = () => { if (isCurrent()) setSpeaking(false); pauseVisualClock(); };
       player.onplaying = () => {
+        if (isCurrent()) setSpeaking(true);
         startVisualClock();
         if (isCurrent()) setAnimationPlaying(false);
       };
@@ -355,6 +365,7 @@ export default function StudentWebLessonPlayer() {
         pauseVisualClock();
       };
 
+      player.playbackRate = speed;
       setAudio(player);
       await player.play();
     } catch (cause) {
@@ -390,6 +401,7 @@ export default function StudentWebLessonPlayer() {
   };
 
   const submitLessonInteraction = async () => {
+    if (submitting || completedCheckpointIndices.has(sceneIndex)) return;
     const interaction = scene?.interaction;
     if (!interaction || interactionFeedback?.correct || !activePackage) return;
     const body: { requestId: string; selectedOptionIndices?: number[]; submittedValue?: number; submittedState?: string[] } = {
@@ -403,11 +415,16 @@ export default function StudentWebLessonPlayer() {
     } else {
       body.selectedOptionIndices = interactionSelection;
     }
+    const token = ++submission.current;
+    setSubmitting(true);
+    setError("");
     try {
       const result = await request<{ correct: boolean; canRetry: boolean; attemptsRemaining: number; attemptNumber: number; explanation?: string }>(
         `/lessons/${encodeURIComponent(active!.id)}/versions/${encodeURIComponent(activePackage.versionId)}/checkpoints/scene_${sceneIndex + 1}/attempts`,
         { method: "POST", body: JSON.stringify(body) },
       );
+      if (token !== submission.current) return;
+      setGuidance("");
       setInteractionAttempts(result.attemptNumber);
       setInteractionFeedback({
         correct: result.correct,
@@ -417,7 +434,9 @@ export default function StudentWebLessonPlayer() {
       });
       if (result.correct || !result.canRetry) setCompletedCheckpointIndices((current) => new Set([...current, sceneIndex]));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not submit this checkpoint.");
+      if (token === submission.current) setError(cause instanceof Error ? cause.message : "Could not submit this checkpoint.");
+    } finally {
+      if (token === submission.current) setSubmitting(false);
     }
   };
 
@@ -436,6 +455,8 @@ export default function StudentWebLessonPlayer() {
       <section className="panel web-lesson-scene" aria-live="polite">
         <div className="web-lesson-scene-meta"><span className="pill">{scene.sceneType.replace(/_/g, " ")}</span><span className="muted">{Math.ceil(scene.durationMs / 1000)} sec</span></div>
         <h2>{scene.title}</h2>
+        {guidance && <p className="muted" role="status">{guidance}</p>}
+        {error && <p role="alert">{error}</p>}
         {scene.onScreenText ? <p className={`web-lesson-onscreen${animationState?.emphasizeText ? " is-emphasized" : ""}`}>{scene.onScreenText}</p> : null}
         {activeCaption ? <p className="web-lesson-caption" role="status" aria-label="Synchronized caption">{activeCaption}</p> : null}
         {scene.sceneType === "diagram" && scene.visual.items.length ? <div className="web-lesson-diagram" aria-label={scene.visual.label || "Lesson diagram"} style={{ transform: `translate(${animationState?.camera.x ?? 0}px, ${animationState?.camera.y ?? 0}px) scale(${animationState?.camera.scale ?? 1})`, transformOrigin: "center center" }}>
@@ -460,7 +481,9 @@ export default function StudentWebLessonPlayer() {
           return <li className={`${visible ? "" : "is-hidden"}${highlighted ? " is-highlighted" : ""}`} key={index} aria-hidden={!visible}><span>{index + 1}</span>{step}</li>;
         })}</ol> : null}
         {scene.sceneType === "checkpoint" ? <div className="notice web-lesson-checkpoint">
-          {scene.interaction ? <div className="stack" aria-label="Lesson checkpoint">
+          {completedCheckpointIndices.has(sceneIndex) && !interactionFeedback
+            ? <p role="status">Checkpoint already completed. Continue to the next scene or review the notes.</p>
+            : scene.interaction ? <div className="stack" aria-label="Lesson checkpoint">
             <strong>{scene.interaction.prompt}</strong>
             <p className="muted">{scene.interaction.type.replace(/_/g, " ")} · Attempt {Math.min(interactionAttempts + (interactionFeedback ? 0 : 1), scene.interaction.maxAttempts ?? 3)} of {scene.interaction.maxAttempts ?? 3}</p>
             {scene.interaction.type === "parameter_change" && scene.interaction.parameterControl ? <div className="stack" aria-label="Numeric parameter control">
@@ -512,7 +535,7 @@ export default function StudentWebLessonPlayer() {
             })}
             {scene.interaction.type === "ordering" ? <p className="muted">Tap options in the order they should appear. Tap again to remove an option.</p> : null}
             {scene.interaction.type === "matching" ? <p className="muted">Match every prompt to a different option.</p> : null}
-            {!interactionFeedback ? <button type="button" className="primary" disabled={scene.interaction.type === "parameter_change" ? parameterInput.trim() === "" || !Number.isFinite(Number(parameterInput)) : scene.interaction.type === "trace" && scene.interaction.traceControl ? traceStateInputs.length !== scene.interaction.traceControl.variables.length || traceStateInputs.some(value => value.trim() === "") : scene.interaction.type === "matching" ? interactionSelection.length !== scene.interaction.matchingPrompts?.length || interactionSelection.some(value => value < 0) : interactionSelection.length === 0} onClick={submitLessonInteraction}>Check answer</button> : <div role="status" className={interactionFeedback.correct ? "success" : "error"}>
+            {submitting ? <span role="status">Checking answer…</span> : !interactionFeedback ? <button type="button" className="primary" disabled={scene.interaction.type === "parameter_change" ? parameterInput.trim() === "" || !Number.isFinite(Number(parameterInput)) : scene.interaction.type === "trace" && scene.interaction.traceControl ? traceStateInputs.length !== scene.interaction.traceControl.variables.length || traceStateInputs.some(value => value.trim() === "") : scene.interaction.type === "matching" ? interactionSelection.length !== scene.interaction.matchingPrompts?.length || interactionSelection.some(value => value < 0) : interactionSelection.length === 0} onClick={submitLessonInteraction}>Check answer</button> : <div role="status" className={interactionFeedback.correct ? "success" : "error"}>
               <strong>{interactionFeedback.correct ? "Correct!" : "Not quite."}</strong>
               {interactionFeedback.hint ? <p>Hint: {interactionFeedback.hint}</p> : null}
               <p>{interactionFeedback.explanation}</p>
@@ -524,7 +547,18 @@ export default function StudentWebLessonPlayer() {
         <div className="row web-lesson-audio">
           <button type="button" className="ghost" disabled={audioBusy} onClick={() => void playNarration()}>{audioBusy ? "Loading narration…" : "▶ Play narration"}</button>
           <button type="button" className="ghost" onClick={toggleAnimation} >{animationPlaying ? "Pause animation" : timelineMs >= scene.durationMs ? "Replay animation" : "Play animation"}</button>
-          {audio ? <button type="button" className="ghost" onClick={() => { audio.pause(); setAudio(null); }}>Stop audio</button> : null}
+          <label>Speed <select value={speed} disabled={audioBusy} onChange={event => {
+            const rate = Number(event.target.value);
+            setSpeed(rate);
+            if (audio) audio.playbackRate = rate;
+          }}>{[0.75, 1, 1.25, 1.5, 2].map(rate => <option key={rate} value={rate}>{rate}×</option>)}</select></label>
+          {audio && <button type="button" className="ghost" onClick={() => {
+            if (!audio.paused) audio.pause();
+            else {
+              setAnimationPlaying(false);
+              void audio.play().catch(() => setAudioError("Could not resume narration."));
+            }
+          }}>{speaking ? "Pause narration" : "Resume narration"}</button>}
           <span className="muted">{Math.floor(timelineMs / 1000)}s / {Math.ceil(scene.durationMs / 1000)}s</span>
           {audioError ? <p className="error" role="alert">{audioError}</p> : null}
         </div>
@@ -542,7 +576,7 @@ export default function StudentWebLessonPlayer() {
       <footer className="web-lesson-controls">
         <button type="button" className="ghost" disabled={sceneIndex === 0} onClick={() => move(sceneIndex - 1)}>← Previous scene</button>
         <span className="muted">{Math.floor(elapsed / 60000)}:{String(Math.floor(elapsed / 1000) % 60).padStart(2, "0")} elapsed</span>
-        <button type="button" className="primary" disabled={!!scene.interaction && interactionFeedback?.correct !== true && interactionFeedback?.canRetry !== false} onClick={() => move(sceneIndex + 1)}>{sceneIndex === active.storyboard.scenes.length - 1 ? "Finish lesson" : "Next scene →"}</button>
+        <button type="button" className="primary" disabled={!!scene.interaction && !completedCheckpointIndices.has(sceneIndex) && interactionFeedback?.correct !== true && interactionFeedback?.canRetry !== false} onClick={() => move(sceneIndex + 1)}>{sceneIndex === active.storyboard.scenes.length - 1 ? "Finish lesson" : "Next scene →"}</button>
       </footer>
     </main>;
   }

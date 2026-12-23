@@ -23,7 +23,7 @@ type Props = {
   removeDownloadedLesson: (summary: PublishedLessonSummary) => Promise<void>;
 };
 
-const progressKey = (userId: number, lessonId: string) => `arctester-generated-lesson-progress:${userId}:${lessonId}`;
+const progressKey = (userId: number, lessonId: string, version = "legacy") => `arctester-generated-lesson-progress:${userId}:${lessonId}:${version}`;
 
 export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, apiBaseUrl, authToken, loadLessons, loadLesson, downloadLesson, listDownloadedLessons, removeDownloadedLesson }: Props) {
   const [lessons, setLessons] = useState<PublishedLessonSummary[]>([]);
@@ -50,6 +50,9 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
   const [voiceError, setVoiceError] = useState("");
   const [timelineMs, setTimelineMs] = useState(0);
   const [progressTrackWidth, setProgressTrackWidth] = useState(0);
+  const [guidance, setGuidance] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const submission = useRef(0);
   const [completedCheckpointIndices, setCompletedCheckpointIndices] = useState<Set<number>>(new Set());
   const pendingSeekRef = useRef<number | null>(null);
   const progressSyncQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -117,6 +120,8 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     setParameterInput(parameterControl ? String(parameterControl.initialValue) : "");
     const traceControl = activeLesson?.storyboard.scenes[safeIndex]?.interaction?.traceControl;
     setTraceStateInputs(traceControl ? [...traceControl.initialState] : []);
+    submission.current += 1;
+    setSubmitting(false);
     setInteractionAttempts(0);
     setInteractionFeedback(null);
   }, [activeLesson?.id, activeLesson?.storyboard.scenes, safeIndex, audioPlayer]);
@@ -148,13 +153,13 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
       if (nextTime >= scene.durationMs) {
         clearInterval(timer);
         setPlaying(false);
-        if (!canAdvanceLessonScene(!!scene.interaction, interactionFeedback)) return;
+        if (!completedCheckpointIndices.has(safeIndex) && !canAdvanceLessonScene(!!scene.interaction, interactionFeedback)) return;
         if (safeIndex >= sceneCount - 1) setCompleted(true);
         else setSceneIndex((current) => clampSceneIndex(current + 1, sceneCount));
       }
     }, 40);
     return () => clearInterval(timer);
-  }, [playing, activeLesson?.id, safeIndex, scene?.durationMs, sceneCount, scene?.interaction, interactionFeedback, voiceSceneKey, audioStatus.isLoaded, audioStatus.playing, audioSceneKey]);
+  }, [playing, activeLesson?.id, safeIndex, scene?.durationMs, sceneCount, scene?.interaction, interactionFeedback, completedCheckpointIndices, voiceSceneKey, audioStatus.isLoaded, audioStatus.playing, audioSceneKey]);
 
   useEffect(() => {
     if (voiceSceneKey !== audioSceneKey || !audioStatus.isLoaded || !Number.isFinite(audioStatus.currentTime)) return;
@@ -165,8 +170,8 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
 
   useEffect(() => {
     if (!activeLesson) return;
-    void setLocalValue(progressKey(userId, activeLesson.id), JSON.stringify({ sceneIndex: safeIndex, completed }));
-  }, [activeLesson?.id, safeIndex, completed, userId]);
+    void setLocalValue(progressKey(userId, activeLesson.id, activeLesson.package?.versionId), JSON.stringify({ sceneIndex: safeIndex, completed, checkpoints: [...completedCheckpointIndices] }));
+  }, [activeLesson?.id, activeLesson?.package?.versionId, safeIndex, completed, userId, completedCheckpointIndices]);
 
   useEffect(() => {
     const versionId = activeLesson?.package?.versionId;
@@ -186,29 +191,32 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
   const openLesson = async (summary: PublishedLessonSummary) => {
     setError("");
     setCompleted(false);
+    setGuidance("");
     setOpeningLessonId(summary.id);
     try {
       const lesson = await loadLessonRef.current(summary);
       let savedIndex = 0;
+      let restoredCheckpointSceneIds: string[] = [];
       try {
-        const raw = await getLocalValue(progressKey(userId, lesson.id));
+        const raw = await getLocalValue(progressKey(userId, lesson.id, lesson.package?.versionId));
         if (raw) {
-          const saved = JSON.parse(raw) as { sceneIndex?: unknown; completed?: unknown };
+          const saved = JSON.parse(raw) as { sceneIndex?: unknown; completed?: unknown; checkpoints?: unknown };
+          if (Array.isArray(saved.checkpoints)) restoredCheckpointSceneIds = saved.checkpoints.filter(Number.isInteger).map(index => "scene_" + (index + 1));
           if (typeof saved.sceneIndex === "number") savedIndex = clampSceneIndex(saved.sceneIndex, lesson.storyboard.scenes.length);
           setCompleted(saved.completed === true);
         }
       } catch { /* A bad local progress record should not block the lesson. */ }
-      let restoredCheckpointSceneIds: string[] = [];
       if (authToken && lesson.package?.versionId) {
         try {
           const response = await fetch(`${apiBaseUrl}/lessons/${encodeURIComponent(lesson.id)}/versions/${encodeURIComponent(lesson.package.versionId)}/progress`, {
             headers: { authorization: `Bearer ${authToken}` },
           });
           if (response.ok) {
-            const remote = await response.json() as { progress?: { currentSceneIndex?: unknown; completedAt?: string | null } | null; completedCheckpointSceneIds?: unknown };
-            if (typeof remote.progress?.currentSceneIndex === "number") savedIndex = clampSceneIndex(remote.progress.currentSceneIndex, lesson.storyboard.scenes.length);
+            const remote = await response.json() as { progress?: { currentSceneIndex?: unknown; completedAt?: string | null } | null; guidance?: string; completedCheckpointSceneIds?: unknown };
+            if (typeof remote.guidance === "string") setGuidance(remote.guidance);
+          if (typeof remote.progress?.currentSceneIndex === "number") savedIndex = clampSceneIndex(remote.progress.currentSceneIndex, lesson.storyboard.scenes.length);
             if (Array.isArray(remote.completedCheckpointSceneIds)) restoredCheckpointSceneIds = remote.completedCheckpointSceneIds.filter((value): value is string => typeof value === "string");
-            if (remote.progress?.completedAt) setCompleted(true);
+            setCompleted(Boolean(remote.progress?.completedAt) && lesson.storyboard.scenes.every((item, index) => !item.interaction || restoredCheckpointSceneIds.includes("scene_" + (index + 1))));
           }
         } catch { /* Keep local progress when the server is unavailable or the device is offline. */ }
       }
@@ -338,6 +346,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
   };
 
   const submitLessonInteraction = async () => {
+    if (submitting || completedCheckpointIndices.has(safeIndex)) return;
     const interaction = scene?.interaction;
     if (!interaction || interactionFeedback?.correct || !activeLesson?.package || !authToken) {
       setError("Connect to the internet and sign in to submit this checkpoint.");
@@ -357,6 +366,9 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
     } else {
       body.selectedOptionIndices = interactionSelection;
     }
+    const token = ++submission.current;
+    setSubmitting(true);
+    setError("");
     try {
       const response = await fetch(
         `${apiBaseUrl}/lessons/${encodeURIComponent(activeLesson.id)}/versions/${encodeURIComponent(activeLesson.package.versionId)}/checkpoints/scene_${safeIndex + 1}/attempts`,
@@ -366,6 +378,8 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
       if (!response.ok || typeof result.correct !== "boolean" || typeof result.canRetry !== "boolean" || typeof result.attemptNumber !== "number") {
         throw new Error(result.error || "Could not submit this checkpoint.");
       }
+      if (token !== submission.current) return;
+      setGuidance("");
       setInteractionAttempts(result.attemptNumber);
       setInteractionFeedback({
         correct: result.correct,
@@ -375,12 +389,14 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
       });
       if (result.correct || !result.canRetry) setCompletedCheckpointIndices((current) => new Set([...current, safeIndex]));
     } catch (cause) {
-      setError((cause as Error).message || "Could not submit this checkpoint.");
+      if (token === submission.current) setError((cause as Error).message || "Could not submit this checkpoint.");
+    } finally {
+      if (token === submission.current) setSubmitting(false);
     }
   };
 
   const nextScene = () => {
-    if (!canAdvanceLessonScene(!!scene?.interaction, interactionFeedback)) return;
+    if (!completedCheckpointIndices.has(safeIndex) && !canAdvanceLessonScene(!!scene?.interaction, interactionFeedback)) return;
     if (safeIndex >= sceneCount - 1) {
       setPlaying(false);
       setCompleted(true);
@@ -430,6 +446,8 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
         <Animated.View style={[styles.sceneCard, { backgroundColor: palette.surface, borderColor: palette.border, opacity: sceneOpacity, transform: [{ translateY: sceneTranslate }] }]}>
           <Text style={[styles.sceneType, { color: palette.primary }]}>{scene.sceneType.replace(/_/g, " ").toUpperCase()}</Text>
           <Text style={[styles.sceneTitle, { color: palette.text }]}>{scene.title}</Text>
+          {!!guidance && <Text accessibilityLiveRegion="polite" style={{ color: palette.text }}>{guidance}</Text>}
+          {!!error && <Text accessibilityRole="alert" style={{ color: palette.text }}>{error}</Text>}
           {scene.onScreenText ? <Text style={[styles.screenText, { color: palette.text, fontWeight: animationState?.emphasizeText ? "900" : "700" }]}>{scene.onScreenText}</Text> : null}
           {scene.sceneType === "diagram" ? (
             <View style={[styles.visualPanel, { backgroundColor: palette.primarySoft, transform: [{ translateX: animationState?.camera.x ?? 0 }, { translateY: animationState?.camera.y ?? 0 }, { scale: animationState?.camera.scale ?? 1 }] }]}>
@@ -483,7 +501,9 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
             </TouchableOpacity>
           </View>
           {scene.sceneType === "checkpoint" ? <View style={[styles.checkpoint, { backgroundColor: palette.successSoft }]}>
-            {scene.interaction ? <View style={{ flex: 1, gap: spacing["2"] }}>
+            {completedCheckpointIndices.has(safeIndex) && !interactionFeedback
+              ? <Text style={{color: palette.text}}>Checkpoint already completed. You can continue.</Text>
+              : scene.interaction ? <View style={{ flex: 1, gap: spacing["2"] }}>
               <Text style={[styles.checkpointText, { color: palette.text }]}>{scene.interaction.prompt}</Text>
               <Text style={[styles.progressLabel, { color: palette.muted }]}>Attempt {Math.min(interactionAttempts + (interactionFeedback ? 0 : 1), scene.interaction.maxAttempts ?? 3)} of {scene.interaction.maxAttempts ?? 3}</Text>
               {scene.interaction.type === "parameter_change" && scene.interaction.parameterControl ? <View style={{ gap: spacing["2"] }}>
@@ -543,7 +563,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
               })}
               {scene.interaction.type === "ordering" ? <Text style={[styles.progressLabel, { color: palette.muted }]}>Tap in the correct order. Tap again to remove.</Text> : null}
               {scene.interaction.type === "matching" ? <Text style={[styles.progressLabel, { color: palette.muted }]}>Match every prompt to a different option.</Text> : null}
-              {!interactionFeedback ? <TouchableOpacity disabled={scene.interaction.type === "parameter_change" ? parameterInput.trim() === "" || !Number.isFinite(Number(parameterInput)) : scene.interaction.type === "trace" && scene.interaction.traceControl ? traceStateInputs.length !== scene.interaction.traceControl.variables.length || traceStateInputs.some(value => value.trim() === "") : scene.interaction.type === "matching" ? interactionSelection.length !== scene.interaction.matchingPrompts?.length || interactionSelection.some(value => value < 0) : interactionSelection.length === 0} onPress={submitLessonInteraction} style={[styles.voiceButton, { backgroundColor: palette.primary, borderColor: palette.primary, opacity: interactionSelection.length === 0 ? 0.5 : 1 }]}><Text style={[styles.voiceButtonText, { color: palette.onPrimary }]}>Check answer</Text></TouchableOpacity> : <View style={{ gap: spacing["2"] }}>
+              {submitting ? <ActivityIndicator accessibilityLabel="Checking answer" /> : !interactionFeedback ? <TouchableOpacity disabled={scene.interaction.type === "parameter_change" ? parameterInput.trim() === "" || !Number.isFinite(Number(parameterInput)) : scene.interaction.type === "trace" && scene.interaction.traceControl ? traceStateInputs.length !== scene.interaction.traceControl.variables.length || traceStateInputs.some(value => value.trim() === "") : scene.interaction.type === "matching" ? interactionSelection.length !== scene.interaction.matchingPrompts?.length || interactionSelection.some(value => value < 0) : interactionSelection.length === 0} onPress={submitLessonInteraction} style={[styles.voiceButton, { backgroundColor: palette.primary, borderColor: palette.primary, opacity: interactionSelection.length === 0 ? 0.5 : 1 }]}><Text style={[styles.voiceButtonText, { color: palette.onPrimary }]}>Check answer</Text></TouchableOpacity> : <View style={{ gap: spacing["2"] }}>
                 <Text style={[styles.checkpointText, { color: interactionFeedback.correct ? palette.success : palette.danger }]}>{interactionFeedback.correct ? "Correct!" : "Not quite."}</Text>
                 {interactionFeedback.hint ? <Text style={[styles.checkpointText, { color: palette.text }]}>Hint: {interactionFeedback.hint}</Text> : null}
                 <Text style={[styles.checkpointText, { color: palette.text }]}>{interactionFeedback.explanation}</Text>
@@ -573,7 +593,7 @@ export default function StudentLessonLibrary({ darkMode, reduceMotion, userId, a
         <View style={styles.playerControls}>
           <TouchableOpacity onPress={previousScene} disabled={safeIndex === 0} accessibilityRole="button" accessibilityLabel="Previous scene" style={[styles.controlButton, { borderColor: palette.border, opacity: safeIndex === 0 ? 0.35 : 1 }]}><MaterialCommunityIcons name="chevron-left" size={25} color={palette.text} /><Text style={[styles.controlText, { color: palette.text }]}>Back</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => { if (completed && safeIndex === sceneCount - 1) { setCompleted(false); setSceneIndex(0); } setPlaying((value) => !value); }} accessibilityRole="button" accessibilityLabel={playing ? "Pause lesson" : "Play lesson"} style={[styles.playButton, { backgroundColor: palette.primary }]}><MaterialCommunityIcons name={playing ? "pause" : "play"} size={22} color={palette.onPrimary} /><Text style={[styles.playText, { color: palette.onPrimary }]}>{playing ? "Pause" : completed ? "Replay" : "Play"}</Text></TouchableOpacity>
-          <TouchableOpacity onPress={nextScene} disabled={!canAdvanceLessonScene(!!scene.interaction, interactionFeedback)} accessibilityRole="button" accessibilityLabel={safeIndex === sceneCount - 1 ? "Finish lesson" : "Next scene"} style={[styles.controlButton, { borderColor: palette.border, opacity: scene.interaction && interactionFeedback?.correct !== true ? 0.4 : 1 }]}><Text style={[styles.controlText, { color: palette.text }]}>{safeIndex === sceneCount - 1 ? "Finish" : "Next"}</Text><MaterialCommunityIcons name="chevron-right" size={25} color={palette.text} /></TouchableOpacity>
+          <TouchableOpacity onPress={nextScene} disabled={!completedCheckpointIndices.has(safeIndex) && !canAdvanceLessonScene(!!scene.interaction, interactionFeedback)} accessibilityRole="button" accessibilityLabel={safeIndex === sceneCount - 1 ? "Finish lesson" : "Next scene"} style={[styles.controlButton, { borderColor: palette.border, opacity: scene.interaction && interactionFeedback?.correct !== true ? 0.4 : 1 }]}><Text style={[styles.controlText, { color: palette.text }]}>{safeIndex === sceneCount - 1 ? "Finish" : "Next"}</Text><MaterialCommunityIcons name="chevron-right" size={25} color={palette.text} /></TouchableOpacity>
         </View>
       </View>
     );

@@ -12,6 +12,7 @@ const GROUPS: DockGroup[] = [
     { page: "notifications", label: "Alerts", icon: "♢" },
     { page: "materials", label: "Study materials", icon: "▤" },
     { page: "lessons", label: "Lessons", icon: "▷" },
+    { page: "coming-soon", label: "Coming soon", icon: "⌛" },
   ] },
   { id: "exams", label: "Exams", icon: "▤", items: [
     { page: "practice", label: "Practice", icon: "✎" },

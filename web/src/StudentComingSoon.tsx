@@ -2,10 +2,8 @@ import type { CSSProperties } from "react";
 
 const features = [
   { title: "Learning hub & learning path", detail: "A structured subject → unit → lesson experience with clear next steps." },
-  { title: "Lessons library", detail: "Guided lessons with interactive steps, examples and knowledge checks." },
   { title: "Learning summary", detail: "A focused overview of completed lessons, practice accuracy and subject progress." },
   { title: "Progress dashboard", detail: "A clear view of study activity, milestones and performance over time." },
-  { title: "Animated explanations", detail: "Step-by-step reveals, highlights, narration and replayable lesson scenes." },
   { title: "Adaptive study plan", detail: "Recommendations that prioritize weak topics and your upcoming ECET goals." },
   { title: "Detailed exam review", detail: "Topic-wise results, answer explanations and a personal mistake-review list." },
   { title: "Offline lessons & bookmarks", detail: "Download selected lessons and save important questions for later." },
@@ -45,7 +43,7 @@ export default function StudentComingSoon() {
           More ways to learn are on the way
         </h1>
         <p style={{ margin: 0, lineHeight: 1.6, color: "var(--text)" }}>
-          The launch version keeps practice and assigned exams available. Learning, lessons and the learning summary are moving to a future update while we finish them.
+          Open Dashboard in ArcDock and choose Lessons for interactive examples and checkpoints. The learning path and summary are planned for a future update.
         </p>
       </header>
       <div style={panel}>

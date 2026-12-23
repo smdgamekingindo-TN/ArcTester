@@ -1,0 +1,325 @@
+{
+  "title": "Schedule a first-come queue",
+  "subject": "Operating Systems",
+  "topic": "CPU Scheduling",
+  "fileName": "fcfs.lesson.json",
+  "script": {
+    "title": "Schedule a first-come queue",
+    "learningObjectives": [
+      "Order arrivals",
+      "Measure waiting time",
+      "Separate waiting and turnaround"
+    ],
+    "sections": [
+      {
+        "heading": "Order arrivals",
+        "explanation": "In non-preemptive first-come first-served scheduling, the first ready job runs until its CPU burst finishes. Assume no switching cost.",
+        "example": "A arrives at 0 → B arrives at 1 → A runs first",
+        "teacherCue": "This policy does not preempt."
+      },
+      {
+        "heading": "Measure waiting time",
+        "explanation": "If A finishes at time 5 and B arrived at time 1, B waited for four milliseconds.",
+        "example": "Arrival 1 → Start 5 → Wait 4",
+        "teacherCue": "Subtract the arrival time."
+      },
+      {
+        "heading": "Separate waiting and turnaround",
+        "explanation": "Turnaround includes the time spent running. B arrives at 1, starts at 5 and finishes at 6.",
+        "example": "Wait 4 → Run 1 → Turnaround 5",
+        "teacherCue": "Use the finish time, not the start time."
+      }
+    ],
+    "keyTakeaways": [
+      "A keeps the CPU through its entire burst even though B is shorter.",
+      "Waiting before the first burst equals start time minus arrival time.",
+      "Finish time 9 minus arrival time 2 gives 7 milliseconds."
+    ],
+    "groundingNotes": [
+      "Operating Systems: Three Easy Pieces, chapter 7 · https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-sched.pdf",
+      "Original examples. Subject, Telugu-English narration, timing and syllabus fit still require human review."
+    ]
+  },
+  "storyboard": {
+    "scenes": [
+      {
+        "sceneType": "diagram",
+        "title": "Order arrivals",
+        "narration": "Evaru mundu vacharu? In non-preemptive first-come first-served scheduling, the first ready job runs until its CPU burst finishes. Assume no switching cost.",
+        "onScreenText": "A arrives at 0 → B arrives at 1 → A runs first",
+        "durationMs": 10340,
+        "visual": {
+          "label": "CPU Scheduling",
+          "items": [
+            "A arrives at 0",
+            "B arrives at 1",
+            "A runs first"
+          ]
+        },
+        "timeline": [
+          {
+            "atMs": 500,
+            "action": "reveal_item",
+            "targetIndex": 0,
+            "durationMs": 450
+          },
+          {
+            "atMs": 2250,
+            "action": "reveal_item",
+            "targetIndex": 1,
+            "durationMs": 450
+          },
+          {
+            "atMs": 4000,
+            "action": "reveal_item",
+            "targetIndex": 2,
+            "durationMs": 450
+          },
+          {
+            "atMs": 6500,
+            "action": "highlight_item",
+            "targetIndex": 2,
+            "durationMs": 950
+          }
+        ],
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 3446,
+            "text": "Evaru mundu vacharu? In non-preemptive first-come first-"
+          },
+          {
+            "startMs": 3446,
+            "endMs": 6893,
+            "text": "served scheduling, the first ready job runs until its CPU"
+          },
+          {
+            "startMs": 6893,
+            "endMs": 10340,
+            "text": "burst finishes. Assume no switching cost."
+          }
+        ]
+      },
+      {
+        "sceneType": "checkpoint",
+        "title": "Check 1 · CPU Scheduling",
+        "narration": "A arrives at 0 and needs 5 ms. B arrives at 1 and needs 1 ms. Who runs at time 2?",
+        "onScreenText": "A arrives at 0 and needs 5 ms. B arrives at 1 and needs 1 ms. Who runs at time 2?",
+        "durationMs": 9870,
+        "visual": {},
+        "interaction": {
+          "type": "single_choice",
+          "prompt": "A arrives at 0 and needs 5 ms. B arrives at 1 and needs 1 ms. Who runs at time 2?",
+          "options": [
+            "B",
+            "A"
+          ],
+          "correctOptionIndices": [
+            1
+          ],
+          "explanation": "A keeps the CPU through its entire burst even though B is shorter.",
+          "hint": "This policy does not preempt.",
+          "allowRetry": true,
+          "maxAttempts": 3
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 4935,
+            "text": "A arrives at 0 and needs 5 ms. B arrives at 1 and needs 1"
+          },
+          {
+            "startMs": 4935,
+            "endMs": 9870,
+            "text": "ms. Who runs at time 2?"
+          }
+        ]
+      },
+      {
+        "sceneType": "diagram",
+        "title": "Measure waiting time",
+        "narration": "Vechina samayam lekkiddam. If A finishes at time 5 and B arrived at time 1, B waited for four milliseconds.",
+        "onScreenText": "Arrival 1 → Start 5 → Wait 4",
+        "durationMs": 9400,
+        "visual": {
+          "label": "CPU Scheduling",
+          "items": [
+            "Arrival 1",
+            "Start 5",
+            "Wait 4"
+          ]
+        },
+        "timeline": [
+          {
+            "atMs": 500,
+            "action": "reveal_item",
+            "targetIndex": 0,
+            "durationMs": 450
+          },
+          {
+            "atMs": 2250,
+            "action": "reveal_item",
+            "targetIndex": 1,
+            "durationMs": 450
+          },
+          {
+            "atMs": 4000,
+            "action": "reveal_item",
+            "targetIndex": 2,
+            "durationMs": 450
+          },
+          {
+            "atMs": 6500,
+            "action": "highlight_item",
+            "targetIndex": 2,
+            "durationMs": 950
+          }
+        ],
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 4700,
+            "text": "Vechina samayam lekkiddam. If A finishes at time 5 and B"
+          },
+          {
+            "startMs": 4700,
+            "endMs": 9400,
+            "text": "arrived at time 1, B waited for four milliseconds."
+          }
+        ]
+      },
+      {
+        "sceneType": "checkpoint",
+        "title": "Check 2 · CPU Scheduling",
+        "narration": "A job arrives at time 3 and starts at time 8. How long did it wait?",
+        "onScreenText": "A job arrives at time 3 and starts at time 8. How long did it wait?",
+        "durationMs": 7520,
+        "visual": {},
+        "interaction": {
+          "type": "predict_next_state",
+          "prompt": "A job arrives at time 3 and starts at time 8. How long did it wait?",
+          "options": [
+            "3 ms",
+            "8 ms",
+            "5 ms"
+          ],
+          "correctOptionIndices": [
+            2
+          ],
+          "explanation": "Waiting before the first burst equals start time minus arrival time.",
+          "hint": "Subtract the arrival time.",
+          "allowRetry": true,
+          "maxAttempts": 3
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 3760,
+            "text": "A job arrives at time 3 and starts at time 8. How long did"
+          },
+          {
+            "startMs": 3760,
+            "endMs": 7520,
+            "text": "it wait?"
+          }
+        ]
+      },
+      {
+        "sceneType": "diagram",
+        "title": "Separate waiting and turnaround",
+        "narration": "Mottam samayam chuddam. Turnaround includes the time spent running. B arrives at 1, starts at 5 and finishes at 6.",
+        "onScreenText": "Wait 4 → Run 1 → Turnaround 5",
+        "durationMs": 9400,
+        "visual": {
+          "label": "CPU Scheduling",
+          "items": [
+            "Wait 4",
+            "Run 1",
+            "Turnaround 5"
+          ]
+        },
+        "timeline": [
+          {
+            "atMs": 500,
+            "action": "reveal_item",
+            "targetIndex": 0,
+            "durationMs": 450
+          },
+          {
+            "atMs": 2250,
+            "action": "reveal_item",
+            "targetIndex": 1,
+            "durationMs": 450
+          },
+          {
+            "atMs": 4000,
+            "action": "reveal_item",
+            "targetIndex": 2,
+            "durationMs": 450
+          },
+          {
+            "atMs": 6500,
+            "action": "highlight_item",
+            "targetIndex": 2,
+            "durationMs": 950
+          }
+        ],
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 4700,
+            "text": "Mottam samayam chuddam. Turnaround includes the time spent"
+          },
+          {
+            "startMs": 4700,
+            "endMs": 9400,
+            "text": "running. B arrives at 1, starts at 5 and finishes at 6."
+          }
+        ]
+      },
+      {
+        "sceneType": "checkpoint",
+        "title": "Check 3 · CPU Scheduling",
+        "narration": "A job arrives at time 2, starts at 6 and finishes at 9. What is its turnaround in milliseconds?",
+        "onScreenText": "A job arrives at time 2, starts at 6 and finishes at 9. What is its turnaround in milliseconds?",
+        "durationMs": 8930,
+        "visual": {},
+        "interaction": {
+          "type": "parameter_change",
+          "prompt": "A job arrives at time 2, starts at 6 and finishes at 9. What is its turnaround in milliseconds?",
+          "options": [
+            "4",
+            "7"
+          ],
+          "correctOptionIndices": [
+            1
+          ],
+          "explanation": "Finish time 9 minus arrival time 2 gives 7 milliseconds.",
+          "hint": "Use the finish time, not the start time.",
+          "allowRetry": true,
+          "maxAttempts": 3,
+          "parameterControl": {
+            "name": "Answer",
+            "min": 0,
+            "max": 64,
+            "step": 1,
+            "initialValue": 0,
+            "targetValue": 7
+          }
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 4465,
+            "text": "A job arrives at time 2, starts at 6 and finishes at 9."
+          },
+          {
+            "startMs": 4465,
+            "endMs": 8930,
+            "text": "What is its turnaround in milliseconds?"
+          }
+        ]
+      }
+    ]
+  }
+}

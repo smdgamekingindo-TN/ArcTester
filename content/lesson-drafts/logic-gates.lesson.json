@@ -1,0 +1,314 @@
+{
+  "title": "Trace a two-input logic circuit",
+  "subject": "Digital Electronics",
+  "topic": "Logic Gates",
+  "fileName": "logic-gates.lesson.json",
+  "script": {
+    "title": "Trace a two-input logic circuit",
+    "learningObjectives": [
+      "Evaluate AND",
+      "Invert the output",
+      "Count truth table rows"
+    ],
+    "sections": [
+      {
+        "heading": "Evaluate AND",
+        "explanation": "An AND gate outputs one only when both input bits are one. A zero on either input forces zero.",
+        "example": "A = 1 → B = 0 → AND = 0",
+        "teacherCue": "Check both bits."
+      },
+      {
+        "heading": "Invert the output",
+        "explanation": "NAND inverts the result of AND. First calculate the intermediate bit, then flip it.",
+        "example": "1 AND 0 → Intermediate 0 → NAND = 1",
+        "teacherCue": "Flip the AND output."
+      },
+      {
+        "heading": "Count truth table rows",
+        "explanation": "Two independent binary inputs give four rows. Exactly one pair gives zero at the NAND output.",
+        "example": "00, 01 → 10, 11 → Only 11 gives 0",
+        "teacherCue": "Subtract the zero-output rows from four."
+      }
+    ],
+    "keyTakeaways": [
+      "Both inputs are one, so the AND gate outputs one.",
+      "AND gives one and the inverter changes that to zero.",
+      "Only the pair 11 gives zero, leaving three rows with output one."
+    ],
+    "groundingNotes": [
+      "All About Circuits, Digital textbook, logic gates · https://www.allaboutcircuits.com/textbook/digital/chpt-3/",
+      "Original examples. Subject, Telugu-English narration, timing and syllabus fit still require human review."
+    ]
+  },
+  "storyboard": {
+    "scenes": [
+      {
+        "sceneType": "diagram",
+        "title": "Evaluate AND",
+        "narration": "Rendu inputs okati undali. An AND gate outputs one only when both input bits are one. A zero on either input forces zero.",
+        "onScreenText": "A = 1 → B = 0 → AND = 0",
+        "durationMs": 10810,
+        "visual": {
+          "label": "Logic Gates",
+          "items": [
+            "A = 1",
+            "B = 0",
+            "AND = 0"
+          ]
+        },
+        "timeline": [
+          {
+            "atMs": 500,
+            "action": "reveal_item",
+            "targetIndex": 0,
+            "durationMs": 450
+          },
+          {
+            "atMs": 2250,
+            "action": "reveal_item",
+            "targetIndex": 1,
+            "durationMs": 450
+          },
+          {
+            "atMs": 4000,
+            "action": "reveal_item",
+            "targetIndex": 2,
+            "durationMs": 450
+          },
+          {
+            "atMs": 6500,
+            "action": "highlight_item",
+            "targetIndex": 2,
+            "durationMs": 950
+          }
+        ],
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 3603,
+            "text": "Rendu inputs okati undali. An AND gate outputs one only"
+          },
+          {
+            "startMs": 3603,
+            "endMs": 7206,
+            "text": "when both input bits are one. A zero on either input"
+          },
+          {
+            "startMs": 7206,
+            "endMs": 10810,
+            "text": "forces zero."
+          }
+        ]
+      },
+      {
+        "sceneType": "checkpoint",
+        "title": "Check 1 · Logic Gates",
+        "narration": "What is 1 AND 1?",
+        "onScreenText": "What is 1 AND 1?",
+        "durationMs": 6500,
+        "visual": {},
+        "interaction": {
+          "type": "single_choice",
+          "prompt": "What is 1 AND 1?",
+          "options": [
+            "0",
+            "1"
+          ],
+          "correctOptionIndices": [
+            1
+          ],
+          "explanation": "Both inputs are one, so the AND gate outputs one.",
+          "hint": "Check both bits.",
+          "allowRetry": true,
+          "maxAttempts": 3
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 6500,
+            "text": "What is 1 AND 1?"
+          }
+        ]
+      },
+      {
+        "sceneType": "diagram",
+        "title": "Invert the output",
+        "narration": "Phalithanni tiragaveyandi. NAND inverts the result of AND. First calculate the intermediate bit, then flip it.",
+        "onScreenText": "1 AND 0 → Intermediate 0 → NAND = 1",
+        "durationMs": 8500,
+        "visual": {
+          "label": "Logic Gates",
+          "items": [
+            "1 AND 0",
+            "Intermediate 0",
+            "NAND = 1"
+          ]
+        },
+        "timeline": [
+          {
+            "atMs": 500,
+            "action": "reveal_item",
+            "targetIndex": 0,
+            "durationMs": 450
+          },
+          {
+            "atMs": 2250,
+            "action": "reveal_item",
+            "targetIndex": 1,
+            "durationMs": 450
+          },
+          {
+            "atMs": 4000,
+            "action": "reveal_item",
+            "targetIndex": 2,
+            "durationMs": 450
+          },
+          {
+            "atMs": 6500,
+            "action": "highlight_item",
+            "targetIndex": 2,
+            "durationMs": 950
+          }
+        ],
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 4250,
+            "text": "Phalithanni tiragaveyandi. NAND inverts the result of AND."
+          },
+          {
+            "startMs": 4250,
+            "endMs": 8500,
+            "text": "First calculate the intermediate bit, then flip it."
+          }
+        ]
+      },
+      {
+        "sceneType": "checkpoint",
+        "title": "Check 2 · Logic Gates",
+        "narration": "What does NAND output for inputs 1 and 1?",
+        "onScreenText": "What does NAND output for inputs 1 and 1?",
+        "durationMs": 6500,
+        "visual": {},
+        "interaction": {
+          "type": "predict_next_state",
+          "prompt": "What does NAND output for inputs 1 and 1?",
+          "options": [
+            "0",
+            "1"
+          ],
+          "correctOptionIndices": [
+            0
+          ],
+          "explanation": "AND gives one and the inverter changes that to zero.",
+          "hint": "Flip the AND output.",
+          "allowRetry": true,
+          "maxAttempts": 3
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 6500,
+            "text": "What does NAND output for inputs 1 and 1?"
+          }
+        ]
+      },
+      {
+        "sceneType": "diagram",
+        "title": "Count truth table rows",
+        "narration": "Nalugu combinations chuddam. Two independent binary inputs give four rows. Exactly one pair gives zero at the NAND output.",
+        "onScreenText": "00, 01 → 10, 11 → Only 11 gives 0",
+        "durationMs": 8930,
+        "visual": {
+          "label": "Logic Gates",
+          "items": [
+            "00, 01",
+            "10, 11",
+            "Only 11 gives 0"
+          ]
+        },
+        "timeline": [
+          {
+            "atMs": 500,
+            "action": "reveal_item",
+            "targetIndex": 0,
+            "durationMs": 450
+          },
+          {
+            "atMs": 2250,
+            "action": "reveal_item",
+            "targetIndex": 1,
+            "durationMs": 450
+          },
+          {
+            "atMs": 4000,
+            "action": "reveal_item",
+            "targetIndex": 2,
+            "durationMs": 450
+          },
+          {
+            "atMs": 6500,
+            "action": "highlight_item",
+            "targetIndex": 2,
+            "durationMs": 950
+          }
+        ],
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 2976,
+            "text": "Nalugu combinations chuddam. Two independent binary inputs"
+          },
+          {
+            "startMs": 2976,
+            "endMs": 5953,
+            "text": "give four rows. Exactly one pair gives zero at the NAND"
+          },
+          {
+            "startMs": 5953,
+            "endMs": 8930,
+            "text": "output."
+          }
+        ]
+      },
+      {
+        "sceneType": "checkpoint",
+        "title": "Check 3 · Logic Gates",
+        "narration": "How many of the four two-input NAND rows output one?",
+        "onScreenText": "How many of the four two-input NAND rows output one?",
+        "durationMs": 6500,
+        "visual": {},
+        "interaction": {
+          "type": "parameter_change",
+          "prompt": "How many of the four two-input NAND rows output one?",
+          "options": [
+            "1",
+            "3"
+          ],
+          "correctOptionIndices": [
+            1
+          ],
+          "explanation": "Only the pair 11 gives zero, leaving three rows with output one.",
+          "hint": "Subtract the zero-output rows from four.",
+          "allowRetry": true,
+          "maxAttempts": 3,
+          "parameterControl": {
+            "name": "Answer",
+            "min": 0,
+            "max": 64,
+            "step": 1,
+            "initialValue": 0,
+            "targetValue": 3
+          }
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 6500,
+            "text": "How many of the four two-input NAND rows output one?"
+          }
+        ]
+      }
+    ]
+  }
+}

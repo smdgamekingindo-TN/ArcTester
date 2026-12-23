@@ -1,0 +1,326 @@
+{
+  "title": "Narrow the search interval",
+  "subject": "Data Structures through C",
+  "topic": "Searching",
+  "fileName": "binary-search.lesson.json",
+  "script": {
+    "title": "Narrow the search interval",
+    "learningObjectives": [
+      "Check the ordering",
+      "Discard the impossible half",
+      "Calculate the new middle"
+    ],
+    "sections": [
+      {
+        "heading": "Check the ordering",
+        "explanation": "Binary search compares a target with the middle value. In ascending order every value before that middle is no larger.",
+        "example": "2, 5, 8, 11, 14 → Middle = 8 → Target = 11",
+        "teacherCue": "Compare adjacent values."
+      },
+      {
+        "heading": "Discard the impossible half",
+        "explanation": "Search for 11. The middle is 8 at index 2. Since 11 is larger, discard indices 0 through 2.",
+        "example": "Low 0 · high 4 → 11 > 8 → Low 3 · high 4",
+        "teacherCue": "Avoid testing the same middle again."
+      },
+      {
+        "heading": "Calculate the new middle",
+        "explanation": "For inclusive indices 3 to 4 take the floor of their average. Index 3 contains 11, so stop.",
+        "example": "(3 + 4) / 2 → Floor = 3 → Value = 11",
+        "teacherCue": "Round down after dividing by two."
+      }
+    ],
+    "keyTakeaways": [
+      "Ascending order lets a single comparison rule out one side.",
+      "The middle is already ruled out, so move one index past it.",
+      "The sum is 17. Dividing by two and rounding down gives index 8."
+    ],
+    "groundingNotes": [
+      "NIST Dictionary of Algorithms and Data Structures, binary search · https://xlinux.nist.gov/dads/HTML/binarySearch.html",
+      "Original examples. Subject, Telugu-English narration, timing and syllabus fit still require human review."
+    ]
+  },
+  "storyboard": {
+    "scenes": [
+      {
+        "sceneType": "diagram",
+        "title": "Check the ordering",
+        "narration": "Munduga order chuddam. Binary search compares a target with the middle value. In ascending order every value before that middle is no larger.",
+        "onScreenText": "2, 5, 8, 11, 14 → Middle = 8 → Target = 11",
+        "durationMs": 10810,
+        "visual": {
+          "label": "Searching",
+          "items": [
+            "2, 5, 8, 11, 14",
+            "Middle = 8",
+            "Target = 11"
+          ]
+        },
+        "timeline": [
+          {
+            "atMs": 500,
+            "action": "reveal_item",
+            "targetIndex": 0,
+            "durationMs": 450
+          },
+          {
+            "atMs": 2250,
+            "action": "reveal_item",
+            "targetIndex": 1,
+            "durationMs": 450
+          },
+          {
+            "atMs": 4000,
+            "action": "reveal_item",
+            "targetIndex": 2,
+            "durationMs": 450
+          },
+          {
+            "atMs": 6500,
+            "action": "highlight_item",
+            "targetIndex": 2,
+            "durationMs": 950
+          }
+        ],
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 3603,
+            "text": "Munduga order chuddam. Binary search compares a target"
+          },
+          {
+            "startMs": 3603,
+            "endMs": 7206,
+            "text": "with the middle value. In ascending order every value"
+          },
+          {
+            "startMs": 7206,
+            "endMs": 10810,
+            "text": "before that middle is no larger."
+          }
+        ]
+      },
+      {
+        "sceneType": "checkpoint",
+        "title": "Check 1 · Searching",
+        "narration": "Which input supports ascending binary search directly?",
+        "onScreenText": "Which input supports ascending binary search directly?",
+        "durationMs": 6500,
+        "visual": {},
+        "interaction": {
+          "type": "single_choice",
+          "prompt": "Which input supports ascending binary search directly?",
+          "options": [
+            "8, 2, 5",
+            "2, 5, 8",
+            "5, 8, 2"
+          ],
+          "correctOptionIndices": [
+            1
+          ],
+          "explanation": "Ascending order lets a single comparison rule out one side.",
+          "hint": "Compare adjacent values.",
+          "allowRetry": true,
+          "maxAttempts": 3
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 6500,
+            "text": "Which input supports ascending binary search directly?"
+          }
+        ]
+      },
+      {
+        "sceneType": "diagram",
+        "title": "Discard the impossible half",
+        "narration": "Kudi vaipu vetakali. Search for 11. The middle is 8 at index 2. Since 11 is larger, discard indices 0 through 2.",
+        "onScreenText": "Low 0 · high 4 → 11 > 8 → Low 3 · high 4",
+        "durationMs": 10340,
+        "visual": {
+          "label": "Searching",
+          "items": [
+            "Low 0 · high 4",
+            "11 > 8",
+            "Low 3 · high 4"
+          ]
+        },
+        "timeline": [
+          {
+            "atMs": 500,
+            "action": "reveal_item",
+            "targetIndex": 0,
+            "durationMs": 450
+          },
+          {
+            "atMs": 2250,
+            "action": "reveal_item",
+            "targetIndex": 1,
+            "durationMs": 450
+          },
+          {
+            "atMs": 4000,
+            "action": "reveal_item",
+            "targetIndex": 2,
+            "durationMs": 450
+          },
+          {
+            "atMs": 6500,
+            "action": "highlight_item",
+            "targetIndex": 2,
+            "durationMs": 950
+          }
+        ],
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 5170,
+            "text": "Kudi vaipu vetakali. Search for 11. The middle is 8 at"
+          },
+          {
+            "startMs": 5170,
+            "endMs": 10340,
+            "text": "index 2. Since 11 is larger, discard indices 0 through 2."
+          }
+        ]
+      },
+      {
+        "sceneType": "checkpoint",
+        "title": "Check 2 · Searching",
+        "narration": "With inclusive bounds and a target larger than the middle, which lower bound comes next?",
+        "onScreenText": "With inclusive bounds and a target larger than the middle, which lower bound comes next?",
+        "durationMs": 7050,
+        "visual": {},
+        "interaction": {
+          "type": "predict_next_state",
+          "prompt": "With inclusive bounds and a target larger than the middle, which lower bound comes next?",
+          "options": [
+            "mid",
+            "mid + 1",
+            "mid − 1"
+          ],
+          "correctOptionIndices": [
+            1
+          ],
+          "explanation": "The middle is already ruled out, so move one index past it.",
+          "hint": "Avoid testing the same middle again.",
+          "allowRetry": true,
+          "maxAttempts": 3
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 3525,
+            "text": "With inclusive bounds and a target larger than the middle,"
+          },
+          {
+            "startMs": 3525,
+            "endMs": 7050,
+            "text": "which lower bound comes next?"
+          }
+        ]
+      },
+      {
+        "sceneType": "diagram",
+        "title": "Calculate the new middle",
+        "narration": "Ippudu madhya index kanukkundam. For inclusive indices 3 to 4 take the floor of their average. Index 3 contains 11, so stop.",
+        "onScreenText": "(3 + 4) / 2 → Floor = 3 → Value = 11",
+        "durationMs": 10340,
+        "visual": {
+          "label": "Searching",
+          "items": [
+            "(3 + 4) / 2",
+            "Floor = 3",
+            "Value = 11"
+          ]
+        },
+        "timeline": [
+          {
+            "atMs": 500,
+            "action": "reveal_item",
+            "targetIndex": 0,
+            "durationMs": 450
+          },
+          {
+            "atMs": 2250,
+            "action": "reveal_item",
+            "targetIndex": 1,
+            "durationMs": 450
+          },
+          {
+            "atMs": 4000,
+            "action": "reveal_item",
+            "targetIndex": 2,
+            "durationMs": 450
+          },
+          {
+            "atMs": 6500,
+            "action": "highlight_item",
+            "targetIndex": 2,
+            "durationMs": 950
+          }
+        ],
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 3446,
+            "text": "Ippudu madhya index kanukkundam. For inclusive indices 3"
+          },
+          {
+            "startMs": 3446,
+            "endMs": 6893,
+            "text": "to 4 take the floor of their average. Index 3 contains 11,"
+          },
+          {
+            "startMs": 6893,
+            "endMs": 10340,
+            "text": "so stop."
+          }
+        ]
+      },
+      {
+        "sceneType": "checkpoint",
+        "title": "Check 3 · Searching",
+        "narration": "For inclusive bounds low 6 and high 11, what is the floor midpoint index?",
+        "onScreenText": "For inclusive bounds low 6 and high 11, what is the floor midpoint index?",
+        "durationMs": 6580,
+        "visual": {},
+        "interaction": {
+          "type": "parameter_change",
+          "prompt": "For inclusive bounds low 6 and high 11, what is the floor midpoint index?",
+          "options": [
+            "8",
+            "9"
+          ],
+          "correctOptionIndices": [
+            0
+          ],
+          "explanation": "The sum is 17. Dividing by two and rounding down gives index 8.",
+          "hint": "Round down after dividing by two.",
+          "allowRetry": true,
+          "maxAttempts": 3,
+          "parameterControl": {
+            "name": "Answer",
+            "min": 0,
+            "max": 64,
+            "step": 1,
+            "initialValue": 0,
+            "targetValue": 8
+          }
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 3290,
+            "text": "For inclusive bounds low 6 and high 11, what is the floor"
+          },
+          {
+            "startMs": 3290,
+            "endMs": 6580,
+            "text": "midpoint index?"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -45,19 +45,36 @@
       {
         "sceneType": "title_card",
         "title": "Two ways to organize data",
-        "narration": "Today we compare stacks and queues. Rendu data structures lo data order important, kani remove chese rule different. Today we will trace both rules step by step.",
+        "narration": "Stack lo last vachina item first bayataku vastundi. Queue lo first vachina item first bayataku vastundi. Watch how the removal order changes.",
         "onScreenText": "STACK · QUEUE\nLIFO · FIFO",
-        "durationMs": 4000,
+        "durationMs": 10340,
         "visual": {
           "label": "Stacks and Queues"
-        }
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 3446,
+            "text": "Stack lo last vachina item first bayataku vastundi. Queue"
+          },
+          {
+            "startMs": 3446,
+            "endMs": 6893,
+            "text": "lo first vachina item first bayataku vastundi. Watch how"
+          },
+          {
+            "startMs": 6893,
+            "endMs": 10340,
+            "text": "the removal order changes."
+          }
+        ]
       },
       {
         "sceneType": "diagram",
         "title": "Stack: add and remove at the top",
         "narration": "A stack follows Last In, First Out, or LIFO. PUSH adds an item on the top. POP removes the current top item. Munduga A push chesi, tarvata B push chesthe, B top lo untundi and B first pop avutundi.",
         "onScreenText": "LIFO · PUSH / POP · TOP",
-        "durationMs": 8000,
+        "durationMs": 18330,
         "visual": {
           "label": "Stack · TOP",
           "items": [
@@ -86,6 +103,28 @@
             "targetIndex": 1,
             "durationMs": 900
           }
+        ],
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 4582,
+            "text": "A stack follows Last In, First Out, or LIFO. PUSH adds an"
+          },
+          {
+            "startMs": 4582,
+            "endMs": 9165,
+            "text": "item on the top. POP removes the current top item. Munduga"
+          },
+          {
+            "startMs": 9165,
+            "endMs": 13747,
+            "text": "A push chesi, tarvata B push chesthe, B top lo untundi and"
+          },
+          {
+            "startMs": 13747,
+            "endMs": 18330,
+            "text": "B first pop avutundi."
+          }
         ]
       },
       {
@@ -93,7 +132,7 @@
         "title": "Trace the stack",
         "narration": "Quick check. Stack lo A push chesam, tarvata B push chesam. Ippudu one POP operation chesthe ye item remove avutundi?",
         "onScreenText": "PUSH A → PUSH B → POP ?",
-        "durationMs": 5000,
+        "durationMs": 9400,
         "visual": {},
         "interaction": {
           "type": "single_choice",
@@ -110,14 +149,31 @@
           "hint": "Look at the item added last.",
           "allowRetry": true,
           "maxAttempts": 3
-        }
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 3133,
+            "text": "Quick check. Stack lo A push chesam, tarvata B push"
+          },
+          {
+            "startMs": 3133,
+            "endMs": 6266,
+            "text": "chesam. Ippudu one POP operation chesthe ye item remove"
+          },
+          {
+            "startMs": 6266,
+            "endMs": 9400,
+            "text": "avutundi?"
+          }
+        ]
       },
       {
         "sceneType": "diagram",
         "title": "Queue: add at rear, remove at front",
         "narration": "A queue follows First In, First Out, or FIFO. ENQUEUE adds at the REAR, and DEQUEUE removes from the FRONT. A mundu vachindi kabatti A first remove avutundi; B tarvata wait chestundi.",
         "onScreenText": "FIFO · ENQUEUE / DEQUEUE\nFRONT → REAR",
-        "durationMs": 8000,
+        "durationMs": 15040,
         "visual": {
           "label": "Queue",
           "items": [
@@ -146,6 +202,28 @@
             "targetIndex": 0,
             "durationMs": 900
           }
+        ],
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 3760,
+            "text": "A queue follows First In, First Out, or FIFO. ENQUEUE adds"
+          },
+          {
+            "startMs": 3760,
+            "endMs": 7520,
+            "text": "at the REAR, and DEQUEUE removes from the FRONT. A mundu"
+          },
+          {
+            "startMs": 7520,
+            "endMs": 11280,
+            "text": "vachindi kabatti A first remove avutundi; B tarvata wait"
+          },
+          {
+            "startMs": 11280,
+            "endMs": 15040,
+            "text": "chestundi."
+          }
         ]
       },
       {
@@ -153,7 +231,7 @@
         "title": "Trace the queue",
         "narration": "Queue lo A first enqueue ayyindi, B second enqueue ayyindi. One DEQUEUE operation chesthe front lo unna ye item bayataki vastundi?",
         "onScreenText": "ENQUEUE A → ENQUEUE B → DEQUEUE ?",
-        "durationMs": 5000,
+        "durationMs": 9870,
         "visual": {},
         "interaction": {
           "type": "single_choice",
@@ -170,14 +248,31 @@
           "hint": "FIFO means the first item added leaves first.",
           "allowRetry": true,
           "maxAttempts": 3
-        }
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 3290,
+            "text": "Queue lo A first enqueue ayyindi, B second enqueue"
+          },
+          {
+            "startMs": 3290,
+            "endMs": 6580,
+            "text": "ayyindi. One DEQUEUE operation chesthe front lo unna ye"
+          },
+          {
+            "startMs": 6580,
+            "endMs": 9870,
+            "text": "item bayataki vastundi?"
+          }
+        ]
       },
       {
         "sceneType": "checkpoint",
         "title": "Final comparison",
         "narration": "Final check. Same values A and B, same insertion order. Stack lo newest item first remove avutundi. Queue lo oldest item first remove avutundi. LIFO and FIFO ni gurthupettukondi.",
         "onScreenText": "STACK: POP → B\nQUEUE: DEQUEUE → A",
-        "durationMs": 6000,
+        "durationMs": 13630,
         "visual": {},
         "interaction": {
           "type": "single_choice",
@@ -194,7 +289,29 @@
           "hint": "Expand LIFO and FIFO before choosing.",
           "allowRetry": true,
           "maxAttempts": 3
-        }
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 3407,
+            "text": "Final check. Same values A and B, same insertion order."
+          },
+          {
+            "startMs": 3407,
+            "endMs": 6815,
+            "text": "Stack lo newest item first remove avutundi. Queue lo"
+          },
+          {
+            "startMs": 6815,
+            "endMs": 10222,
+            "text": "oldest item first remove avutundi. LIFO and FIFO ni"
+          },
+          {
+            "startMs": 10222,
+            "endMs": 13630,
+            "text": "gurthupettukondi."
+          }
+        ]
       }
     ]
   }

@@ -1,0 +1,316 @@
+{
+  "title": "Solve and check a linear equation",
+  "subject": "Mathematics",
+  "topic": "Algebra",
+  "fileName": "linear-equations.lesson.json",
+  "script": {
+    "title": "Solve and check a linear equation",
+    "learningObjectives": [
+      "Keep both sides equal",
+      "Undo multiplication",
+      "Check by substitution"
+    ],
+    "sections": [
+      {
+        "heading": "Keep both sides equal",
+        "explanation": "Subtract the same constant from both sides to undo addition. For three x plus five equals twenty, subtract five on both sides.",
+        "example": "3x + 5 = 20 → Subtract 5 → 3x = 15",
+        "teacherCue": "The coefficient stays in place."
+      },
+      {
+        "heading": "Undo multiplication",
+        "explanation": "Divide both sides by the same nonzero coefficient. Three x equals fifteen gives x equals five.",
+        "example": "3x = 15 → 3x / 3 = 15 / 3 → x = 5",
+        "teacherCue": "Use division."
+      },
+      {
+        "heading": "Check by substitution",
+        "explanation": "Replace x with your answer in the original equation. Both sides must match.",
+        "example": "3(5) + 5 → 15 + 5 → 20 = 20",
+        "teacherCue": "Undo subtraction first."
+      }
+    ],
+    "keyTakeaways": [
+      "Subtract seven from nineteen and keep the coefficient two.",
+      "Twenty-eight divided by four equals seven.",
+      "Add three, then divide thirty-five by five. Substitution gives thirty-two."
+    ],
+    "groundingNotes": [
+      "OpenStax Elementary Algebra 2e, chapter 2 · https://openstax.org/books/elementary-algebra-2e/pages/2-introduction",
+      "Original examples. Subject, Telugu-English narration, timing and syllabus fit still require human review."
+    ]
+  },
+  "storyboard": {
+    "scenes": [
+      {
+        "sceneType": "diagram",
+        "title": "Keep both sides equal",
+        "narration": "Rendu vaipula aidu teeseyandi. Subtract the same constant from both sides to undo addition. For three x plus five equals twenty, subtract five on both sides.",
+        "onScreenText": "3x + 5 = 20 → Subtract 5 → 3x = 15",
+        "durationMs": 12220,
+        "visual": {
+          "label": "Algebra",
+          "items": [
+            "3x + 5 = 20",
+            "Subtract 5",
+            "3x = 15"
+          ]
+        },
+        "timeline": [
+          {
+            "atMs": 500,
+            "action": "reveal_item",
+            "targetIndex": 0,
+            "durationMs": 450
+          },
+          {
+            "atMs": 2250,
+            "action": "reveal_item",
+            "targetIndex": 1,
+            "durationMs": 450
+          },
+          {
+            "atMs": 4000,
+            "action": "reveal_item",
+            "targetIndex": 2,
+            "durationMs": 450
+          },
+          {
+            "atMs": 6500,
+            "action": "highlight_item",
+            "targetIndex": 2,
+            "durationMs": 950
+          }
+        ],
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 4073,
+            "text": "Rendu vaipula aidu teeseyandi. Subtract the same constant"
+          },
+          {
+            "startMs": 4073,
+            "endMs": 8146,
+            "text": "from both sides to undo addition. For three x plus five"
+          },
+          {
+            "startMs": 8146,
+            "endMs": 12220,
+            "text": "equals twenty, subtract five on both sides."
+          }
+        ]
+      },
+      {
+        "sceneType": "checkpoint",
+        "title": "Check 1 · Algebra",
+        "narration": "For 2x + 7 = 19, which line follows after subtracting 7?",
+        "onScreenText": "For 2x + 7 = 19, which line follows after subtracting 7?",
+        "durationMs": 6500,
+        "visual": {},
+        "interaction": {
+          "type": "single_choice",
+          "prompt": "For 2x + 7 = 19, which line follows after subtracting 7?",
+          "options": [
+            "2x = 26",
+            "2x = 12",
+            "x = 12"
+          ],
+          "correctOptionIndices": [
+            1
+          ],
+          "explanation": "Subtract seven from nineteen and keep the coefficient two.",
+          "hint": "The coefficient stays in place.",
+          "allowRetry": true,
+          "maxAttempts": 3
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 6500,
+            "text": "For 2x + 7 = 19, which line follows after subtracting 7?"
+          }
+        ]
+      },
+      {
+        "sceneType": "diagram",
+        "title": "Undo multiplication",
+        "narration": "Ippudu moodutho bhaginchandi. Divide both sides by the same nonzero coefficient. Three x equals fifteen gives x equals five.",
+        "onScreenText": "3x = 15 → 3x / 3 = 15 / 3 → x = 5",
+        "durationMs": 8930,
+        "visual": {
+          "label": "Algebra",
+          "items": [
+            "3x = 15",
+            "3x / 3 = 15 / 3",
+            "x = 5"
+          ]
+        },
+        "timeline": [
+          {
+            "atMs": 500,
+            "action": "reveal_item",
+            "targetIndex": 0,
+            "durationMs": 450
+          },
+          {
+            "atMs": 2250,
+            "action": "reveal_item",
+            "targetIndex": 1,
+            "durationMs": 450
+          },
+          {
+            "atMs": 4000,
+            "action": "reveal_item",
+            "targetIndex": 2,
+            "durationMs": 450
+          },
+          {
+            "atMs": 6500,
+            "action": "highlight_item",
+            "targetIndex": 2,
+            "durationMs": 950
+          }
+        ],
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 2976,
+            "text": "Ippudu moodutho bhaginchandi. Divide both sides by the"
+          },
+          {
+            "startMs": 2976,
+            "endMs": 5953,
+            "text": "same nonzero coefficient. Three x equals fifteen gives x"
+          },
+          {
+            "startMs": 5953,
+            "endMs": 8930,
+            "text": "equals five."
+          }
+        ]
+      },
+      {
+        "sceneType": "checkpoint",
+        "title": "Check 2 · Algebra",
+        "narration": "If 4x = 28, which value solves it?",
+        "onScreenText": "If 4x = 28, which value solves it?",
+        "durationMs": 6500,
+        "visual": {},
+        "interaction": {
+          "type": "predict_next_state",
+          "prompt": "If 4x = 28, which value solves it?",
+          "options": [
+            "7",
+            "24",
+            "32"
+          ],
+          "correctOptionIndices": [
+            0
+          ],
+          "explanation": "Twenty-eight divided by four equals seven.",
+          "hint": "Use division.",
+          "allowRetry": true,
+          "maxAttempts": 3
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 6500,
+            "text": "If 4x = 28, which value solves it?"
+          }
+        ]
+      },
+      {
+        "sceneType": "diagram",
+        "title": "Check by substitution",
+        "narration": "Javabu sari chuddam. Replace x with your answer in the original equation. Both sides must match.",
+        "onScreenText": "3(5) + 5 → 15 + 5 → 20 = 20",
+        "durationMs": 8500,
+        "visual": {
+          "label": "Algebra",
+          "items": [
+            "3(5) + 5",
+            "15 + 5",
+            "20 = 20"
+          ]
+        },
+        "timeline": [
+          {
+            "atMs": 500,
+            "action": "reveal_item",
+            "targetIndex": 0,
+            "durationMs": 450
+          },
+          {
+            "atMs": 2250,
+            "action": "reveal_item",
+            "targetIndex": 1,
+            "durationMs": 450
+          },
+          {
+            "atMs": 4000,
+            "action": "reveal_item",
+            "targetIndex": 2,
+            "durationMs": 450
+          },
+          {
+            "atMs": 6500,
+            "action": "highlight_item",
+            "targetIndex": 2,
+            "durationMs": 950
+          }
+        ],
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 4250,
+            "text": "Javabu sari chuddam. Replace x with your answer in the"
+          },
+          {
+            "startMs": 4250,
+            "endMs": 8500,
+            "text": "original equation. Both sides must match."
+          }
+        ]
+      },
+      {
+        "sceneType": "checkpoint",
+        "title": "Check 3 · Algebra",
+        "narration": "What value of x makes 5x − 3 = 32 true?",
+        "onScreenText": "What value of x makes 5x − 3 = 32 true?",
+        "durationMs": 6500,
+        "visual": {},
+        "interaction": {
+          "type": "parameter_change",
+          "prompt": "What value of x makes 5x − 3 = 32 true?",
+          "options": [
+            "5",
+            "7"
+          ],
+          "correctOptionIndices": [
+            1
+          ],
+          "explanation": "Add three, then divide thirty-five by five. Substitution gives thirty-two.",
+          "hint": "Undo subtraction first.",
+          "allowRetry": true,
+          "maxAttempts": 3,
+          "parameterControl": {
+            "name": "Answer",
+            "min": 0,
+            "max": 64,
+            "step": 1,
+            "initialValue": 0,
+            "targetValue": 7
+          }
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 6500,
+            "text": "What value of x makes 5x − 3 = 32 true?"
+          }
+        ]
+      }
+    ]
+  }
+}

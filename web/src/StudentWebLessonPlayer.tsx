@@ -200,7 +200,7 @@ export default function StudentWebLessonPlayer() {
     setGuidance("");
     setOpeningLessonId(summary.id);
     setError("");
-    audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); animationBaseRef.current = 0; setShowNotes(false); setAudioError("");
+    audio?.pause(); setAudio(null); setAudioBusy(false); setAnimationPlaying(false); setTimelineMs(0); animationBaseRef.current = 0; setShowNotes(false); setAudioError("");
     try {
       let lesson: Lesson;
       let packagePlayback: { versionId: string; audioAssets: NonNullable<LessonManifest["assets"]> } | null = null;
@@ -254,7 +254,7 @@ export default function StudentWebLessonPlayer() {
   const move = (next: number) => {
     if (!active) return;
     narrationRequestRef.current += 1;
-    audio?.pause(); setAudio(null); setAnimationPlaying(false); setTimelineMs(0); animationBaseRef.current = 0; setAudioError("");
+    audio?.pause(); setAudio(null); setAudioBusy(false); setAnimationPlaying(false); setTimelineMs(0); animationBaseRef.current = 0; setAudioError("");
     if (next >= active.storyboard.scenes.length) { close(); return; }
     setSceneIndex(Math.max(0, Math.min(next, active.storyboard.scenes.length - 1)));
   };
@@ -267,7 +267,7 @@ export default function StudentWebLessonPlayer() {
     setAudioBusy(false);
     setAnimationPlaying(false);
     setAudioError("");
-    pendingSeekTimeRef.current = position.sceneTimeMs;
+    pendingSeekTimeRef.current = position.sceneIndex === sceneIndex ? null : position.sceneTimeMs;
     animationBaseRef.current = position.sceneTimeMs;
     setTimelineMs(position.sceneTimeMs);
     setSceneIndex(position.sceneIndex);
@@ -366,6 +366,7 @@ export default function StudentWebLessonPlayer() {
       };
 
       player.playbackRate = speed;
+      if (timelineMs > 0 && timelineMs < sceneDuration) player.currentTime = timelineMs / 1000;
       setAudio(player);
       await player.play();
     } catch (cause) {
@@ -547,6 +548,12 @@ export default function StudentWebLessonPlayer() {
         <div className="row web-lesson-audio">
           <button type="button" className="ghost" disabled={audioBusy} onClick={() => void playNarration()}>{audioBusy ? "Loading narration…" : "▶ Play narration"}</button>
           <button type="button" className="ghost" onClick={toggleAnimation} >{animationPlaying ? "Pause animation" : timelineMs >= scene.durationMs ? "Replay animation" : "Play animation"}</button>
+          {audio && <button type="button" className="ghost" onClick={() => {
+            narrationRequestRef.current += 1;
+            audio.pause();
+            setSpeaking(false);
+            setAudio(null);
+          }}>Stop audio</button>}
           <label>Speed <select value={speed} disabled={audioBusy} onChange={event => {
             const rate = Number(event.target.value);
             setSpeed(rate);

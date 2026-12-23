@@ -70,7 +70,7 @@ export async function lessonEvidence(
   return { ...summary, practice };
 }
 
-export function describeEvidence(data: Awaited<ReturnType<typeof lessonEvidence>>) {
+export function describeEvidence(data: Awaited<ReturnType<typeof lessonEvidence>> | null) {
   if (!data || !data.total) return "";
   const target = data.targetScene?.replace(/^scene_/, "");
   const detail = data.practice;

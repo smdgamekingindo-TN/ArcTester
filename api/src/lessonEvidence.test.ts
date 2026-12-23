@@ -3,6 +3,7 @@ import type { PrismaClient } from "@prisma/client";
 import { recommendLesson, describeEvidence, lessonEvidence, summarizeCheckpoints } from "./lessonEvidence.js";
 
 describe("lesson guidance from graded evidence", () => {
+  it("omits guidance when optional evidence is unavailable", () => expect(describeEvidence(null)).toBe(""));
   const attempts = [
     { sceneId: "scene_2", correct: false, resolved: false, attemptNumber: 1 },
     { sceneId: "scene_2", correct: true, resolved: true, attemptNumber: 2 },

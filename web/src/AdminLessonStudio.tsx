@@ -481,6 +481,10 @@ export default function AdminLessonStudio({ onDirty }: { onDirty?: (dirty: boole
 
     let script: unknown, storyboard: unknown;
     try { script = JSON.parse(scriptText); } catch { setError("Script editor contains invalid JSON."); return; }
+    if ((script as {title?: string} | null)?.title !== title.trim()) {
+      setError("The script title and lesson title must match. Edit the lesson title to update both.");
+      return;
+    }
     try { storyboard = JSON.parse(storyboardText); } catch { setError("Storyboard JSON must be valid before uploading narration."); return; }
     const studentIdParts = targetStudentIds.split(/[,\s]+/).filter(Boolean);
     const selectedStudentIds = studentIdParts.map(Number);
@@ -521,6 +525,18 @@ export default function AdminLessonStudio({ onDirty }: { onDirty?: (dirty: boole
     }
   }
 
+  function renameLesson(value: string) {
+    setTitle(value);
+    // A package must round-trip through the importer with matching titles.
+    setScriptText(previous => {
+      try {
+        const script = JSON.parse(previous);
+        if (!script || typeof script !== "object" || Array.isArray(script)) return previous;
+        return JSON.stringify({ ...script, title: value.trim() }, null, 2);
+      } catch { return previous; }
+    });
+  }
+
   async function exportLessonPackage() {
     if (!selectedId) return;
     setBusy(true); setError(""); setNotice("");
@@ -551,6 +567,10 @@ export default function AdminLessonStudio({ onDirty }: { onDirty?: (dirty: boole
     setError(""); setNotice("");
     let script: unknown, storyboard: unknown;
     try { script = JSON.parse(scriptText); } catch { setError("Script editor contains invalid JSON."); return; }
+    if ((script as {title?: string} | null)?.title !== title.trim()) {
+      setError("The script title and lesson title must match. Edit the lesson title to update both.");
+      return;
+    }
     try { storyboard = JSON.parse(storyboardText); } catch { setError("Storyboard editor contains invalid JSON."); return; }
     const studentIdParts = targetStudentIds.split(/[,\s]+/).filter(Boolean);
     const selectedStudentIds = studentIdParts.map(Number);
@@ -561,8 +581,8 @@ export default function AdminLessonStudio({ onDirty }: { onDirty?: (dirty: boole
         method: "PATCH", body: JSON.stringify({ title: title.trim(), script, storyboard, audienceScope, targetCollegeCode, targetCollegeName, targetBranchCode, targetBranchName, targetStudentIds: selectedStudentIds }),
       });
       setSaved(snapshot);
-      await refreshDrafts();
       setNotice("Draft saved and validated by the server. It is still unpublished.");
+      await refreshDrafts().catch(() => setError("Draft saved. Refresh the library to see the latest details."));
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -579,8 +599,8 @@ export default function AdminLessonStudio({ onDirty }: { onDirty?: (dirty: boole
     try {
       const result = await request<{version:{version:number;versionId:string;sceneCount:number;uploadedObjectCount:number;reusedObjectCount:number}}>("/admin/lesson-drafts/" + encodeURIComponent(selectedId) + "/package/publish", { method: "POST", body: "{}" });
       setSelectedStatus("PUBLISHED");
-      await refreshDrafts();
-      await refreshVersions(selectedId);
+      await Promise.all([refreshDrafts(), refreshVersions(selectedId)])
+        .catch(() => setError("Published successfully. Refresh the library to see the new version."));
       setNotice("Published immutable lesson version " + result.version.version + " (" + result.version.sceneCount + " scenes). " + result.version.uploadedObjectCount + " objects uploaded, " + result.version.reusedObjectCount + " reused. Students can now load this verified version.");
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
@@ -705,7 +725,7 @@ export default function AdminLessonStudio({ onDirty }: { onDirty?: (dirty: boole
           {parsedStoryboard.scenes.map((scene, i) => <option key={i} value={"studio-scene-" + i}>{i + 1}. {scene.title}</option>)}
         </select>
       </div>
-      <div className="admin-panel-head"><div><p className="eyebrow">STEP 2 · REVIEW & PUBLISH</p><h2>Review lesson draft</h2><p>Edits are schema-validated by the API. Scene JSON is data only—not code.</p><span className="status status-pending">{selectedStatus}</span></div><div className="row wrap"><button className="button button-secondary" type="button" disabled={busy} onClick={() => void exportLessonPackage()}>Export lesson package</button>{selectedStatus === "DRAFT" ? <><button className="primary" disabled={busy || !title.trim()} onClick={() => void saveDraft()}>Save draft</button><button className="button button-secondary" disabled={busy || dirty || !!parsedStoryboard.error || authoringErrors.length > 0 || !parsedStoryboard.scenes.length} onClick={() => void publishDraft()}>Publish lesson</button><button className="button button-danger" disabled={busy} onClick={() => void deleteDraft()}>Delete draft</button></> : <strong className="status status-used">Published · Student visible</strong>}</div></div>
+      <div className="admin-panel-head"><div><p className="eyebrow">STEP 2 · REVIEW & PUBLISH</p><h2>Review lesson draft</h2><p>Edits are schema-validated by the API. Scene JSON is data only—not code.</p><span className="status status-pending">{selectedStatus}</span></div><div className="row wrap"><button className="button button-secondary" type="button" disabled={busy || dirty} title={dirty ? "Save changes before exporting" : undefined} onClick={() => void exportLessonPackage()}>Export lesson package</button>{selectedStatus === "DRAFT" ? <><button className="primary" disabled={busy || !title.trim()} onClick={() => void saveDraft()}>Save draft</button><button className="button button-secondary" disabled={busy || dirty || !!parsedStoryboard.error || authoringErrors.length > 0 || !parsedStoryboard.scenes.length} onClick={() => void publishDraft()}>Publish lesson</button><button className="button button-danger" disabled={busy} onClick={() => void deleteDraft()}>Delete draft</button></> : <strong className="status status-used">Published · Student visible</strong>}</div></div>
       {versions.length > 0 && <section className="admin-panel" aria-label="Published lesson version history">
         <div className="admin-panel-head"><div><p className="eyebrow">VERSION CONTROL</p><h3>Published version history</h3><p className="muted">Restore a verified version or import a portable backup as a new immutable version.</p></div><div className="row wrap"><input ref={immutableBackupRef} aria-label="Import immutable lesson backup" type="file" accept=".arctester-package.json,.json,application/json" hidden disabled={busy} onChange={event => { const file = event.target.files?.[0]; if (file) void importImmutableBackup(file); }}/><button className="button button-secondary" type="button" disabled={busy} onClick={() => immutableBackupRef.current?.click()}>Import complete version</button><button className="ghost" type="button" disabled={busy} onClick={() => void refreshVersions(selectedId).catch(e => setError((e as Error).message))}>Refresh versions</button></div></div>
         <div className="stack">{versions.map(version => <article className="study-material-admin-card" key={version.id}>
@@ -724,8 +744,8 @@ export default function AdminLessonStudio({ onDirty }: { onDirty?: (dirty: boole
           {authoringWarnings.map((issue, index) => <li className="muted" key={`warning-${index}`}>{issue.message}</li>)}
         </ul> : <p role="status">Scene content, captions and checkpoint structure passed the local preflight. The API still performs authoritative validation when saving and publishing.</p>}
       </section>
-      <fieldset disabled={selectedStatus !== "DRAFT"} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-      <label>Lesson title<input value={title} onChange={e => setTitle(e.target.value)}/></label>
+      <fieldset disabled={busy || selectedStatus !== "DRAFT"} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+      <label>Lesson title<input value={title} onChange={e => renameLesson(e.target.value)}/></label>
       <label>Content audience<select aria-label="Lesson audience scope" value={audienceScope} onChange={e => setAudienceScope(e.target.value as typeof audienceScope)}><option value="ALL">All students</option><option value="COLLEGE">One college</option><option value="BRANCH">One diploma branch</option><option value="STUDENTS">Selected students</option></select></label>
       {(audienceScope === "COLLEGE" || audienceScope === "BRANCH") && <div className="admin-two-col audience-target-fields">
         <label>College name<input value={targetCollegeName} onChange={e => setTargetCollegeName(e.target.value)} placeholder="Institution name"/></label>
@@ -873,6 +893,10 @@ export default function AdminLessonStudio({ onDirty }: { onDirty?: (dirty: boole
         </>}
       </div>
       </fieldset>
+      <div className="studio-footer">
+        <button type="button" className="ghost" onClick={() => editor.current?.focus()}>Back to lesson controls ↑</button>
+        {dirty && <button type="button" disabled={busy || !title.trim()} className="primary" onClick={() => void saveDraft()}>Save changes</button>}
+      </div>
     </section>}
   </div>;
 }

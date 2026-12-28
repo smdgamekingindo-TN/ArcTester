@@ -28,3 +28,9 @@
   .admin-lesson-studio :is(button,select),.bank-filters :is(input,select) { min-height:44px; white-space:normal }
   .admin-lesson-studio .lesson-scene-actions button { flex:1 1 120px }
 }
+.studio-footer { display:flex; gap:12px; flex-wrap:wrap; justify-content:space-between; margin-top:16px }
+@media(max-width:760px) {
+  #question-review-list .table-top { display:flex; flex-direction:column; align-items:stretch; gap:12px }
+  #question-review-list .table-top > div { display:grid !important; grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr)) }
+  #question-review-list .table-top :is(select,button) { min-height:44px; max-width:100%; min-width:0; white-space:normal }
+}

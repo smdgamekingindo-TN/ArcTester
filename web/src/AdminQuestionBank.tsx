@@ -14,6 +14,7 @@ function questionAudienceLabel(question: AdminBankQuestion): string {
 }
 
 type AdminQuestionBankProps = {
+  onSelectPage?: (ids: number[]) => void;
   loading?: boolean; failure?: string; onRetry?: () => void;
   questions: AdminBankQuestion[];
   total: number;
@@ -44,9 +45,10 @@ type AdminQuestionBankProps = {
   onPageChange: (page: number) => void;
 };
 
-export default function AdminQuestionBank({ loading, failure, onRetry, questions, total, page, query, subject, topic, difficulty, reviewStatus = "", reviewProgress = null, onReviewStatusChange = () => {}, onReviewQuestion = () => {}, onBulkReview = () => {}, onBulkApproveScope = () => {}, catalog, filteredTopics, selected, busy, onQueryChange, onSubjectChange, onTopicChange, onDifficultyChange, onToggleSelected, onDeleteSelected, onBulkDifficultyChange, onEditQuestion, onUpload, onPageChange }: AdminQuestionBankProps) {
+export default function AdminQuestionBank({ onSelectPage, loading, failure, onRetry, questions, total, page, query, subject, topic, difficulty, reviewStatus = "", reviewProgress = null, onReviewStatusChange = () => {}, onReviewQuestion = () => {}, onBulkReview = () => {}, onBulkApproveScope = () => {}, catalog, filteredTopics, selected, busy, onQueryChange, onSubjectChange, onTopicChange, onDifficultyChange, onToggleSelected, onDeleteSelected, onBulkDifficultyChange, onEditQuestion, onUpload, onPageChange }: AdminQuestionBankProps) {
   const [bulkDifficulty, setBulkDifficulty] = useState<"easy" | "medium" | "hard">("medium");
   const [sourceDrafts, setSourceDrafts] = useState<Record<number, string>>({});
+  const pageSelected = questions.every(item => selected.includes(item.id));
   const pageCount = Math.max(1, Math.ceil(total / 25));
   const bulkReviewSources = selected.map((id) => {
     const question = questions.find((item) => item.id === id);
@@ -83,9 +85,15 @@ export default function AdminQuestionBank({ loading, failure, onRetry, questions
           <p className="question-review-progress-note">Review individual questions or approve source-valid drafts in bulk by subject or topic.</p>
         </> : <p className="muted">Review progress is loading or unavailable.</p>}
       </details>
-      <section className="admin-panel bulk-approve-scope"><div><b>Bulk approve by subject or topic</b><p className="muted">Uses the current subject, topic and difficulty filters. Only drafts with a valid source are approved.</p></div><button className="primary" disabled={!subject || busy} onClick={() => onBulkApproveScope({subject, ...(topic ? {topic} : {}), ...(difficulty ? {difficulty} : {})})}>Approve matching drafts</button></section>
+      {!query.trim() && (!reviewStatus || reviewStatus === "DRAFT") && <section className="admin-panel bulk-approve-scope"><div><b>Bulk approve by subject or topic</b><p className="muted">Applies across all pages for the selected subject, topic and difficulty. Only drafts with a valid source are approved.</p></div><button className="primary" disabled={!subject || busy} onClick={() => onBulkApproveScope({subject, ...(topic ? {topic} : {}), ...(difficulty ? {difficulty} : {})})}>Approve matching drafts</button></section>}
       <div id="question-review-list" className="admin-panel table-panel">
         <div className="table-top"><span aria-live="polite">{loading ? "Loading questions…" : failure ? "Questions unavailable" : total.toLocaleString() + " questions found"}</span><div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          {onSelectPage && questions.length > 0 && !loading && !failure && <>
+            <button className="ghost" disabled={busy} onClick={() => onSelectPage(pageSelected ? [] : questions.map(q => q.id))}>
+              {pageSelected ? "Clear selection" : "Select this page"}
+            </button>
+            <span aria-live="polite">{selected.length} selected</span>
+          </>}
           <label htmlFor="bulk-question-difficulty" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0, 0, 0, 0)" }}>Selected question difficulty</label>
           <select id="bulk-question-difficulty" aria-label="Selected question difficulty" value={bulkDifficulty} onChange={(event) => setBulkDifficulty(event.target.value as "easy" | "medium" | "hard")} disabled={!selected.length || busy}>
             <option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option>
@@ -108,7 +116,7 @@ export default function AdminQuestionBank({ loading, failure, onRetry, questions
           </article>
         ))}
       </div>
-      <div className="pagination"><button className="ghost" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>← Previous</button><span>Page {page} of {pageCount}</span><button className="ghost" disabled={page >= pageCount} onClick={() => onPageChange(page + 1)}>Next →</button></div>
+      <div className="pagination"><button className="ghost" disabled={busy || page <= 1} onClick={() => onPageChange(page - 1)}>← Previous</button><span>Page {page} of {pageCount}</span><button className="ghost" disabled={busy || page >= pageCount} onClick={() => onPageChange(page + 1)}>Next →</button></div>
     </>
   );
 }

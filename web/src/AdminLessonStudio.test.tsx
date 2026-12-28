@@ -153,6 +153,7 @@ describe("AdminLessonStudio", () => {
     const patchCall = fetchMock.mock.calls.find((call) => (call[1] as RequestInit | undefined)?.method === "PATCH");
     const saved = JSON.parse(String((patchCall?.[1] as RequestInit | undefined)?.body));
     expect(saved).toMatchObject({ title: "Stack operations", audienceScope: "BRANCH", targetBranchName: "Diploma in Computer Engineering" });
+    expect(saved.script.title).toBe(saved.title);
     expect(saved.storyboard.scenes[1].title).toBe("Push operation visual");
     expect(saved.storyboard.scenes[1].timeline).toEqual([expect.objectContaining({ atMs: 900, durationMs: 800, action: "reveal_step", targetIndex: 1, easing: "ease_out" })]);
 

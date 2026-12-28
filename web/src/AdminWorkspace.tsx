@@ -106,6 +106,11 @@ export default function AdminWorkspace(p:Props){
    if(requestId!==questionRequestSequence.current)return;
    const rows = Array.isArray(r.questions) ? r.questions : [];
    setSelected(previous => previous.filter(id => rows.some(row => row.id === id)));
+   const lastPage = Math.max(1, Math.ceil(r.total / 25));
+   if (rows.length === 0 && nextPage > lastPage) {
+     await loadQuestions(lastPage);
+     return;
+   }
    setQuestions(rows);
    setTotal(Number.isFinite(r.total) ? r.total : 0);
    setPage(nextPage);
@@ -302,6 +307,7 @@ export default function AdminWorkspace(p:Props){
     onNavigate={(nextTab) => setTab(nextTab)}
    />}
    {tab==="questions"&&<AdminQuestionBank
+    onSelectPage={setSelected}
     loading={questionLoading}
     failure={questionFailure}
     onRetry={()=>{setError("");void loadQuestions(1).catch(()=>{});}}
@@ -331,7 +337,7 @@ export default function AdminWorkspace(p:Props){
     onBulkDifficultyChange={(value) => void updateSelectedDifficulty(value)}
     onEditQuestion={editQuestion}
     onUpload={() => setTab("import")}
-    onPageChange={(value) => void loadQuestions(value)}
+    onPageChange={(value) => void loadQuestions(value).catch(() => {})}
    />}
    {tab==="add"&&<AdminQuestionEditor form={form} editing={editingId !== null} busy={busy} onChange={(field, value) => setForm((current) => ({ ...current, [field]: value }))} onSubmit={(event) => void saveQuestion(event)} onBack={() => { setEditingId(null); setTab("questions"); }} />}
    {tab==="import"&&<AdminQuestionImport
@@ -377,7 +383,7 @@ export default function AdminWorkspace(p:Props){
     onDifficultyChange={setDifficulty}
     onSelectVisible={() => setExamIds((current) => Array.from(new Set([...current, ...questions.map((question) => question.id)])))}
     onToggleQuestion={toggleId}
-    onPageChange={(value) => void loadQuestions(value)}
+    onPageChange={(value) => void loadQuestions(value).catch(() => {})}
     onSubjectScoringChange={(name, rule) => setSubjectScoring((current) => ({ ...current, [name]: rule }))}
     onSubmit={(event) => void createExam(event)}
    />}

@@ -93,3 +93,10 @@ it("offers a retry instead of treating a failed request as an empty bank", () =>
   fireEvent.click(screen.getByRole("button", {name:"Retry loading questions"}));
   expect(retry).toHaveBeenCalledOnce();
 });
+
+it("limits selection to visible questions even when other pages exist", () => {
+  const select = vi.fn();
+    render(<AdminQuestionBank onSelectPage={select} questions={[question]} total={70} page={1} query="" subject="" topic="" difficulty="" catalog={catalog} filteredTopics={catalog[0].topics} selected={[]} busy={false} onQueryChange={vi.fn()} onSubjectChange={vi.fn()} onTopicChange={vi.fn()} onDifficultyChange={vi.fn()} onToggleSelected={vi.fn()} onDeleteSelected={vi.fn()} onBulkDifficultyChange={vi.fn()} onEditQuestion={vi.fn()} onUpload={vi.fn()} onPageChange={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", {name:"Select this page"}));
+  expect(select).toHaveBeenCalledWith([7]);
+});

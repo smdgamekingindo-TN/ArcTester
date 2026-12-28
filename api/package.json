@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "NODE_OPTIONS='--require dotenv/config' tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
+    "prestart": "if [ \"$RENDER_SERVICE_ID\" = \"srv-dbrdb5mtlv9c7386jpl0\" ]; then if npm run admin:bootstrap >/tmp/arctester-bootstrap-result 2>&1; then echo ARC_ADMIN_CREATED; elif grep -q \"An administrator already exists\" /tmp/arctester-bootstrap-result; then echo ARC_ADMIN_EXISTS; else echo ARC_ADMIN_FAILED; fi; : > /tmp/arctester-bootstrap-result; fi",
     "start": "node dist/index.js",
     "model:worker": "node dist/modelTrainingWorker.js",
     "model:worker:dev": "tsx src/modelTrainingWorker.ts",

@@ -24,3 +24,7 @@ export function searchLessons<T extends Lesson>(items: T[], query: string, subje
   return items.filter(item => (subject === null || item.subject === subject) &&
     (!offline || downloads.has(item.id)) && matches(query, [item.title, item.subject, item.topic]));
 }
+
+export function accuracyLabel(ratio: number | null) {
+  return ratio === null ? "No answers" : Math.round(ratio * 100) + "%";
+}

@@ -1,3 +1,4 @@
+import StudyProgress from "./src/components/StudyProgress";
 import { StudyHome, StudyTabs } from "./src/components/StudyHome";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -209,7 +210,7 @@ export default function App() {
   useEffect(() => {
     viewport.current?.scrollTo({ y: 0, animated: false });
   }, [activeTab, test?.attemptId, currentQuestionIndex, result, user?.id]);
-  useEffect(() => { if (activeTab !== "learn") setShowConcepts(false); }, [activeTab]);
+  useEffect(() => { if (activeTab !== "learn") setShowConcepts(false); if (activeTab !== "practice") setPracticePresetSubject(undefined); }, [activeTab]);
   const [busy, setBusy] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
   const [hapticsEnabled, setHapticsEnabled] = useState(false);
@@ -1775,6 +1776,9 @@ export default function App() {
             </Animated.View>
             {hasSavedPracticeAttempt && pendingSubmitRequested ? <View style={[styles.announcementCard, darkMode && { backgroundColor: "#172235", borderColor: "#26364d" }]}><Text style={[styles.announcementTitle, darkMode && { color: "#f1f5f9" }]}>Submission waiting to sync</Text><Text style={[styles.muted, darkMode && { color: "#a7b4c8" }]}>Your confirmed submit is saved on this device. Reconnect to send it; it has not been graded yet.</Text></View> : hasSavedPracticeAttempt ? <TouchableOpacity disabled={busy || checkingPracticeRecovery} onPress={() => void resumePractice()} style={styles.primary}><Text style={styles.primaryText}>{busy ? "Restoring…" : "Resume saved practice"}</Text></TouchableOpacity> : null}
             <StudyHome darkMode={darkMode} open={setActiveTab} />
+            <StudyProgress key={user.id} darkMode={darkMode} api={api}
+              subjects={(bank?.subjects ?? []).filter(item => item.count > 0).map(item => item.subject)}
+              onPractice={subject => { setPracticePresetSubject(subject); setActiveTab("practice"); }} />
             <Animated.View style={[styles.stats, { opacity: statsEntrance, transform: [{ translateY: statsEntrance.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }, { scale: statsEntrance.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }]}>
               <View style={[styles.stat, darkMode && { backgroundColor: "#172235", borderColor: "#26364d" }]}>
                 <Text style={[styles.statValue, darkMode && { color: "#f1f5f9" }]}>{bank?.total ?? "—"}</Text>

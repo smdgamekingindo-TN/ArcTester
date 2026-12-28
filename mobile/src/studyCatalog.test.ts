@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { searchSubjects, searchLessons, poolSize } from "./studyCatalog";
+import { accuracyLabel, searchSubjects, searchLessons, poolSize } from "./studyCatalog";
 
 const bank = [
   { subject: "Math", count: 10, topics: [{ topic: "Algebra", count: 3 }] },
@@ -24,4 +24,10 @@ it("combines offline, subject and text filters without changing recommendation o
   expect(searchLessons(lessons, "binary ALGO", "CSE", true, saved)).toEqual([lessons[0]]);
   expect(searchLessons(lessons, "", "Math", true, saved)).toEqual([]);
   expect(searchLessons(lessons, "", null, false, saved)).toEqual(lessons);
+});
+
+it("keeps missing data distinct from a scored zero", () => {
+  expect(accuracyLabel(null)).toBe("No answers");
+  expect(accuracyLabel(0)).toBe("0%");
+  expect(accuracyLabel(2 / 3)).toBe("67%");
 });

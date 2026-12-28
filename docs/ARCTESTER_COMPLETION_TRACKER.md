@@ -1,7 +1,6 @@
 # ArcTester Completion Tracker
 
-**Last reconciled:** 2026-12-03  
-**Main baseline:** PRs #340 and #341 merged; L-05 animation work and L-09/L-10 studio work are merged; L-11 content draft remains under review
+See the [lesson review guide](../content/lesson-drafts/README.md) for the draft catalog and outstanding checks.
 
 ## What the percentages mean
 
@@ -41,24 +40,24 @@ These capabilities are already implemented and are included only in the full-roa
 | ID | Work item / completion evidence | Points | Status | Notes |
 |---|---|---:|---|---|
 | L-05 | Additional declarative primitives, transitions and deterministic cross-scene seeking | 5 | Done | PRs #276, #282, #289, #304, #326 and #327 merged shape morphing, web lesson-wide seek, camera pan/zoom authoring, connection path drawing and entrance transitions. Mobile lesson-wide seek and checkpoint-aware forward-seek blocking are covered in `mobile/src/components/StudentLessonLibrary.tsx` and `mobile/src/lessonPlayer.test.ts`; exact-head CI passed for all six feature PRs (Android CI also passed for #276 and #289) |
-| L-06 | Waveform editing and robust audio-clock/timeline synchronization | 5 | In progress | Timed captions, waveform preview and per-scene narration upload are implemented; verify clock drift on real devices |
+| L-06 | Waveform editing and robust audio-clock/timeline synchronization | 5 | In progress | Waveform cue editing, keyboard seeking, audio speed and mobile seek are implemented. Check clock drift against recorded narration on devices. |
 | L-07 | Searchable asset registry with source, license, version, hash and accessibility metadata | 5 | Done | Metadata persistence, advisory quality audit, admin search API and Lesson Studio browser merged in PRs #306–#311 |
-| L-08 | Reusable prediction, trace, matching/order, parameter-change and feedback interactions | 8 | In progress | Existing runtime supports choice/order/prediction/trace and matching-pair checkpoints; bounded numeric parameter schema/grading and web/mobile numeric controls are implemented; richer trace-state controls and server-owned progress/mastery remain |
+| L-08 | Reusable prediction, trace, matching/order, parameter-change and feedback interactions | 8 | In progress | Trace fields, numeric controls, server grading, private keys and checkpoint resume are implemented. Verify the complete interaction flow with published test content. |
 | L-09 | End-to-end authoring: scene editing, preview, validation, export/import and publish/rollback | 8 | Done | PRs #331–#334 deliver source export, immutable version history/rollback, complete backup export and integrity-checked import as a fresh version. Exact-head CI passed and all PRs merged |
 | L-10 | Shared visual-admin and MCP authoring/validation/review/publish services | 8 | Done | PRs #335–#339 share validation and publish transition, enforce review freshness/confirmation/scope, and verify successful/denied MCP audit outcomes. Exact-head CI passed and all PRs merged; factual lesson review remains a content-level gate |
-| L-11 | Complete and review one Stack or Queue vertical-slice lesson | 5 | In progress | Draft package has 6 scenes, 3 checkpoints, Telugu-English narration and university source notes; human narration, factual and ECET syllabus review is still pending |
-| L-12 | Expand reviewed ECET CSE lesson templates and subject coverage | 8 | Not started | Scale only after the vertical slice is accepted |
-| L-13 | Low-end Android, slow-network, offline/reconnect, accessibility and reduced-motion acceptance | 5 | Not started | Automated CI plus documented physical-device/manual results |
-| L-14 | Mastery-linked recommendations and learning-outcome evaluation | 8 | Not started | Evidence-based recommendations; defer adaptive claims until evaluated |
+| L-11 | Complete and review one Stack or Queue vertical-slice lesson | 5 | In progress | Six scenes with captions, three checkpoints and mixed-language narration text. Subject, language, pacing and syllabus reviews remain open. |
+| L-12 | Expand reviewed ECET CSE lesson templates and subject coverage | 8 | In progress | Six subject drafts are staged under content/lesson-drafts. Review the vertical slice before publishing or expanding coverage. |
+| L-13 | Low-end Android, slow-network, offline/reconnect, accessibility and reduced-motion acceptance | 5 | In progress | Browser navigation, reduced motion and offline resume have automated coverage. Physical Android, screen reader and reconnect checks remain open. |
+| L-14 | Mastery-linked recommendations and learning-outcome evaluation | 8 | In progress | Recommendations use graded checkpoints and progress. Same-topic practice counts are descriptive. A student pilot remains open. |
 
 ## Full-roadmap snapshot
 
-- Done: 6 items / 33 effort points (P-01, L-01 through L-04, and L-07).
-- In progress: 4 items / 23 effort points (P-02, L-05, L-06 and L-08).
-- Not started: 6 items / 42 effort points (L-09 through L-14).
+- Done: 9 items / 54 effort points (P-01, L-01 through L-05, L-07, L-09 and L-10).
+- In progress: 7 items / 44 effort points (P-02, L-06, L-08 and L-11 through L-14).
+- Not started: 0 items.
 - Total currently scoped: 98 effort points.
-- Full-roadmap verified progress: 33 / 98 = 33.7%.
-- Remaining full-roadmap effort: 65 points.
+- Full-roadmap verified progress: 54 / 98 = 55.1%.
+- Remaining full-roadmap effort: 44 points.
 
 The full-roadmap percentage is intentionally separate from the 62% first-release readiness figure. Post-launch items are visible for planning but are not prerequisites for the first usable release.
 

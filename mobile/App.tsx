@@ -1,3 +1,4 @@
+import { StudyHome, StudyTabs } from "./src/components/StudyHome";
 import React, { useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
@@ -203,6 +204,12 @@ export default function App() {
   const [answers, setAnswers] = useState<Record<number, unknown>>({});
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(20 * 60);
+  const viewport = useRef<ScrollView>(null);
+  const [showConcepts, setShowConcepts] = useState(false);
+  useEffect(() => {
+    viewport.current?.scrollTo({ y: 0, animated: false });
+  }, [activeTab, test?.attemptId, currentQuestionIndex, result, user?.id]);
+  useEffect(() => { if (activeTab !== "learn") setShowConcepts(false); }, [activeTab]);
   const [busy, setBusy] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
   const [hapticsEnabled, setHapticsEnabled] = useState(false);
@@ -998,7 +1005,7 @@ export default function App() {
       setCurrentQuestionIndex(Math.max(0, Math.min(restored.questions.length - 1, recovery.currentQuestionIndex ?? 0)));
       const remaining = restored.deadline && restored.serverNow
         ? Math.ceil((Date.parse(restored.deadline) - Date.parse(restored.serverNow)) / 1000)
-        : 20 * 60;
+        : (restored.mode === 'speedRound' ? 5 : 20) * 60;
       setSecondsLeft(Math.max(0, remaining));
       setHasSavedPracticeAttempt(false);
     } catch (cause) {
@@ -1067,7 +1074,7 @@ export default function App() {
       setCurrentQuestionIndex(0);
       const remaining = created.deadline && created.serverNow
         ? Math.ceil((Date.parse(created.deadline) - Date.parse(created.serverNow)) / 1000)
-        : 20 * 60;
+        : (speedRound ? 5 : config.durationMinutes) * 60;
       setSecondsLeft(Math.max(0, remaining));
       if (user) {
         await setLocalValue(practiceRecoveryKey(user.id), JSON.stringify({
@@ -1272,7 +1279,7 @@ export default function App() {
   return (
     <SafeAreaView style={[styles.safe, darkMode && { backgroundColor: "#0b1220" }]}>
       <StatusBar style={startupVisible || darkMode ? "light" : "dark"} />
-      <ScrollView style={[styles.dashboardScroll, darkMode && { backgroundColor: "#0b1220" }]} contentContainerStyle={[styles.container, !user && styles.authContainer]}>
+      <ScrollView ref={viewport} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={[styles.dashboardScroll, darkMode && { backgroundColor: "#0b1220" }]} contentContainerStyle={[styles.container, !user && styles.authContainer]}>
         <View style={styles.brandRow}>
           <ArcTesterMascot variant="mark" size={40} />
           <View>
@@ -1655,7 +1662,11 @@ export default function App() {
               <StudentAiPracticeTests key={savedPracticeRefresh} api={api} darkMode={darkMode} disabled={busy || checkingPracticeRecovery || hasSavedPracticeAttempt} />
             </>
  ) : activeTab === "learn" ? (
-          <Animated.View style={[animatedEntrance(entrance), { gap: spacing["4"] }]}><StudentConceptLibrary api={api} darkMode={darkMode} /><StudentLessonLibrary darkMode={darkMode} reduceMotion={reduceMotion} userId={user?.id ?? 0} apiBaseUrl={API_URL} authToken={token} loadLessons={loadLessonCatalog} loadLesson={loadPublishedLesson} downloadLesson={downloadPublishedLesson} listDownloadedLessons={getDownloadedLessonIds} removeDownloadedLesson={removeDownloadedLesson} /></Animated.View>
+          <Animated.View style={[animatedEntrance(entrance), { gap: spacing["4"] }]}>
+            <StudyTabs darkMode={darkMode} concepts={showConcepts} select={setShowConcepts} />
+            {showConcepts ? <StudentConceptLibrary api={api} darkMode={darkMode} /> :
+              <StudentLessonLibrary onOpen={() => viewport.current?.scrollTo({ y: 0, animated: false })} darkMode={darkMode} reduceMotion={reduceMotion} userId={user?.id ?? 0} apiBaseUrl={API_URL} authToken={token} loadLessons={loadLessonCatalog} loadLesson={loadPublishedLesson} downloadLesson={downloadPublishedLesson} listDownloadedLessons={getDownloadedLessonIds} removeDownloadedLesson={removeDownloadedLesson} />}
+          </Animated.View>
  ) : activeTab === "settings" ? (
           <Animated.View style={[styles.card, animatedEntrance(entrance), darkMode && { backgroundColor: "#172235", borderColor: "#26364d" }]}>
             <Text style={[styles.heading, darkMode && { color: "#f1f5f9" }]}>Settings</Text>
@@ -1753,13 +1764,17 @@ export default function App() {
             <Animated.View style={[styles.hero, animatedEntrance(entrance), darkMode && { backgroundColor: "#172235", borderColor: "#26364d" }]}>
               <View style={{ flexDirection: "row", alignItems: "center" }}>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={[styles.muted, darkMode && { color: "#a7b4c8" }]}>SIGNED IN AS</Text>
-                  <Text style={[styles.heading, darkMode && { color: "#f1f5f9" }]}>{user.email}</Text>
-                  <Text style={[styles.muted, darkMode && { color: "#a7b4c8" }]}>Your next focused session starts here.</Text>
+                  <Text style={[styles.muted, darkMode && { color: "#a7b4c8" }]}>STUDENT DASHBOARD</Text>
+                  <Text style={[styles.heading, darkMode && { color: "#f1f5f9" }]}>
+                    {user.fullName?.trim() ? "Welcome, " + user.fullName.trim().split(/\s+/)[0] : "Welcome back"}
+                  </Text>
+                  <Text style={[styles.muted, darkMode && { color: "#a7b4c8" }]}>{unreadNotificationCount ? unreadNotificationCount + " unread notifications" : "Choose what to study today."}</Text>
                 </View>
                 <ArcTesterMascot size={84} />
               </View>
             </Animated.View>
+            {hasSavedPracticeAttempt && pendingSubmitRequested ? <View style={[styles.announcementCard, darkMode && { backgroundColor: "#172235", borderColor: "#26364d" }]}><Text style={[styles.announcementTitle, darkMode && { color: "#f1f5f9" }]}>Submission waiting to sync</Text><Text style={[styles.muted, darkMode && { color: "#a7b4c8" }]}>Your confirmed submit is saved on this device. Reconnect to send it; it has not been graded yet.</Text></View> : hasSavedPracticeAttempt ? <TouchableOpacity disabled={busy || checkingPracticeRecovery} onPress={() => void resumePractice()} style={styles.primary}><Text style={styles.primaryText}>{busy ? "Restoring…" : "Resume saved practice"}</Text></TouchableOpacity> : null}
+            <StudyHome darkMode={darkMode} open={setActiveTab} />
             <Animated.View style={[styles.stats, { opacity: statsEntrance, transform: [{ translateY: statsEntrance.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }, { scale: statsEntrance.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }]}>
               <View style={[styles.stat, darkMode && { backgroundColor: "#172235", borderColor: "#26364d" }]}>
                 <Text style={[styles.statValue, darkMode && { color: "#f1f5f9" }]}>{bank?.total ?? "—"}</Text>
@@ -1793,22 +1808,14 @@ export default function App() {
               <Text style={[styles.muted, { marginTop: 8 }, darkMode && { color: "#a7b4c8" }]}>{gamification?.dailyChallengeCompleted ? "Completed today · replaying will not duplicate the daily XP reward" : "10 approved questions · rotates daily (UTC) · daily XP reward"}</Text>
             </View>
             
-            <TouchableOpacity
-              accessibilityRole="button"
-              onPress={() => setActiveTab("learn")}
-              style={[styles.card, { marginTop: 14, padding: 16, borderColor: "#8b5cf6", backgroundColor: darkMode ? "#172235" : "#f5f3ff" }]}
-            >
-              <Text style={[styles.sectionTitle, { marginTop: 0, marginBottom: 4 }, darkMode && { color: "#f1f5f9" }]}>Concept library for your branch</Text>
-              <Text style={[styles.muted, darkMode && { color: "#a7b4c8" }]}>Explore explanations, examples and common mistakes curated for your diploma branch.</Text>
-              <Text style={{ color: "#7c3aed", fontWeight: "800", marginTop: 10 }}>Open learning hub →</Text>
-            </TouchableOpacity>
+
             <TouchableOpacity
               accessibilityRole="button"
               accessibilityLabel="Start 10-question speed round, five minutes"
               disabled={busy || checkingPracticeRecovery || hasSavedPracticeAttempt || !bank?.subjects.some((subject) => (subject.practiceCount ?? subject.count) > 0)}
               onPress={() => {
                 const subjects = (bank?.subjects ?? []).filter((subject) => (subject.practiceCount ?? subject.count) > 0).map((subject) => subject.subject);
-                void startPractice({ subjects, topicFilters: [], difficulty: "any", count: 10, durationMinutes: 20, questionTypes: [] }, false, true);
+                void startPractice({ subjects, topicFilters: [], difficulty: "any", count: 10, durationMinutes: 5, questionTypes: [] }, false, true);
               }}
               style={[styles.card, { marginTop: 14, padding: 18, borderColor: "#f59e0b", backgroundColor: darkMode ? "#172235" : "#fffbeb" }, (busy || checkingPracticeRecovery || hasSavedPracticeAttempt) && { opacity: 0.5 }]}
             >
@@ -1885,11 +1892,7 @@ export default function App() {
                 </TouchableOpacity>
               ))
             )}
-            {hasSavedPracticeAttempt && (
-              <TouchableOpacity disabled={busy} onPress={() => void resumePractice()} style={styles.primary}>
-                <Text style={styles.primaryText}>{busy ? "Restoring…" : "Resume saved practice"}</Text>
-              </TouchableOpacity>
-            )}
+
 
 <TouchableOpacity onPress={() => void signOut()} style={styles.secondary}>
               <Text style={[styles.secondaryText, darkMode && { color: "#cbd5e1" }]}>Sign out</Text>

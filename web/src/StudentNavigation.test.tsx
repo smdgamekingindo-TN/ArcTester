@@ -77,7 +77,7 @@ describe("StudentNavigation", () => {
     expect(screen.getByRole("button", { name: "Open ArcDock" })).toBeInTheDocument();
   });
 
-  it("hides unfinished lesson destinations from the dock", () => {
+  it("nests Lessons inside Dashboard", () => {
     render(<StudentNavigation {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "Open ArcDock" }));
     const dock = screen.getByRole("group", { name: "Semicircular navigation" });
@@ -86,6 +86,7 @@ describe("StudentNavigation", () => {
     fireEvent.click(within(dock).getByRole("button", { name: "Dashboard" }));
     expect(within(dock).getByRole("button", { name: "Study materials" })).toBeInTheDocument();
     expect(within(dock).getByRole("button", { name: "Coming soon" })).toBeInTheDocument();
+    expect(within(dock).getByRole("button", { name: "Lessons" })).toBeInTheDocument();
   });
 
   it("opens a destination after holding a section, dragging to an option, and holding before release", () => {

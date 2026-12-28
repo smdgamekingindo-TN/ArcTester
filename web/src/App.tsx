@@ -23,6 +23,7 @@ import StudentPracticePaperConfiguration from "./StudentPracticePaperConfigurati
 import StudentPracticeResumePreview from "./StudentPracticeResumePreview";
 import StudentAnalytics from "./StudentAnalytics";
 import StudentMcpAssistant from "./StudentMcpAssistant";
+import StudentWebLessonPlayer from "./StudentWebLessonPlayer";
 import StudentPracticeHistory from "./StudentPracticeHistory";
 import StudentSavedPracticeExams from "./StudentSavedPracticeExams";
 import StudentMaterials from "./StudentMaterials";
@@ -971,7 +972,9 @@ export default function App() {
           <StudentComingSoon />
         ) : activePage === "materials" ? (
           <StudentMaterials setActivePage={(page: string) => setActivePage(page as StudentPage)} />
-        ) : activePage === "coming-soon" || activePage === "path" || activePage === "lessons" || activePage === "learning-summary" || activePage === "learning" || activePage === "concepts" ? (
+        ) : activePage === "lessons" || activePage === "learning" ? (
+          <StudentWebLessonPlayer reduceMotion={reduceMotion} />
+        ) : activePage === "coming-soon" || activePage === "path" || activePage === "learning-summary" || activePage === "concepts" ? (
           <StudentComingSoon />
         ) : (
           <>

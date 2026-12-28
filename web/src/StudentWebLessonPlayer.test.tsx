@@ -67,6 +67,30 @@ describe("StudentWebLessonPlayer", () => {
     expect(await screen.findByRole("heading", { name: "Lesson library" })).toBeTruthy();
   });
 
+  it("lets returning learners pass a resolved checkpoint without submitting another attempt", async () => {
+    const payload = {
+      ...packagePayload,
+      scenes: packagePayload.scenes.map((item, index) => index !== 2 ? item : {
+        ...item, scene: { ...item.scene, interaction: {
+          type: "single_choice", prompt: "Select the first index", options: ["0", "1"],
+        } },
+      }),
+    };
+    mockedRequest.mockReset();
+    mockedRequest
+      .mockResolvedValueOnce({ ok: true, lessons: [summary] } as never)
+      .mockResolvedValueOnce({ ok: true, script: lesson.script } as never)
+      .mockResolvedValueOnce(payload as never)
+      .mockResolvedValueOnce({ progress: { currentSceneIndex: 2 }, completedCheckpointSceneIds: ["scene_3"],
+        guidance: "Review the example." } as never);
+    render(<StudentWebLessonPlayer />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start lesson" }));
+    expect(await screen.findByText(/Checkpoint already completed/)).toBeTruthy();
+    expect(screen.getByText("Review the example.")).toBeTruthy();
+    expect(screen.queryByRole("button", {name: "Check answer"})).toBeNull();
+    expect((screen.getByRole("button", {name: "Finish lesson"}) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it("requires a correct answer for an interactive checkpoint before finishing", async () => {
     const interactivePayload = {
       ...packagePayload,

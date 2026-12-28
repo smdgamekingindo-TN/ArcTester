@@ -1,0 +1,330 @@
+{
+  "title": "Choose a key for enrollment",
+  "subject": "DBMS",
+  "topic": "Relational Model",
+  "fileName": "relational-keys.lesson.json",
+  "script": {
+    "title": "Choose a key for enrollment",
+    "learningObjectives": [
+      "Identify a row",
+      "Combine columns",
+      "Count possible pairs"
+    ],
+    "sections": [
+      {
+        "heading": "Identify a row",
+        "explanation": "A primary key uniquely identifies a row and cannot contain nulls. Two students may have the same name.",
+        "example": "101 · Ravi → 102 · Ravi → Unique PIN",
+        "teacherCue": "Look for the guaranteed identifier."
+      },
+      {
+        "heading": "Combine columns",
+        "explanation": "Suppose each student can register for each course once. An enrollment can be identified by the pair of student PIN and course code.",
+        "example": "101, C1 → 101, C2 → 102, C1",
+        "teacherCue": "Compare whole pairs."
+      },
+      {
+        "heading": "Count possible pairs",
+        "explanation": "Three students and two courses give six distinct enrollment pairs when every student joins every course.",
+        "example": "3 students → 2 courses each → 6 pairs",
+        "teacherCue": "Multiply the independent choices."
+      }
+    ],
+    "keyTakeaways": [
+      "The PIN distinguishes both students even when names coincide.",
+      "Both PIN 101 and course C2 already occur together.",
+      "Four choices for the student times three courses gives twelve rows."
+    ],
+    "groundingNotes": [
+      "PostgreSQL documentation, constraints · https://www.postgresql.org/docs/current/ddl-constraints.html",
+      "Original examples. Subject, Telugu-English narration, timing and syllabus fit still require human review."
+    ]
+  },
+  "storyboard": {
+    "scenes": [
+      {
+        "sceneType": "diagram",
+        "title": "Identify a row",
+        "narration": "Peru okkate saripodu. A primary key uniquely identifies a row and cannot contain nulls. Two students may have the same name.",
+        "onScreenText": "101 · Ravi → 102 · Ravi → Unique PIN",
+        "durationMs": 9870,
+        "visual": {
+          "label": "Relational Model",
+          "items": [
+            "101 · Ravi",
+            "102 · Ravi",
+            "Unique PIN"
+          ]
+        },
+        "timeline": [
+          {
+            "atMs": 500,
+            "action": "reveal_item",
+            "targetIndex": 0,
+            "durationMs": 450
+          },
+          {
+            "atMs": 2250,
+            "action": "reveal_item",
+            "targetIndex": 1,
+            "durationMs": 450
+          },
+          {
+            "atMs": 4000,
+            "action": "reveal_item",
+            "targetIndex": 2,
+            "durationMs": 450
+          },
+          {
+            "atMs": 6500,
+            "action": "highlight_item",
+            "targetIndex": 2,
+            "durationMs": 950
+          }
+        ],
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 3290,
+            "text": "Peru okkate saripodu. A primary key uniquely identifies a"
+          },
+          {
+            "startMs": 3290,
+            "endMs": 6580,
+            "text": "row and cannot contain nulls. Two students may have the"
+          },
+          {
+            "startMs": 6580,
+            "endMs": 9870,
+            "text": "same name."
+          }
+        ]
+      },
+      {
+        "sceneType": "checkpoint",
+        "title": "Check 1 · Relational Model",
+        "narration": "If PIN is guaranteed unique and present, which column is suitable as a student primary key?",
+        "onScreenText": "If PIN is guaranteed unique and present, which column is suitable as a student primary key?",
+        "durationMs": 7520,
+        "visual": {},
+        "interaction": {
+          "type": "single_choice",
+          "prompt": "If PIN is guaranteed unique and present, which column is suitable as a student primary key?",
+          "options": [
+            "PIN",
+            "Name"
+          ],
+          "correctOptionIndices": [
+            0
+          ],
+          "explanation": "The PIN distinguishes both students even when names coincide.",
+          "hint": "Look for the guaranteed identifier.",
+          "allowRetry": true,
+          "maxAttempts": 3
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 3760,
+            "text": "If PIN is guaranteed unique and present, which column is"
+          },
+          {
+            "startMs": 3760,
+            "endMs": 7520,
+            "text": "suitable as a student primary key?"
+          }
+        ]
+      },
+      {
+        "sceneType": "diagram",
+        "title": "Combine columns",
+        "narration": "Rendu viluvalu kalipi chuddam. Suppose each student can register for each course once. An enrollment can be identified by the pair of student PIN and course code.",
+        "onScreenText": "101, C1 → 101, C2 → 102, C1",
+        "durationMs": 12690,
+        "visual": {
+          "label": "Relational Model",
+          "items": [
+            "101, C1",
+            "101, C2",
+            "102, C1"
+          ]
+        },
+        "timeline": [
+          {
+            "atMs": 500,
+            "action": "reveal_item",
+            "targetIndex": 0,
+            "durationMs": 450
+          },
+          {
+            "atMs": 2250,
+            "action": "reveal_item",
+            "targetIndex": 1,
+            "durationMs": 450
+          },
+          {
+            "atMs": 4000,
+            "action": "reveal_item",
+            "targetIndex": 2,
+            "durationMs": 450
+          },
+          {
+            "atMs": 6500,
+            "action": "highlight_item",
+            "targetIndex": 2,
+            "durationMs": 950
+          }
+        ],
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 4230,
+            "text": "Rendu viluvalu kalipi chuddam. Suppose each student can"
+          },
+          {
+            "startMs": 4230,
+            "endMs": 8460,
+            "text": "register for each course once. An enrollment can be"
+          },
+          {
+            "startMs": 8460,
+            "endMs": 12690,
+            "text": "identified by the pair of student PIN and course code."
+          }
+        ]
+      },
+      {
+        "sceneType": "checkpoint",
+        "title": "Check 2 · Relational Model",
+        "narration": "Which new pair duplicates a listed enrollment?",
+        "onScreenText": "Which new pair duplicates a listed enrollment?",
+        "durationMs": 6500,
+        "visual": {},
+        "interaction": {
+          "type": "predict_next_state",
+          "prompt": "Which new pair duplicates a listed enrollment?",
+          "options": [
+            "102, C2",
+            "101, C2",
+            "103, C1"
+          ],
+          "correctOptionIndices": [
+            1
+          ],
+          "explanation": "Both PIN 101 and course C2 already occur together.",
+          "hint": "Compare whole pairs.",
+          "allowRetry": true,
+          "maxAttempts": 3
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 6500,
+            "text": "Which new pair duplicates a listed enrollment?"
+          }
+        ]
+      },
+      {
+        "sceneType": "diagram",
+        "title": "Count possible pairs",
+        "narration": "Prati okkariki rendu courses. Three students and two courses give six distinct enrollment pairs when every student joins every course.",
+        "onScreenText": "3 students → 2 courses each → 6 pairs",
+        "durationMs": 9400,
+        "visual": {
+          "label": "Relational Model",
+          "items": [
+            "3 students",
+            "2 courses each",
+            "6 pairs"
+          ]
+        },
+        "timeline": [
+          {
+            "atMs": 500,
+            "action": "reveal_item",
+            "targetIndex": 0,
+            "durationMs": 450
+          },
+          {
+            "atMs": 2250,
+            "action": "reveal_item",
+            "targetIndex": 1,
+            "durationMs": 450
+          },
+          {
+            "atMs": 4000,
+            "action": "reveal_item",
+            "targetIndex": 2,
+            "durationMs": 450
+          },
+          {
+            "atMs": 6500,
+            "action": "highlight_item",
+            "targetIndex": 2,
+            "durationMs": 950
+          }
+        ],
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 3133,
+            "text": "Prati okkariki rendu courses. Three students and two"
+          },
+          {
+            "startMs": 3133,
+            "endMs": 6266,
+            "text": "courses give six distinct enrollment pairs when every"
+          },
+          {
+            "startMs": 6266,
+            "endMs": 9400,
+            "text": "student joins every course."
+          }
+        ]
+      },
+      {
+        "sceneType": "checkpoint",
+        "title": "Check 3 · Relational Model",
+        "narration": "Four students each join all three courses once. How many enrollment rows are there?",
+        "onScreenText": "Four students each join all three courses once. How many enrollment rows are there?",
+        "durationMs": 6580,
+        "visual": {},
+        "interaction": {
+          "type": "parameter_change",
+          "prompt": "Four students each join all three courses once. How many enrollment rows are there?",
+          "options": [
+            "12",
+            "7"
+          ],
+          "correctOptionIndices": [
+            0
+          ],
+          "explanation": "Four choices for the student times three courses gives twelve rows.",
+          "hint": "Multiply the independent choices.",
+          "allowRetry": true,
+          "maxAttempts": 3,
+          "parameterControl": {
+            "name": "Answer",
+            "min": 0,
+            "max": 64,
+            "step": 1,
+            "initialValue": 0,
+            "targetValue": 12
+          }
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 3290,
+            "text": "Four students each join all three courses once. How many"
+          },
+          {
+            "startMs": 3290,
+            "endMs": 6580,
+            "text": "enrollment rows are there?"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,340 @@
+{
+  "title": "Follow data through OSI layers",
+  "subject": "Computer Networks",
+  "topic": "OSI Model",
+  "fileName": "osi-layers.lesson.json",
+  "script": {
+    "title": "Follow data through OSI layers",
+    "learningObjectives": [
+      "Separate application and transport",
+      "Distinguish delivery scopes",
+      "Trace the receiving side"
+    ],
+    "sections": [
+      {
+        "heading": "Separate application and transport",
+        "explanation": "In the OSI reference model, applications use layer seven services. Layer four provides end-to-end transport.",
+        "example": "Application · 7 → Presentation · 6 → Session · 5 → Transport · 4",
+        "teacherCue": "Think of the fourth layer."
+      },
+      {
+        "heading": "Distinguish delivery scopes",
+        "explanation": "The network layer handles routing across networks. The data link layer transfers frames over a link.",
+        "example": "Network · 3 → Data link · 2 → Physical · 1",
+        "teacherCue": "Look above the data link layer."
+      },
+      {
+        "heading": "Trace the receiving side",
+        "explanation": "From the physical layer, received data moves upward through the data link and network layers to transport.",
+        "example": "Bits · 1 → Frame · 2 → Packet · 3 → Transport · 4",
+        "teacherCue": "Add one to the data link layer number."
+      }
+    ],
+    "keyTakeaways": [
+      "Transport is layer four in the OSI model.",
+      "Routing belongs to layer three. Frame delivery over one link belongs to layer two.",
+      "The network layer sits directly above layer two, so its number is three."
+    ],
+    "groundingNotes": [
+      "ITU-T Recommendation X.200, OSI basic reference model · https://www.itu.int/rec/T-REC-X.200/en",
+      "Original examples. Subject, Telugu-English narration, timing and syllabus fit still require human review."
+    ]
+  },
+  "storyboard": {
+    "scenes": [
+      {
+        "sceneType": "diagram",
+        "title": "Separate application and transport",
+        "narration": "Layer pani gurthupettukondi. In the OSI reference model, applications use layer seven services. Layer four provides end-to-end transport.",
+        "onScreenText": "Application · 7 → Presentation · 6 → Session · 5 → Transport · 4",
+        "durationMs": 8500,
+        "visual": {
+          "label": "OSI Model",
+          "items": [
+            "Application · 7",
+            "Presentation · 6",
+            "Session · 5",
+            "Transport · 4"
+          ]
+        },
+        "timeline": [
+          {
+            "atMs": 500,
+            "action": "reveal_item",
+            "targetIndex": 0,
+            "durationMs": 450
+          },
+          {
+            "atMs": 2250,
+            "action": "reveal_item",
+            "targetIndex": 1,
+            "durationMs": 450
+          },
+          {
+            "atMs": 4000,
+            "action": "reveal_item",
+            "targetIndex": 2,
+            "durationMs": 450
+          },
+          {
+            "atMs": 5750,
+            "action": "reveal_item",
+            "targetIndex": 3,
+            "durationMs": 450
+          },
+          {
+            "atMs": 6500,
+            "action": "highlight_item",
+            "targetIndex": 3,
+            "durationMs": 950
+          }
+        ],
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 2833,
+            "text": "Layer pani gurthupettukondi. In the OSI reference model,"
+          },
+          {
+            "startMs": 2833,
+            "endMs": 5666,
+            "text": "applications use layer seven services. Layer four provides"
+          },
+          {
+            "startMs": 5666,
+            "endMs": 8500,
+            "text": "end-to-end transport."
+          }
+        ]
+      },
+      {
+        "sceneType": "checkpoint",
+        "title": "Check 1 · OSI Model",
+        "narration": "Which layer provides end-to-end transport?",
+        "onScreenText": "Which layer provides end-to-end transport?",
+        "durationMs": 6500,
+        "visual": {},
+        "interaction": {
+          "type": "single_choice",
+          "prompt": "Which layer provides end-to-end transport?",
+          "options": [
+            "Network",
+            "Transport",
+            "Physical"
+          ],
+          "correctOptionIndices": [
+            1
+          ],
+          "explanation": "Transport is layer four in the OSI model.",
+          "hint": "Think of the fourth layer.",
+          "allowRetry": true,
+          "maxAttempts": 3
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 6500,
+            "text": "Which layer provides end-to-end transport?"
+          }
+        ]
+      },
+      {
+        "sceneType": "diagram",
+        "title": "Distinguish delivery scopes",
+        "narration": "Oka link ki oka frame. The network layer handles routing across networks. The data link layer transfers frames over a link.",
+        "onScreenText": "Network · 3 → Data link · 2 → Physical · 1",
+        "durationMs": 9870,
+        "visual": {
+          "label": "OSI Model",
+          "items": [
+            "Network · 3",
+            "Data link · 2",
+            "Physical · 1"
+          ]
+        },
+        "timeline": [
+          {
+            "atMs": 500,
+            "action": "reveal_item",
+            "targetIndex": 0,
+            "durationMs": 450
+          },
+          {
+            "atMs": 2250,
+            "action": "reveal_item",
+            "targetIndex": 1,
+            "durationMs": 450
+          },
+          {
+            "atMs": 4000,
+            "action": "reveal_item",
+            "targetIndex": 2,
+            "durationMs": 450
+          },
+          {
+            "atMs": 6500,
+            "action": "highlight_item",
+            "targetIndex": 2,
+            "durationMs": 950
+          }
+        ],
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 3290,
+            "text": "Oka link ki oka frame. The network layer handles routing"
+          },
+          {
+            "startMs": 3290,
+            "endMs": 6580,
+            "text": "across networks. The data link layer transfers frames over"
+          },
+          {
+            "startMs": 6580,
+            "endMs": 9870,
+            "text": "a link."
+          }
+        ]
+      },
+      {
+        "sceneType": "checkpoint",
+        "title": "Check 2 · OSI Model",
+        "narration": "Which OSI layer handles routing between networks?",
+        "onScreenText": "Which OSI layer handles routing between networks?",
+        "durationMs": 6500,
+        "visual": {},
+        "interaction": {
+          "type": "predict_next_state",
+          "prompt": "Which OSI layer handles routing between networks?",
+          "options": [
+            "Network",
+            "Data link",
+            "Physical"
+          ],
+          "correctOptionIndices": [
+            0
+          ],
+          "explanation": "Routing belongs to layer three. Frame delivery over one link belongs to layer two.",
+          "hint": "Look above the data link layer.",
+          "allowRetry": true,
+          "maxAttempts": 3
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 6500,
+            "text": "Which OSI layer handles routing between networks?"
+          }
+        ]
+      },
+      {
+        "sceneType": "diagram",
+        "title": "Trace the receiving side",
+        "narration": "Kindanunchi paiki vellandi. From the physical layer, received data moves upward through the data link and network layers to transport.",
+        "onScreenText": "Bits · 1 → Frame · 2 → Packet · 3 → Transport · 4",
+        "durationMs": 9400,
+        "visual": {
+          "label": "OSI Model",
+          "items": [
+            "Bits · 1",
+            "Frame · 2",
+            "Packet · 3",
+            "Transport · 4"
+          ]
+        },
+        "timeline": [
+          {
+            "atMs": 500,
+            "action": "reveal_item",
+            "targetIndex": 0,
+            "durationMs": 450
+          },
+          {
+            "atMs": 2250,
+            "action": "reveal_item",
+            "targetIndex": 1,
+            "durationMs": 450
+          },
+          {
+            "atMs": 4000,
+            "action": "reveal_item",
+            "targetIndex": 2,
+            "durationMs": 450
+          },
+          {
+            "atMs": 5750,
+            "action": "reveal_item",
+            "targetIndex": 3,
+            "durationMs": 450
+          },
+          {
+            "atMs": 6500,
+            "action": "highlight_item",
+            "targetIndex": 3,
+            "durationMs": 950
+          }
+        ],
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 3133,
+            "text": "Kindanunchi paiki vellandi. From the physical layer,"
+          },
+          {
+            "startMs": 3133,
+            "endMs": 6266,
+            "text": "received data moves upward through the data link and"
+          },
+          {
+            "startMs": 6266,
+            "endMs": 9400,
+            "text": "network layers to transport."
+          }
+        ]
+      },
+      {
+        "sceneType": "checkpoint",
+        "title": "Check 3 · OSI Model",
+        "narration": "What is the number of the layer immediately above the data link layer?",
+        "onScreenText": "What is the number of the layer immediately above the data link layer?",
+        "durationMs": 6500,
+        "visual": {},
+        "interaction": {
+          "type": "parameter_change",
+          "prompt": "What is the number of the layer immediately above the data link layer?",
+          "options": [
+            "3",
+            "4"
+          ],
+          "correctOptionIndices": [
+            0
+          ],
+          "explanation": "The network layer sits directly above layer two, so its number is three.",
+          "hint": "Add one to the data link layer number.",
+          "allowRetry": true,
+          "maxAttempts": 3,
+          "parameterControl": {
+            "name": "Answer",
+            "min": 0,
+            "max": 64,
+            "step": 1,
+            "initialValue": 0,
+            "targetValue": 3
+          }
+        },
+        "captions": [
+          {
+            "startMs": 0,
+            "endMs": 3250,
+            "text": "What is the number of the layer immediately above the data"
+          },
+          {
+            "startMs": 3250,
+            "endMs": 6500,
+            "text": "link layer?"
+          }
+        ]
+      }
+    ]
+  }
+}

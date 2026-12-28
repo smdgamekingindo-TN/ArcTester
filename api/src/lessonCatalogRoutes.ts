@@ -1,3 +1,4 @@
+import { summarizeCheckpoints, describeEvidence, lessonEvidence } from "./lessonEvidence.js";
 import { Router } from "express";
 import type { PrismaClient } from "@prisma/client";
 import { requireAuth, type AuthedRequest } from "./auth.js";
@@ -25,6 +26,7 @@ async function getActiveLessonVersion(db: PrismaClient, lessonId: string, versio
     },
     select: {
       id: true,
+      subject: true, topic: true,
       audienceScope: true,
       targetCollegeCode: true,
       targetCollegeName: true,
@@ -158,11 +160,13 @@ export function lessonCatalogRouter(db: PrismaClient): Router {
           select: { currentSceneIndex: true, furthestSceneIndex: true, startedAt: true, lastViewedAt: true, completedAt: true },
         }),
         db.lessonCheckpointAttempt.findMany({
-          where: { userId: account.id, lessonVersionId: versionId, resolved: true },
-          select: { sceneId: true, resolved: true },
+          where: { userId: account.id, lessonVersionId: versionId },
+          select: { sceneId: true, resolved: true, correct: true, attemptNumber: true },
         }),
       ]);
-      return res.json({ progress, completedCheckpointSceneIds: completedLessonCheckpointSceneIds(completedAttempts) });
+      const evidence = await lessonEvidence(db, account.id, versionId, lesson, progress?.startedAt, completedAttempts)
+        .catch(() => null); // Optional insights must never prevent restoring a checkpoint.
+      return res.json({ progress, evidence, guidance: describeEvidence(evidence), completedCheckpointSceneIds: completedLessonCheckpointSceneIds(completedAttempts) });
     } catch (error) { return next(error); }
   });
 
@@ -223,10 +227,10 @@ export function lessonCatalogRouter(db: PrismaClient): Router {
       if (!lesson || !isContentAudienceVisible(lesson as ContentAudience, account)) return res.status(404).json({ error: "Published lesson version was not found." });
       const existingRequest = await db.lessonCheckpointAttempt.findUnique({
         where: { userId_lessonVersionId_sceneId_requestId: { userId: account.id, lessonVersionId: versionId, sceneId, requestId: body.data.requestId } },
-        select: { correct: true, attemptNumber: true },
+        select: { correct: true, attemptNumber: true, resolved: true },
       });
       if (existingRequest) {
-        return res.json({ correct: existingRequest.correct, attemptNumber: existingRequest.attemptNumber, attemptsRemaining: 0, canRetry: false, replayed: true });
+        return res.json({ correct: existingRequest.correct, attemptNumber: existingRequest.attemptNumber, canRetry: !existingRequest.resolved, replayed: true });
       }
       if (!(await getDriveConnection(db))) return res.status(503).json({ error: "Versioned lesson package delivery is not connected to Google Drive." });
       const loaded = await loadVerifiedLessonScenes(db, lessonId, versionId, new GoogleDriveObjectStorage(db));
@@ -238,11 +242,12 @@ export function lessonCatalogRouter(db: PrismaClient): Router {
       });
       if (!keyRecord) return res.status(409).json({ error: "Checkpoint grading is not configured for this lesson version." });
       const restored = restoreLessonInteraction(scene.interaction, JSON.parse(keyRecord.answerKeyJson) as unknown);
-      const attempts = await db.lessonCheckpointAttempt.findMany({
-        where: { userId: account.id, lessonVersionId: versionId, sceneId },
-        select: { attemptNumber: true, correct: true },
+      const history = await db.lessonCheckpointAttempt.findMany({
+        where: { userId: account.id, lessonVersionId: versionId },
+        select: { attemptNumber: true, correct: true, sceneId: true, resolved: true },
         orderBy: { attemptNumber: "asc" },
       });
+      const attempts = history.filter(item => item.sceneId === sceneId);
       if (attempts.some((attempt) => attempt.correct)) return res.status(409).json({ error: "This checkpoint has already been completed." });
       const attemptNumber = attempts.length + 1;
       if (attemptNumber > restored.maxAttempts || (!restored.allowRetry && attemptNumber > 1)) {
@@ -276,7 +281,12 @@ export function lessonCatalogRouter(db: PrismaClient): Router {
         if (error && typeof error === "object" && "code" in error && error.code === "P2002") return res.status(409).json({ error: "A checkpoint attempt was submitted concurrently. Refresh the checkpoint and try again." });
         throw error;
       }
-      return res.json({ ...result, attemptNumber, replayed: false, ...(result.correct ? { explanation: restored.explanation } : {}) });
+      const ids = loaded?.scenes.filter(item => item.scene.interaction).map(item => item.sceneId) ?? [];
+      const summary = summarizeCheckpoints(ids, [...history, {
+        sceneId, attemptNumber, correct: result.correct, resolved: result.correct || !result.canRetry,
+      }]);
+      const guidance = describeEvidence({ ...summary, practice: null });
+      return res.json({ ...result, guidance, attemptNumber, replayed: false, ...(result.correct || !result.canRetry ? { explanation: restored.explanation } : {}) });
     } catch (error) {
       if (error instanceof GoogleDriveStorageError) return res.status(error.statusCode === 404 ? 502 : 503).json({ error: "Published lesson checkpoint is temporarily unavailable." });
       return next(error);

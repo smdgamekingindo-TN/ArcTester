@@ -46,7 +46,7 @@ describe("live Vite application", () => {
 
 
 
-  it("hides unfinished lesson pages but keeps Study materials and Coming soon available", async () => {
+  it("shows Lessons alongside Study materials and Coming soon", async () => {
     fetchMock.mockImplementation((input: RequestInfo | URL) => {
       const path = String(input);
       if (path.endsWith("/auth/me")) return Promise.resolve(response(200, { user: { id: 12, email: "roadmap-student@example.com", role: "STUDENT" } }));
@@ -60,7 +60,7 @@ describe("live Vite application", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Open ArcDock" }));
     fireEvent.click(screen.getByRole("button", { name: "Dashboard" }));
     expect(screen.queryByRole("button", { name: "Learning" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Lessons" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Lessons" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Study materials" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Coming soon" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Coming soon" }));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getLessonPositionAtTime, getLessonPositionRespectingCheckpoints, getSceneAnimationState, getActiveLessonCaption, getNextLessonPlaybackRate, getNarrationTimelineMs, shouldUseNarrationClock, type LessonScene, type LessonStoryboard, type PublishedLesson } from "./lessonPlayer";
+import { resumeLessonIndex, canAdvanceLessonScene, clampSceneIndex, clampSceneTime, formatLessonTime, getElapsedBeforeScene, getLessonDurationMs, getLessonNarrationPath, getLessonPositionAtTime, getLessonPositionRespectingCheckpoints, getSceneAnimationState, getActiveLessonCaption, getNextLessonPlaybackRate, getNarrationTimelineMs, shouldUseNarrationClock, type LessonScene, type LessonStoryboard, type PublishedLesson } from "./lessonPlayer";
 
 const storyboard: LessonStoryboard = {
   scenes: [
@@ -122,6 +122,7 @@ describe("published lesson narration paths", () => {
 
 describe("lesson checkpoint navigation", () => {
   it("allows navigation without a checkpoint interaction", () => {
+    expect(canAdvanceLessonScene(true, null, true)).toBe(true);
     expect(canAdvanceLessonScene(false, null)).toBe(true);
   });
 
@@ -148,6 +149,8 @@ describe("mobile checkpoint-aware lesson seeking", () => {
   };
 
   it("blocks forward seeking at the first unanswered interaction even when its scene type is not checkpoint", () => {
+    expect(resumeLessonIndex(interactiveStoryboard, 3, new Set())).toBe(1);
+    expect(resumeLessonIndex(interactiveStoryboard, 3, new Set([1]))).toBe(3);
     expect(getLessonPositionRespectingCheckpoints(interactiveStoryboard, 9000, 0, new Set()))
       .toEqual({ sceneIndex: 1, sceneTimeMs: 0 });
   });

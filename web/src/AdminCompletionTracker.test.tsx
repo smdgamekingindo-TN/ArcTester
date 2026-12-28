@@ -25,12 +25,12 @@ describe("AdminCompletionTracker", () => {
     // The release gate is intentionally rendered in a separate, always-visible section.
     expect(screen.getByText("Core student practice, question bank, exam, progress and admin workflows")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByRole("combobox", { name: "Filter work items" }), { target: { value: "Not started" } });
-     expect(screen.getByText("Expand reviewed ECET CSE lesson templates and subject coverage")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: "Filter work items" }), { target: { value: "In progress" } });
+    expect(screen.getByText("Expand reviewed ECET CSE lesson templates and subject coverage")).toBeInTheDocument();
     expect(screen.getByText("Low-end Android, slow-network, offline, accessibility and reduced-motion acceptance")).toBeInTheDocument();
     expect(screen.getByText("Mastery-linked recommendations and learning-outcome evaluation")).toBeInTheDocument();
     expect(screen.queryByText("Additional declarative primitives, transitions and deterministic cross-scene seeking")).not.toBeInTheDocument();
-    expect(screen.queryByText("Waveform editing and robust audio-clock/timeline synchronization")).not.toBeInTheDocument();
+    expect(screen.getByText("Waveform editing and robust audio-clock/timeline synchronization")).toBeInTheDocument();
     // P-01 remains visible because it belongs to the pinned release-gate section.
     expect(screen.getByText("Core student practice, question bank, exam, progress and admin workflows")).toBeInTheDocument();
   });

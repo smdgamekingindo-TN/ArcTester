@@ -230,8 +230,8 @@ export function getSceneAnimationState(scene: LessonScene, timeMs: number, reduc
 export type LessonCheckpointFeedback = { correct: boolean; canRetry: boolean } | null;
 
 /** Keep checkpoint navigation consistent between the player controls and handler. */
-export function canAdvanceLessonScene(interactionRequired: boolean, feedback: LessonCheckpointFeedback): boolean {
-  return !interactionRequired || feedback?.correct === true || feedback?.canRetry === false;
+export function canAdvanceLessonScene(interactionRequired: boolean, feedback: LessonCheckpointFeedback, resolved = false): boolean {
+  return resolved || !interactionRequired || feedback?.correct === true || feedback?.canRetry === false;
 }
 
 /** Once narration is loaded for this scene, its clock remains authoritative even while paused or buffering. */
@@ -252,4 +252,11 @@ export const LESSON_PLAYBACK_RATES = [0.75, 1, 1.25, 1.5] as const;
 export function getNextLessonPlaybackRate(currentRate: number): (typeof LESSON_PLAYBACK_RATES)[number] {
   const currentIndex = LESSON_PLAYBACK_RATES.indexOf(currentRate as (typeof LESSON_PLAYBACK_RATES)[number]);
   return LESSON_PLAYBACK_RATES[(currentIndex + 1 + LESSON_PLAYBACK_RATES.length) % LESSON_PLAYBACK_RATES.length];
+}
+
+/** Resume offline work only as far as the first unresolved interaction. */
+export function resumeLessonIndex(storyboard: LessonStoryboard, requested: number, resolved: Set<number>) {
+  const index = clampSceneIndex(requested, storyboard.scenes.length);
+  const pending = storyboard.scenes.findIndex((scene, i) => i < index && !!scene.interaction && !resolved.has(i));
+  return pending < 0 ? index : pending;
 }

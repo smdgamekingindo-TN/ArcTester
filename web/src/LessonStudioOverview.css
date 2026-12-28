@@ -10,3 +10,21 @@
 .lesson-advanced-json[open]>summary{border-bottom:1px solid var(--border,#e4e8ef);color:var(--text,#172033)}
 .lesson-advanced-json>p{padding:0 14px;margin:12px 0}
 .lesson-advanced-json>.lesson-editors{padding:0 14px 14px}
+
+.studio-help summary { cursor:pointer; padding:12px 0; font-weight:650 }
+.studio-search,.studio-summary { display:grid; grid-template-columns:minmax(0,1fr) minmax(130px, .55fr); gap:12px; align-items:center; margin-bottom:16px }
+.studio-summary { padding:16px; border-radius:14px; background:color-mix(in srgb,#3985fc 10%,transparent); border:1px solid color-mix(in srgb,#3985fc 28%,transparent); overflow-wrap:anywhere }
+.studio-summary strong[aria-live] { border-inline-start:3px solid #e49618; padding-inline-start:10px }
+.studio-summary select { grid-column:-2/-1 }
+.studio-results { max-height: min(55vh, 540px); overflow:auto; padding:3px; scrollbar-gutter:stable }
+.admin-lesson-studio :is(.lesson-scene-card,.lesson-editor-panel) { scroll-margin-top:90px }
+.admin-lesson-studio .lesson-scene-card:focus { outline:3px solid #5393fa; outline-offset:2px }
+.admin-lesson-studio :is(.studio-search,.studio-summary) > * { min-width:0; max-width:100% }
+@media(max-width:760px) {
+  .admin-lesson-studio :is(.studio-search,.studio-summary,.lesson-studio-layout,.lesson-scene-grid,.lesson-editors),
+  .admin-toolbar.bank-filters { display:grid; grid-template-columns:minmax(0,1fr); gap:10px }
+  .admin-lesson-studio :is(.admin-panel,.lesson-scene-card,.admin-panel-head,.row,.study-material-admin-main) { min-width:0; max-width:100%; overflow-wrap:anywhere; flex-wrap:wrap }
+  .admin-lesson-studio :is(input:not([type=checkbox]),select,textarea),.bank-filters :is(input,select) { min-width:0; max-width:100%; width:100%; font-size:16px }
+  .admin-lesson-studio :is(button,select),.bank-filters :is(input,select) { min-height:44px; white-space:normal }
+  .admin-lesson-studio .lesson-scene-actions button { flex:1 1 120px }
+}

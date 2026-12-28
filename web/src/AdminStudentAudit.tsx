@@ -4,7 +4,7 @@ type StudentSummary = { id: number; fullName: string | null; email: string; regi
 type AuditEvent = { id: string; createdAt: string; action: string; outcome: "SUCCESS" | "FAILURE"; actorId: number | null; actorRole: string; resourceType: string; resourceId: string; requestId: string; route: string; collegeCode: string; branchCode: string; contextJson: string };
 type AuditPage = { events: AuditEvent[]; page: number; limit: number; total: number; totalPages: number };
 type Props = { student: StudentSummary; onClose: () => void; onError: (message: string) => void };
-const API = (import.meta.env.VITE_API_URL || "https://arctester.onrender.com").replace(/\/+$/, "");
+import { API } from "./sessionApi";
 const actions = ["LOGIN", "LOGIN_FAILURE", "PASSKEY_LOGIN", "PASSKEY_LOGIN_FAILURE", "AUTHENTICATION_SECURITY_CHANGE", "SESSION_REVOKED", "SESSION_ACTIVITY", "STUDENT_APPROVAL", "STUDENT_APPROVAL_BULK", "STUDENT_PROFILE_CHANGE", "STUDENT_ACCOUNT_ANONYMIZED", "LESSON_ACCESS", "LESSON_COMPLETION", "QUESTION_ACTIVITY", "EXAM_START", "EXAM_SUBMIT", "CONTENT_EDIT", "ADMIN_OPERATION", "AUDIT_TIMELINE_VIEW", "AUDIT_EXPORT", "AUDIT_INTEGRITY_CHECK"];
 async function request<T>(path: string): Promise<T> {
   const response = await fetch(API + path, { credentials: "include" });

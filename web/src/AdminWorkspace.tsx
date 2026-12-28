@@ -26,7 +26,7 @@ import AdminSystemMonitor from "./AdminSystemMonitor";
 import Toast from "./components/Toast";
 import { AP_ECET_CSE_2026_QUOTAS, canonicalPaperSubject, selectPaperQuestions } from "./apEcet2026";
 
-const API = (import.meta.env.VITE_API_URL || "https://arctester.onrender.com").replace(/\/+$/, "");
+import { API } from "./sessionApi";
 type Question = AdminPaperQuestion;
 type NotificationHealth = {
  total:number; active:number; unread:number; read:number; expired:number; generatedAt:string;
@@ -47,6 +47,8 @@ export default function AdminWorkspace(p:Props){
  const [tab,setTab]=useState(()=>new URLSearchParams(window.location.search).get("adminTab")==="system-monitor"?"system-monitor":"overview"),[mobileMenuOpen,setMobileMenuOpen]=useState(false),[catalog,setCatalog]=useState<AdminCatalogSubject[]>([]),[questions,setQuestions]=useState<AdminBankQuestion[]>([]),[total,setTotal]=useState(0),[page,setPage]=useState(1),[query,setQuery]=useState(""),[subject,setSubject]=useState(""),[topic,setTopic]=useState(""),[difficulty,setDifficulty]=useState(""),[reviewStatus,setReviewStatus]=useState("DRAFT"),[reviewProgress,setReviewProgress]=useState<import("./AdminQuestionBank").QuestionReviewProgress|null>(null),[selected,setSelected]=useState<number[]>([]),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
  const [uploadText,setUploadText]=useState(""),[uploadFormat,setUploadFormat]=useState<"csv"|"json">("csv"),[report,setReport]=useState<AdminImportReport|null>(null),[previewReady,setPreviewReady]=useState(false);
  const [importAudienceScope,setImportAudienceScope]=useState<"ALL"|"COLLEGE"|"BRANCH">("ALL"),[importCollegeCode,setImportCollegeCode]=useState(""),[importCollegeName,setImportCollegeName]=useState(""),[importBranchCode,setImportBranchCode]=useState(""),[importBranchName,setImportBranchName]=useState("");
+ const [questionLoading,setQuestionLoading]=useState(true);
+ const [questionFailure,setQuestionFailure]=useState("");
  const questionRequestSequence=useRef(0);
  const [form,setForm]=useState<AdminQuestionForm>({subject:"Mathematics",topic:"General",text:"",a:"",b:"",c:"",d:"",correctIndex:"0",difficulty:"medium",explanation:"",source:"",questionType:"mcq",promptData:"{}",answerData:"{}",audienceScope:"ALL",targetCollegeCode:"",targetCollegeName:"",targetBranchCode:"",targetBranchName:"",targetStudentIds:""});
  const [exam,setExam]=useState<AdminPaperDraft>({title:"",description:"",instructions:"Read each question carefully. Select one correct option.",duration:"180",shuffleQuestions:true,shuffleOptions:false,marks:"1",negative:"0.25",selectionMode:"manual",perSubject:""});
@@ -87,6 +89,8 @@ export default function AdminWorkspace(p:Props){
   }
  async function loadQuestions(nextPage=page){
   const requestId=++questionRequestSequence.current;
+  setQuestionLoading(true);
+  setQuestionFailure("");
   const params=new URLSearchParams({page:String(nextPage),limit:"25"});
   if(query)params.set("q",query);
   if(subject)params.set("subject",subject);
@@ -96,11 +100,18 @@ export default function AdminWorkspace(p:Props){
   try {
    const r=await api<{questions:AdminPaperQuestion[];total:number}>("/admin/questions?"+params);
    if(requestId!==questionRequestSequence.current)return;
-   setQuestions(Array.isArray(r.questions) ? r.questions : []);
+   const rows = Array.isArray(r.questions) ? r.questions : [];
+   setSelected(previous => previous.filter(id => rows.some(row => row.id === id)));
+   setQuestions(rows);
    setTotal(Number.isFinite(r.total) ? r.total : 0);
    setPage(nextPage);
   } catch(error) {
-   if(requestId===questionRequestSequence.current)throw error;
+   if(requestId===questionRequestSequence.current){
+    setQuestionFailure(error instanceof Error ? error.message : "Could not load questions.");
+    throw error;
+   }
+  } finally {
+   if(requestId===questionRequestSequence.current)setQuestionLoading(false);
   }
  }
  async function loadExams(){const r=await api<{exams:AdminManagedExam[]}>("/admin/exams");setExams(Array.isArray(r.exams) ? r.exams : []);}
@@ -156,7 +167,11 @@ export default function AdminWorkspace(p:Props){
  useEffect(()=>{if(tab==="attendance")void loadAttendance(1).catch(e=>setError(e.message));},[tab]);
  useEffect(()=>{if(tab!=="live-monitor")return;let active=true;const refresh=()=>{if(active)void loadLiveSessions().catch(e=>setError(e.message));};refresh();const timer=window.setInterval(refresh,15000);return()=>{active=false;window.clearInterval(timer);};},[tab]);
  async function releaseReviewItem(id:string){await run(async()=>{await api(`/admin/submissions/${encodeURIComponent(id)}/release`,{method:"POST",body:JSON.stringify({})});await loadReviewQueue();setNotice("Submission approved and released.");});}
- useEffect(()=>{const t=setTimeout(()=>{void loadQuestions(1).catch(e=>setError(e.message));},220);return()=>clearTimeout(t);},[query,subject,topic,difficulty,reviewStatus]);
+ useEffect(()=>{
+   questionRequestSequence.current++;
+   setSelected([]);
+   setQuestionLoading(true);
+   const t=setTimeout(()=>{void loadQuestions(1).catch(e=>setError(e.message));},220);return()=>clearTimeout(t);},[query,subject,topic,difficulty,reviewStatus]);
  async function run(action:()=>Promise<void>):Promise<boolean>{setBusy(true);setError("");setNotice("");try{await action();return true;}catch(e){setError((e as Error).message);return false;}finally{setBusy(false);}}
  async function saveQuestion(e:FormEvent){e.preventDefault();await run(async()=>{
   const studentIdParts=form.targetStudentIds.split(/[,\s]+/).filter(Boolean);
@@ -283,6 +298,9 @@ export default function AdminWorkspace(p:Props){
     onNavigate={(nextTab) => setTab(nextTab)}
    />}
    {tab==="questions"&&<AdminQuestionBank
+    loading={questionLoading}
+    failure={questionFailure}
+    onRetry={()=>{setError("");void loadQuestions(1).catch(()=>{});}}
     questions={questions}
     total={total}
     page={page}
@@ -299,7 +317,7 @@ export default function AdminWorkspace(p:Props){
     catalog={catalog}
     filteredTopics={filteredTopics}
     selected={selected}
-    busy={busy}
+    busy={busy || questionLoading || !!questionFailure}
     onQueryChange={setQuery}
     onSubjectChange={(value) => { setSubject(value); setTopic(""); }}
     onTopicChange={setTopic}

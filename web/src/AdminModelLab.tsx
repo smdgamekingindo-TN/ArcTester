@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-const API=(import.meta.env.VITE_API_URL||"https://arctester.onrender.com").replace(/\/+$/,"");
+import { API } from "./sessionApi";
 type Dataset={id:string;name:string;task:string;targetColumn:string;rowCount:number;sourceDescription:string;sourceAttested:boolean;datasetKind:string;fingerprint:string;createdAt:string};
 type Job={id:string;datasetId:string;modelId:string;status:string;progress:number;errorMessage:string;workerId:string;leaseExpiresAt:string|null;seed:number;epochs:number;batchSize:number;createdAt:string;startedAt:string|null;completedAt:string|null};
 type Model={id:string;modelId:string;version:number;algorithm:string;task:string;dataset:string;trainingDatasetId:string|null;isActive:boolean;createdAt:string;activatedAt:string|null};

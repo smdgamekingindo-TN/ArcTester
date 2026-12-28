@@ -6,7 +6,7 @@ type DriveStorageSnapshot = {
   quotaBytes:number|null; usedBytes:number|null; availableBytes:number|null;
   folderUsedBytes:number; packageFileCount:number; lastCheckedAt:string|null; lastError:string|null;
 };
-const API=(import.meta.env.VITE_API_URL||"https://arctester.onrender.com").replace(/\/+$/,"");
+import { API } from "./sessionApi";
 const fmt=(value:number|null|undefined)=>{
   if(value==null||!Number.isFinite(value)||value<0)return "—";
   const units=["B","KB","MB","GB","TB"];let n=value,i=0;

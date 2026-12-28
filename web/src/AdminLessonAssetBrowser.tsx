@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 
-const API = (import.meta.env.VITE_API_URL || "https://arctester.onrender.com").replace(/\/+$/, "");
+import { API } from "./sessionApi";
 
 type AssetRecord = {
   id: string;

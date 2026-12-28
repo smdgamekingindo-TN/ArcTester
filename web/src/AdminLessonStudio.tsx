@@ -10,7 +10,7 @@ import "./LessonStudioOverview.css";
 import { addLessonScene, duplicateLessonScene, moveLessonScene, removeLessonScene } from "./lessonSceneEditor";
 import { validateLessonForPublishing } from "./lessonAuthoringValidation";
 
-const API = (import.meta.env.VITE_API_URL || "https://arctester.onrender.com").replace(/\/+$/, "");
+import { API } from "./sessionApi";
 const MAX_IMPORT_FILE_BYTES = 256 * 1024;
 
 type DraftSummary = {
@@ -46,6 +46,11 @@ export default function AdminLessonStudio() {
   const importFileRef = useRef<HTMLInputElement>(null);
   const immutableBackupRef = useRef<HTMLInputElement>(null);
   const [drafts, setDrafts] = useState<DraftSummary[]>([]);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [libraryLoading, setLibraryLoading] = useState(true);
+  const visibleDrafts = drafts.filter(d => (!statusFilter || d.status === statusFilter) &&
+    [d.title, d.subject, d.topic].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
   const [versions, setVersions] = useState<LessonVersionSummary[]>([]);
   const [showAssetBrowser, setShowAssetBrowser] = useState(false);
   const [selectedId, setSelectedId] = useState("");
@@ -59,6 +64,20 @@ export default function AdminLessonStudio() {
   const [targetBranchName, setTargetBranchName] = useState("");
   const [scriptText, setScriptText] = useState("");
   const [storyboardText, setStoryboardText] = useState("");
+  const [saved, setSaved] = useState("");
+  const snapshot = JSON.stringify([title, scriptText, storyboardText, audienceScope, targetCollegeCode,
+    targetCollegeName, targetBranchCode, targetBranchName, targetStudentIds]);
+  const dirty = !!selectedId && selectedStatus === "DRAFT" && saved !== snapshot;
+  const editor = useRef<HTMLElement>(null);
+  function discardAllowed() {
+    return !dirty || window.confirm("Discard unsaved changes to this lesson?");
+  }
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
   const [canUndoStoryboard, setCanUndoStoryboard] = useState(false);
   const [canRedoStoryboard, setCanRedoStoryboard] = useState(false);
   const storyboardUndoRef = useRef<string[]>([]);
@@ -119,18 +138,29 @@ export default function AdminLessonStudio() {
     try {
       const result = await request<{draft:DraftRecord}>(`/admin/lesson-drafts/${encodeURIComponent(id)}`);
       const draft = result.draft;
+      const script = JSON.stringify(JSON.parse(draft.scriptJson), null, 2);
+      const storyboard = JSON.stringify(JSON.parse(draft.storyboardJson), null, 2);
+      let students = "";
+      try {
+        const ids = JSON.parse(draft.targetStudentIdsJson ?? "[]");
+        if (Array.isArray(ids)) students = ids.join(", ");
+      } catch { /* Older drafts may have no audience. */ }
+      setSaved(JSON.stringify([draft.title, script, storyboard, draft.audienceScope ?? "ALL",
+        draft.targetCollegeCode ?? "", draft.targetCollegeName ?? "", draft.targetBranchCode ?? "",
+        draft.targetBranchName ?? "", students]));
       // Timeline composer values are transient and indexed by scene position.
       // Never carry them into another draft.
       setTimelineDrafts({});
       setSelectedId(draft.id); setSelectedStatus(draft.status); setTitle(draft.title);
       setVersions([]);
-      await refreshVersions(draft.id).catch(e => setError((e as Error).message));
       setAudienceScope(draft.audienceScope ?? "ALL");
       setTargetCollegeCode(draft.targetCollegeCode ?? ""); setTargetCollegeName(draft.targetCollegeName ?? "");
       setTargetBranchCode(draft.targetBranchCode ?? ""); setTargetBranchName(draft.targetBranchName ?? "");
-      try { const ids = JSON.parse(draft.targetStudentIdsJson ?? "[]"); setTargetStudentIds(Array.isArray(ids) ? ids.join(", ") : ""); } catch { setTargetStudentIds(""); }
-      setScriptText(JSON.stringify(JSON.parse(draft.scriptJson), null, 2));
-      resetStoryboardHistory(JSON.stringify(JSON.parse(draft.storyboardJson), null, 2));
+      setTargetStudentIds(students);
+      setScriptText(script);
+      resetStoryboardHistory(storyboard);
+      requestAnimationFrame(() => editor.current?.focus());
+      await refreshVersions(draft.id).catch(e => setError((e as Error).message));
       setNotice(`Opened draft · ${draft.provider} / ${draft.model}`);
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
@@ -138,7 +168,7 @@ export default function AdminLessonStudio() {
 
   useEffect(() => {
     let active = true;
-    void request<{drafts:DraftSummary[]}>("/admin/lesson-drafts").then(result => { if (active) setDrafts(result.drafts || []); }).catch(e => { if (active) setError((e as Error).message); });
+    void request<{drafts:DraftSummary[]}>("/admin/lesson-drafts").then(result => { if (active) setDrafts(result.drafts || []); }).catch(e => { if (active) setError((e as Error).message); }).finally(() => { if (active) setLibraryLoading(false); });
     return () => { active = false; };
   }, []);
 
@@ -462,6 +492,7 @@ export default function AdminLessonStudio() {
         method: "PATCH",
         body: JSON.stringify({ title: title.trim(), script, storyboard, audienceScope, targetCollegeCode, targetCollegeName, targetBranchCode, targetBranchName, targetStudentIds: selectedStudentIds }),
       });
+      setSaved(snapshot);
       const base64 = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => {
@@ -525,6 +556,7 @@ export default function AdminLessonStudio() {
       await request(`/admin/lesson-drafts/${encodeURIComponent(selectedId)}`, {
         method: "PATCH", body: JSON.stringify({ title: title.trim(), script, storyboard, audienceScope, targetCollegeCode, targetCollegeName, targetBranchCode, targetBranchName, targetStudentIds: selectedStudentIds }),
       });
+      setSaved(snapshot);
       await refreshDrafts();
       setNotice("Draft saved and validated by the server. It is still unpublished.");
     } catch (e) { setError((e as Error).message); }
@@ -533,6 +565,7 @@ export default function AdminLessonStudio() {
 
   async function publishDraft() {
     if (!selectedId || selectedStatus !== "DRAFT") return;
+    if (dirty) { setError("Save your edits before publishing."); return; }
     if (parsedStoryboard.error || authoringErrors.length) {
       setError("Fix the lesson validation errors before publishing.");
       return;
@@ -625,31 +658,50 @@ export default function AdminLessonStudio() {
     {error && <div className="admin-alert error" role="alert">{error}</div>}
     {notice && <div className="admin-alert success" role="status">{notice}</div>}
     {showAssetBrowser && <div id="lesson-asset-browser-panel"><AdminLessonAssetBrowser /></div>}
+    <details className="studio-help"><summary>How to build and publish a lesson</summary>
     <section className="lesson-studio-feature-grid" aria-label="Lesson Studio capabilities">
       <article className="lesson-studio-feature"><span>01 · AUTHOR</span><h3>Visual scene builder</h3><p>Add, duplicate, reorder, and edit scenes with a live preview. Keep the final checkpoint in place.</p></article>
       <article className="lesson-studio-feature"><span>02 · ANIMATE</span><h3>Timeline & motion</h3><p>Preview keyframes, item motion, shape morphs, diagram connections, step reveals, and camera pan/zoom.</p></article>
       <article className="lesson-studio-feature"><span>03 · NARRATE</span><h3>Audio & captions</h3><p>Upload per-scene narration, inspect the waveform, and place timed captions against the scene clock.</p></article>
       <article className="lesson-studio-feature"><span>04 · PUBLISH</span><h3>Checkpoints & assets</h3><p>Configure learning interactions, review reusable published assets, and publish immutable lesson versions.</p></article>
     </section>
+    </details>
     <div className="admin-two-col lesson-studio-layout">
       <section className="admin-panel">
         <div className="admin-panel-head"><div><p className="eyebrow">STEP 1 · IMPORT</p><h2>Prepared lesson package</h2></div></div>
         <p className="muted">Start with a ready-to-edit lesson or import a prepared package. Then build scenes, preview motion, add checkpoints and narration, and publish a verified version. Lessons are rendered dynamically—not prerecorded videos.</p>
-        <label>Import finished lesson package (.json)<input ref={importFileRef} aria-label="Import finished lesson package" type="file" accept=".json,application/json" disabled={busy} onChange={e => { const file = e.target.files?.[0]; if (file) void importLessonPackage(file); }}/></label>
+        <label>Import finished lesson package (.json)<input ref={importFileRef} aria-label="Import finished lesson package" type="file" accept=".json,application/json" disabled={busy} onChange={e => { const file = e.target.files?.[0]; if (file && discardAllowed()) void importLessonPackage(file); else e.target.value = ""; }}/></label>
         <p className="muted">The package is saved as an unpublished draft. Review the script and storyboard, then publish it explicitly. Max 256 KB.</p>
-        <div className="row wrap"><button type="button" className="primary" disabled={busy} onClick={() => void createStarterDraft()}>Create starter lesson</button><small className="muted">No JSON file needed · opens the visual editor</small></div><p className="muted">Advanced import format: docs/STATIC_LESSON_IMPORT_FORMAT.md</p>
+        <div className="row wrap"><button type="button" className="primary" disabled={busy} onClick={() => { if (discardAllowed()) void createStarterDraft(); }}>Create starter lesson</button><small className="muted">No JSON file needed · opens the visual editor</small></div><p className="muted">Advanced import format: docs/STATIC_LESSON_IMPORT_FORMAT.md</p>
       </section>
       <section className="admin-panel">
         <div className="admin-panel-head"><div><p className="eyebrow">DRAFT LIBRARY</p><h2>Saved drafts ({drafts.length})</h2></div></div>
-        {!drafts.length ? <p className="muted">No drafts yet. Import a prepared lesson package to create the first draft.</p> :
-          <div className="stack">{drafts.map(draft => <article className="study-material-admin-card" key={draft.id}>
+        <div className="studio-search">
+          <input type="search" aria-label="Search saved lessons" placeholder="Title, subject or topic" value={search} onChange={e => setSearch(e.target.value)} />
+          <select aria-label="Lesson status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+            <option value="">All statuses</option><option value="DRAFT">Drafts</option><option value="PUBLISHED">Published</option>
+          </select>
+        </div>
+        {libraryLoading ? <p role="status">Loading lessons…</p> : !drafts.length && error ? <p>Could not load lessons. Use Refresh drafts to retry.</p> :
+          !drafts.length ? <p className="muted">No drafts yet. Import a prepared lesson package to create the first draft.</p> :
+          !visibleDrafts.length ? <p>No matching lessons. <button className="ghost" onClick={() => {setSearch(""); setStatusFilter("");}}>Clear search</button></p> :
+          <div className="stack studio-results">{visibleDrafts.map(draft => <article className="study-material-admin-card" key={draft.id}>
             <div className="study-material-admin-main"><div><strong>{draft.title}</strong><p className="muted">{draft.subject} · {draft.topic}</p><small>{new Date(draft.updatedAt).toLocaleString()}</small></div><span className="status status-pending">{draft.status}</span></div>
-            <button className="button button-secondary" disabled={busy} onClick={() => void openDraft(draft.id)}>Open draft</button>
+            <button className="button button-secondary" disabled={busy} onClick={() => { if (discardAllowed()) void openDraft(draft.id); }}>Open draft</button>
           </article>)}</div>}
       </section>
     </div>
-    {selectedId && <section className="admin-panel lesson-editor-panel">
-      <div className="admin-panel-head"><div><p className="eyebrow">STEP 2 · REVIEW & PUBLISH</p><h2>Review lesson draft</h2><p>Edits are schema-validated by the API. Scene JSON is data only—not code.</p><span className="status status-pending">{selectedStatus}</span></div><div className="row wrap"><button className="button button-secondary" type="button" disabled={busy} onClick={() => void exportLessonPackage()}>Export lesson package</button>{selectedStatus === "DRAFT" ? <><button className="primary" disabled={busy || !title.trim()} onClick={() => void saveDraft()}>Save draft</button><button className="button button-secondary" disabled={busy || !!parsedStoryboard.error || authoringErrors.length > 0 || !parsedStoryboard.scenes.length} onClick={() => void publishDraft()}>Publish lesson</button><button className="button button-danger" disabled={busy} onClick={() => void deleteDraft()}>Delete draft</button></> : <strong className="status status-used">Published · Student visible</strong>}</div></div>
+    {selectedId && <section ref={editor} tabIndex={-1} className="admin-panel lesson-editor-panel">
+      <div className="studio-summary">
+        <strong>{title}</strong>
+        <span>{parsedStoryboard.scenes.length} scenes · {parsedStoryboard.scenes.filter(s => s.interaction).length} checkpoints · {Math.round(parsedStoryboard.scenes.reduce((sum, s) => sum + (Number(s.durationMs) || 0), 0) / 1000)}s</span>
+        {dirty && <strong aria-live="polite">Unsaved changes · Save before publishing</strong>}
+        <select aria-label="Jump to scene" value="" onChange={e => document.getElementById(e.target.value)?.focus()}>
+          <option value="">Jump to scene…</option>
+          {parsedStoryboard.scenes.map((scene, i) => <option key={i} value={"studio-scene-" + i}>{i + 1}. {scene.title}</option>)}
+        </select>
+      </div>
+      <div className="admin-panel-head"><div><p className="eyebrow">STEP 2 · REVIEW & PUBLISH</p><h2>Review lesson draft</h2><p>Edits are schema-validated by the API. Scene JSON is data only—not code.</p><span className="status status-pending">{selectedStatus}</span></div><div className="row wrap"><button className="button button-secondary" type="button" disabled={busy} onClick={() => void exportLessonPackage()}>Export lesson package</button>{selectedStatus === "DRAFT" ? <><button className="primary" disabled={busy || !title.trim()} onClick={() => void saveDraft()}>Save draft</button><button className="button button-secondary" disabled={busy || dirty || !!parsedStoryboard.error || authoringErrors.length > 0 || !parsedStoryboard.scenes.length} onClick={() => void publishDraft()}>Publish lesson</button><button className="button button-danger" disabled={busy} onClick={() => void deleteDraft()}>Delete draft</button></> : <strong className="status status-used">Published · Student visible</strong>}</div></div>
       {versions.length > 0 && <section className="admin-panel" aria-label="Published lesson version history">
         <div className="admin-panel-head"><div><p className="eyebrow">VERSION CONTROL</p><h3>Published version history</h3><p className="muted">Restore a verified version or import a portable backup as a new immutable version.</p></div><div className="row wrap"><input ref={immutableBackupRef} aria-label="Import immutable lesson backup" type="file" accept=".arctester-package.json,.json,application/json" hidden disabled={busy} onChange={event => { const file = event.target.files?.[0]; if (file) void importImmutableBackup(file); }}/><button className="button button-secondary" type="button" disabled={busy} onClick={() => immutableBackupRef.current?.click()}>Import complete version</button><button className="ghost" type="button" disabled={busy} onClick={() => void refreshVersions(selectedId).catch(e => setError((e as Error).message))}>Refresh versions</button></div></div>
         <div className="stack">{versions.map(version => <article className="study-material-admin-card" key={version.id}>
@@ -698,7 +750,7 @@ export default function AdminLessonStudio() {
             <button type="button" className="button button-secondary" disabled={busy || selectedStatus !== "DRAFT" || parsedStoryboard.scenes.length >= 24} onClick={addScene}>Add scene</button>
             <small className="muted">3–24 scenes · final checkpoint is protected</small>
           </div>
-          <div className="lesson-scene-grid">{parsedStoryboard.scenes.map((scene, index) => <article className="lesson-scene-card" key={index}>
+          <div className="lesson-scene-grid">{parsedStoryboard.scenes.map((scene, index) => <article id={"studio-scene-" + index} tabIndex={-1} className="lesson-scene-card" key={index}>
             <div className="lesson-scene-top"><span className="status status-pending">Scene {index + 1}</span><small>{Math.max(0, Math.round((Number(scene.durationMs) || 0) / 1000))}s · {scene.sceneType}</small></div>
             <div className="row wrap lesson-scene-actions">
               <button type="button" className="button button-secondary" aria-label={`Duplicate Scene ${index + 1}`} disabled={busy || selectedStatus !== "DRAFT" || parsedStoryboard.scenes.length >= 24} onClick={() => duplicateScene(index)}>Duplicate</button>

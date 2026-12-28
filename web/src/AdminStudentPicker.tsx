@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 type StudentOption = { id: number; email: string; fullName: string | null; collegeName: string | null; branchName: string | null; accessStatus: string };
 type Props = { value: string; onChange: (value: string) => void; disabled?: boolean };
 
-const API = (import.meta.env.VITE_API_URL || "https://arctester.onrender.com").replace(/\/+$/, "");
+import { API } from "./sessionApi";
 
 export default function AdminStudentPicker({ value, onChange, disabled = false }: Props) {
   const [query, setQuery] = useState("");

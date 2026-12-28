@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./AdminDriveFiles.css";
 
-const API=(import.meta.env.VITE_API_URL||"https://arctester.onrender.com").replace(/\/+$/,"");
+import { API } from "./sessionApi";
 type DriveItem={id:string;name:string;mimeType:string;size:number;modifiedTime?:string;parents?:string[];webViewLink?:string};
 type Listing={rootId:string;parentId:string;files:DriveItem[]};
 async function driveRequest<T>(path:string,init:RequestInit={}):Promise<T>{

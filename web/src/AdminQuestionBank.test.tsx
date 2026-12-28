@@ -85,3 +85,11 @@ describe("AdminQuestionBank", () => {
   });
 
 });
+
+it("offers a retry instead of treating a failed request as an empty bank", () => {
+  const retry = vi.fn();
+    render(<AdminQuestionBank failure="Session unavailable" onRetry={retry} questions={[]} total={0} page={1} query="" subject="" topic="" difficulty="" catalog={catalog} filteredTopics={catalog[0].topics} selected={[]} busy={false} onQueryChange={vi.fn()} onSubjectChange={vi.fn()} onTopicChange={vi.fn()} onDifficultyChange={vi.fn()} onToggleSelected={vi.fn()} onDeleteSelected={vi.fn()} onBulkDifficultyChange={vi.fn()} onEditQuestion={vi.fn()} onUpload={vi.fn()} onPageChange={vi.fn()} />);
+  expect(screen.queryByText("No questions match these filters")).toBeNull();
+  fireEvent.click(screen.getByRole("button", {name:"Retry loading questions"}));
+  expect(retry).toHaveBeenCalledOnce();
+});

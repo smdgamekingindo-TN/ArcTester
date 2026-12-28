@@ -12,7 +12,7 @@ type ServerMetric = {
 };
 type Snapshot = { ok: true; databaseStatus: "ready" | "unavailable"; serverTime: string; servers: ServerMetric[] };
 
-const API = (import.meta.env.VITE_API_URL || "https://arctester.onrender.com").replace(/\/+$/, "");
+import { API } from "./sessionApi";
 const number = (value: number) => Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "—";
 const bytes = (value: number) => {
   if (!Number.isFinite(value) || value < 0) return "—";

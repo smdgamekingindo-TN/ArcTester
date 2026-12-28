@@ -123,6 +123,9 @@ describe("AdminLessonStudio", () => {
     expect(await screen.findByRole("heading", { name: "Lesson Studio" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Generate lesson draft" })).not.toBeInTheDocument();
     expect(await screen.findByText("Stack basics")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Search saved lessons"), {target:{value:"unrelated"}});
+    expect(screen.queryByText("Stack basics")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name:"Clear search" }));
     fireEvent.click(screen.getByRole("button", { name: "Open draft" }));
     expect(await screen.findByRole("heading", { name: "Review lesson draft" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "3 scenes" })).toBeInTheDocument();
@@ -140,6 +143,8 @@ describe("AdminLessonStudio", () => {
     fireEvent.change(screen.getByLabelText("Lesson audience scope"), { target: { value: "BRANCH" } });
     fireEvent.change(screen.getByLabelText("Diploma branch"), { target: { value: "Diploma in Computer Engineering" } });
     fireEvent.change(screen.getByLabelText("Scene 2 title"), { target: { value: "Push operation visual" } });
+    expect(screen.getByRole("button", { name: "Publish lesson" })).toBeDisabled();
+    expect(screen.getByText(/Unsaved changes/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining("/admin/lesson-drafts/draft-1"),

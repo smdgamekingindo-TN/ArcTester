@@ -14,6 +14,7 @@ function questionAudienceLabel(question: AdminBankQuestion): string {
 }
 
 type AdminQuestionBankProps = {
+  loading?: boolean; failure?: string; onRetry?: () => void;
   questions: AdminBankQuestion[];
   total: number;
   page: number;
@@ -43,7 +44,7 @@ type AdminQuestionBankProps = {
   onPageChange: (page: number) => void;
 };
 
-export default function AdminQuestionBank({ questions, total, page, query, subject, topic, difficulty, reviewStatus = "", reviewProgress = null, onReviewStatusChange = () => {}, onReviewQuestion = () => {}, onBulkReview = () => {}, onBulkApproveScope = () => {}, catalog, filteredTopics, selected, busy, onQueryChange, onSubjectChange, onTopicChange, onDifficultyChange, onToggleSelected, onDeleteSelected, onBulkDifficultyChange, onEditQuestion, onUpload, onPageChange }: AdminQuestionBankProps) {
+export default function AdminQuestionBank({ loading, failure, onRetry, questions, total, page, query, subject, topic, difficulty, reviewStatus = "", reviewProgress = null, onReviewStatusChange = () => {}, onReviewQuestion = () => {}, onBulkReview = () => {}, onBulkApproveScope = () => {}, catalog, filteredTopics, selected, busy, onQueryChange, onSubjectChange, onTopicChange, onDifficultyChange, onToggleSelected, onDeleteSelected, onBulkDifficultyChange, onEditQuestion, onUpload, onPageChange }: AdminQuestionBankProps) {
   const [bulkDifficulty, setBulkDifficulty] = useState<"easy" | "medium" | "hard">("medium");
   const [sourceDrafts, setSourceDrafts] = useState<Record<number, string>>({});
   const pageCount = Math.max(1, Math.ceil(total / 25));
@@ -62,13 +63,18 @@ export default function AdminQuestionBank({ questions, total, page, query, subje
   return (
     <>
       <div className="admin-page-title"><div><p className="eyebrow">CONTENT MANAGEMENT</p><h1>Question bank</h1><p>Search, filter, inspect and curate every MCQ. Correct answers stay hidden from students.</p></div><button className="primary" onClick={onUpload}>＋ Upload questions</button></div>
-      <div className="admin-toolbar">
-        <input placeholder="Search question text or explanation…" value={query} onChange={(event) => onQueryChange(event.target.value)} />
-        <select value={subject} onChange={(event) => onSubjectChange(event.target.value)}><option value="">All subjects</option>{catalog.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}</select>
-        <select value={topic} onChange={(event) => onTopicChange(event.target.value)}><option value="">All topics</option>{filteredTopics.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}</select>
+      <div className="admin-toolbar bank-filters">
+        <input aria-label="Search questions" placeholder="Search question text or explanation…" value={query} onChange={(event) => onQueryChange(event.target.value)} />
+        <select aria-label="Filter by subject" value={subject} onChange={(event) => onSubjectChange(event.target.value)}><option value="">All subjects</option>{catalog.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}</select>
+        <select aria-label="Filter by topic" value={topic} onChange={(event) => onTopicChange(event.target.value)}><option value="">All topics</option>{filteredTopics.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}</select>
         <select value={difficulty} onChange={(event) => onDifficultyChange(event.target.value)} aria-label="Filter by difficulty"><option value="">All difficulty</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select>
         <select value={reviewStatus} onChange={(event) => onReviewStatusChange(event.target.value)} aria-label="Filter by review status"><option value="">All review statuses</option><option value="DRAFT">Needs review</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option><option value="DELETED">Trash</option></select>
       </div>
+      {(query || subject || topic || difficulty || reviewStatus) && <div className="row wrap">
+        <button className="ghost" onClick={() => {
+          onQueryChange(""); onSubjectChange(""); onTopicChange(""); onDifficultyChange(""); onReviewStatusChange("");
+        }}>Clear filters</button>
+      </div>}
       <details className="admin-panel question-review-progress" aria-label="Question review progress">
         <summary className="question-review-summary">Review progress · {reviewProgress?.totals?.drafted ?? "—"} draft · {reviewProgress?.totals?.approved ?? "—"} approved · {reviewProgress?.totals?.deleted ?? "—"} in Trash · {reviewProgress?.totals?.remaining ?? "—"} needed</summary>
         {reviewProgress?.totals && Array.isArray(reviewProgress.subjects) ? <>
@@ -79,7 +85,7 @@ export default function AdminQuestionBank({ questions, total, page, query, subje
       </details>
       <section className="admin-panel bulk-approve-scope"><div><b>Bulk approve by subject or topic</b><p className="muted">Uses the current subject, topic and difficulty filters. Only drafts with a valid source are approved.</p></div><button className="primary" disabled={!subject || busy} onClick={() => onBulkApproveScope({subject, ...(topic ? {topic} : {}), ...(difficulty ? {difficulty} : {})})}>Approve matching drafts</button></section>
       <div id="question-review-list" className="admin-panel table-panel">
-        <div className="table-top"><span>{total.toLocaleString()} questions found</span><div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <div className="table-top"><span aria-live="polite">{loading ? "Loading questions…" : failure ? "Questions unavailable" : total.toLocaleString() + " questions found"}</span><div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <label htmlFor="bulk-question-difficulty" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0, 0, 0, 0)" }}>Selected question difficulty</label>
           <select id="bulk-question-difficulty" aria-label="Selected question difficulty" value={bulkDifficulty} onChange={(event) => setBulkDifficulty(event.target.value as "easy" | "medium" | "hard")} disabled={!selected.length || busy}>
             <option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option>
@@ -87,7 +93,10 @@ export default function AdminQuestionBank({ questions, total, page, query, subje
           <button className="ghost" disabled={!selected.length || busy} onClick={() => onBulkDifficultyChange(bulkDifficulty)}>Update difficulty ({selected.length})</button><button className="ghost" title="Every selected question needs a real source. Select questions on this page and fill their source fields." disabled={!bulkReviewReady || busy} onClick={() => onBulkReview("APPROVED", bulkReviewSources)}>Approve selected</button><button className="ghost" disabled={!selected.length || busy} onClick={() => onBulkReview("REJECTED", bulkReviewSources.filter((item) => item.source))}>Reject selected</button>
           <button className="ghost danger-button" disabled={!selected.length || busy} onClick={confirmDeleteSelected}>{reviewStatus === "DELETED" ? "Permanently delete selected" : "Move selected to Trash"} ({selected.length})</button>
         </div></div>
-        {questions.length === 0 ? <div className="empty-state"><b>No questions match these filters</b><span>Upload a question set or add the first question.</span></div> : questions.map((question) => (
+        {loading ? <div className="empty-state" role="status">Fetching question bank…</div> :
+          failure ? <div className="empty-state" role="alert"><b>Could not load the question bank</b>
+            <span>{failure}</span><button className="primary" onClick={onRetry}>Retry loading questions</button></div> :
+          questions.length === 0 ? <div className="empty-state"><b>No questions match these filters</b><span>Upload a question set or add the first question.</span></div> : questions.map((question) => (
           <article className="bank-question" key={question.id}>
             <input type="checkbox" aria-label={`Select question ${question.id}`} checked={selected.includes(question.id)} onChange={() => onToggleSelected(question.id)} />
             <div className="bank-q-main"><div className="bank-q-meta"><b>{question.subject}</b><span>{question.topic}</span><span className={`difficulty ${question.difficulty}`}>{question.difficulty}</span><span className="audience-scope-label">{questionAudienceLabel(question)}</span><span className="question-owner-label">Creator · {question.createdBy?.email || "Imported / unknown"}</span><span className={`status ${question.reviewStatus === "APPROVED" ? "status-used" : question.reviewStatus === "REJECTED" ? "status-expired" : question.reviewStatus === "DELETED" ? "status-expired" : "status-pending"}`}>{question.reviewStatus ?? "DRAFT"}</span></div>

@@ -42,7 +42,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
-export default function AdminLessonStudio() {
+export default function AdminLessonStudio({ onDirty }: { onDirty?: (dirty: boolean) => void } = {}) {
   const importFileRef = useRef<HTMLInputElement>(null);
   const immutableBackupRef = useRef<HTMLInputElement>(null);
   const [drafts, setDrafts] = useState<DraftSummary[]>([]);
@@ -69,6 +69,10 @@ export default function AdminLessonStudio() {
     targetCollegeName, targetBranchCode, targetBranchName, targetStudentIds]);
   const dirty = !!selectedId && selectedStatus === "DRAFT" && saved !== snapshot;
   const editor = useRef<HTMLElement>(null);
+  useEffect(() => {
+    onDirty?.(dirty);
+    return () => onDirty?.(false);
+  }, [dirty, onDirty]);
   function discardAllowed() {
     return !dirty || window.confirm("Discard unsaved changes to this lesson?");
   }

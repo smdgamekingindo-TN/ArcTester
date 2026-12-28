@@ -47,6 +47,10 @@ export default function AdminWorkspace(p:Props){
  const [tab,setTab]=useState(()=>new URLSearchParams(window.location.search).get("adminTab")==="system-monitor"?"system-monitor":"overview"),[mobileMenuOpen,setMobileMenuOpen]=useState(false),[catalog,setCatalog]=useState<AdminCatalogSubject[]>([]),[questions,setQuestions]=useState<AdminBankQuestion[]>([]),[total,setTotal]=useState(0),[page,setPage]=useState(1),[query,setQuery]=useState(""),[subject,setSubject]=useState(""),[topic,setTopic]=useState(""),[difficulty,setDifficulty]=useState(""),[reviewStatus,setReviewStatus]=useState("DRAFT"),[reviewProgress,setReviewProgress]=useState<import("./AdminQuestionBank").QuestionReviewProgress|null>(null),[selected,setSelected]=useState<number[]>([]),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
  const [uploadText,setUploadText]=useState(""),[uploadFormat,setUploadFormat]=useState<"csv"|"json">("csv"),[report,setReport]=useState<AdminImportReport|null>(null),[previewReady,setPreviewReady]=useState(false);
  const [importAudienceScope,setImportAudienceScope]=useState<"ALL"|"COLLEGE"|"BRANCH">("ALL"),[importCollegeCode,setImportCollegeCode]=useState(""),[importCollegeName,setImportCollegeName]=useState(""),[importBranchCode,setImportBranchCode]=useState(""),[importBranchName,setImportBranchName]=useState("");
+ const [lessonDirty, setLessonDirty] = useState(false);
+ function canLeaveStudio() {
+   return !lessonDirty || window.confirm("Leave Lesson Studio and discard unsaved changes?");
+ }
  const [questionLoading,setQuestionLoading]=useState(true);
  const [questionFailure,setQuestionFailure]=useState("");
  const questionRequestSequence=useRef(0);
@@ -222,10 +226,10 @@ export default function AdminWorkspace(p:Props){
   <button className="admin-mobile-menu-button" type="button" aria-label="Open admin navigation" aria-expanded={mobileMenuOpen} onClick={()=>setMobileMenuOpen(value=>!value)}>☰</button>
   {mobileMenuOpen&&<button className="admin-mobile-backdrop" aria-label="Close admin navigation" onClick={()=>setMobileMenuOpen(false)} />}
   <aside className={"admin-sidebar"+(mobileMenuOpen?" is-open":"")}><div className="admin-brand"><ArcTesterMascot variant="mark" size={36} decorative /><div><b>ArcTester</b><small>EXAMINER CONSOLE</small></div></div>
-   <div className="admin-nav-label">ADMIN MENU</div><nav className="admin-sidebar-navigation" aria-label="Admin workspace navigation">{navGroups.map(group=><div className="admin-nav-group" key={group.label}><div className="admin-nav-group-label">{group.label}</div>{group.items.map(([id,label,icon])=><button key={id} type="button" aria-label={label} aria-current={tab===id?"page":undefined} title={label} className={tab===id?"admin-nav active":"admin-nav"} onClick={()=>{setTab(id);setMobileMenuOpen(false);}}><span aria-hidden="true">{icon}</span><span className="admin-nav-text">{label}</span>{id==="questions"&&<small aria-hidden="true">{stats.questions}</small>}</button>)}</div>)}</nav>
+   <div className="admin-nav-label">ADMIN MENU</div><nav className="admin-sidebar-navigation" aria-label="Admin workspace navigation">{navGroups.map(group=><div className="admin-nav-group" key={group.label}><div className="admin-nav-group-label">{group.label}</div>{group.items.map(([id,label,icon])=><button key={id} type="button" aria-label={label} aria-current={tab===id?"page":undefined} title={label} className={tab===id?"admin-nav active":"admin-nav"} onClick={()=>{if(id!==tab && !canLeaveStudio())return;setTab(id);setMobileMenuOpen(false);document.querySelector(".admin-main")?.scrollIntoView?.({block:"start"});}}><span aria-hidden="true">{icon}</span><span className="admin-nav-text">{label}</span>{id==="questions"&&<small aria-hidden="true">{stats.questions}</small>}</button>)}</div>)}</nav>
    <div className="sidebar-bottom"><span className="admin-avatar">{p.email.slice(0,1).toUpperCase()}</span><div><b>Administrator</b><small>{p.email}</small></div></div>
   </aside>
-  <main className="admin-main"><header className="admin-topbar"><div><span className="admin-crumb">ArcTester /</span> <b>{nav.find(n=>n[0]===tab)?.[1]}</b></div><div className="top-actions"><button className="icon-button" onClick={()=>p.setTheme(p.theme==="light"?"dark":"light")} title="Toggle theme">{p.theme==="light"?"☾":"☀"}</button><span className="user-email">{p.email}</span><button className="ghost" onClick={p.signOut}>Sign out</button></div></header>
+  <main className="admin-main"><header className="admin-topbar"><div><span className="admin-crumb">ArcTester /</span> <b>{nav.find(n=>n[0]===tab)?.[1]}</b></div><div className="top-actions"><button className="icon-button" onClick={()=>p.setTheme(p.theme==="light"?"dark":"light")} title="Toggle theme">{p.theme==="light"?"☾":"☀"}</button><span className="user-email">{p.email}</span><button className="ghost" onClick={()=>{if(canLeaveStudio())p.signOut();}}>Sign out</button></div></header>
   <div className="admin-content">
    {notice&&<div role="status" aria-live="polite" className="admin-alert success">{notice}<button onClick={()=>setNotice("")}>×</button></div>}
     {tab==="students"&&<AdminStudents onError={setError} onNotice={setNotice} />}
@@ -263,7 +267,7 @@ export default function AdminWorkspace(p:Props){
     onRelease={(id) => void releaseReviewItem(id)}
    />}
    {tab==="study-materials"&&<AdminStudyMaterials materials={studyMaterials} busy={busy} onUpload={(payload) => uploadStudyMaterial(payload)} onUpdate={(id,payload) => updateStudyMaterial(id,payload)} onFileUpload={(payload,file)=>uploadStudyMaterialFile(payload,file)} onFileReplace={(id,payload,file)=>updateStudyMaterialFile(id,payload,file)} onStatusChange={(id,status) => void changeStudyMaterialStatus(id,status)} onDelete={(id) => void deleteStudyMaterial(id)} onRefresh={() => void loadStudyMaterials()} />}
-   {tab==="lesson-studio"&&<AdminLessonStudio />}
+   {tab==="lesson-studio"&&<AdminLessonStudio onDirty={setLessonDirty} />}
    {tab==="notifications"&&<section className="admin-panel">
     <div className="admin-panel-head"><div><p className="eyebrow">COMMUNICATION OPERATIONS</p><h2>In-app notification health</h2><p>Recipient-scoped inbox records and student preference coverage. External push/email delivery is not configured by this report.</p></div><button className="ghost" disabled={notificationHealthLoading} onClick={()=>void loadNotificationHealth().catch(e=>setError(e.message))}>{notificationHealthLoading?"Refreshing…":"Refresh"}</button></div>
     {notificationHealth ? <>

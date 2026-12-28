@@ -54,8 +54,7 @@ async function setupStudent(page: Page) {
   const adminCookie = await loginApi(page, "admin@arctester.test", "ArcTester-CI-Admin-2026!");
   if (!adminCookie) throw new Error("E2E administrator login failed.");
 
-  // The question-bank endpoint is the supported admin API. The old /admin/questions
-  // route was removed during the API cleanup; this also verifies the CI seed.
+  // Check that the seeded question bank is available for practice.
   const catalog = await apiRequest(page, "/admin/question-bank?pageSize=200", "GET", undefined, adminCookie);
   if (catalog.status !== 200 || !Array.isArray(catalog.json.questions) || catalog.json.questions.length === 0) {
     throw new Error(`The seeded question bank is empty or unavailable (${catalog.status}): ${JSON.stringify(catalog.json)}`);
@@ -195,4 +194,28 @@ test.describe("Full Mock Test", () => {
     await expect(page.locator(".question-card")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Submit answers" })).toHaveCount(0);
   });
+});
+
+test("admin keeps the login session in Question bank and Lesson Studio on a phone", async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto("/");
+  await page.locator('input[type="email"]').fill("admin@arctester.test");
+  await page.locator('input[type="password"]').fill("ArcTester-CI-Admin-2026!");
+  const questions = page.waitForResponse(response =>
+    response.url().startsWith(new URL("/api/admin/questions?", page.url()).href));
+  await page.click('button:has-text("Sign in")');
+  expect((await questions).status()).toBe(200);
+  const navigate = async (name: string) => {
+    await page.getByRole("button", {name: "Open admin navigation"}).click();
+    await page.getByRole("navigation", {name: "Admin workspace navigation"})
+      .getByRole("button", {name, exact:true}).click();
+  };
+  await navigate("Question bank");
+  await expect(page.getByText(/questions found$/).first()).toBeVisible();
+  const drafts = page.waitForResponse(response =>
+    response.url() === new URL("/api/admin/lesson-drafts", page.url()).href);
+  await navigate("Lesson Studio");
+  expect((await drafts).status()).toBe(200);
+  await expect(page.getByLabel("Search saved lessons")).toBeVisible();
+  await expect(page.getByText("Sign in before using ArcTester.")).toHaveCount(0);
 });

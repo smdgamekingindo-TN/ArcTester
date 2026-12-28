@@ -3,7 +3,7 @@ import { sessionBase } from "./sessionApi";
 import { createApiClient } from "./apiClient";
 
 it("keeps login, admin and student requests on the production cookie origin", async () => {
-  const fetcher = vi.fn(async (_url: RequestInfo | URL, _options?: RequestInit) => new Response("{}"));
+  const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => new Response("{}"));
   const api = createApiClient(sessionBase(true, "https://arctester.onrender.com"), fetcher);
   for (const path of ["/auth/login", "/admin/questions", "/admin/lesson-drafts", "/lessons"]) {
     await api(path);
